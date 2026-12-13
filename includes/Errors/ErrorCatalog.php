@@ -1,0 +1,464 @@
+<?php
+/**
+ * Plain-language explanations for every foreseeable problem.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Errors;
+
+/**
+ * Maps error codes to a title, an explanation and steps to fix it.
+ *
+ * Placeholders like {file} are filled from the error's context.
+ */
+final class ErrorCatalog {
+
+	/**
+	 * Get the entry for a code, with placeholders filled in.
+	 *
+	 * @param string               $code    Error code.
+	 * @param array<string, mixed> $context Placeholder values.
+	 * @return array{code: string, title: string, explanation: string, fix: string[], severity: string}
+	 */
+	public static function get( string $code, array $context = array() ): array {
+		$all   = self::entries();
+		$entry = $all[ $code ] ?? $all['unknown'];
+
+		$replace = array();
+		foreach ( $context as $key => $value ) {
+			if ( is_scalar( $value ) ) {
+				$replace[ '{' . $key . '}' ] = (string) $value;
+			} elseif ( is_array( $value ) && array_is_list( $value ) ) {
+				$replace[ '{' . $key . '}' ] = implode( ', ', array_map( 'strval', array_filter( $value, 'is_scalar' ) ) );
+			}
+		}
+
+		return array(
+			'code'        => isset( $all[ $code ] ) ? $code : 'unknown',
+			'title'       => strtr( $entry['title'], $replace ),
+			'explanation' => strtr( $entry['explanation'], $replace ),
+			'fix'         => array_map(
+				static function ( $step ) use ( $replace ) {
+					return strtr( $step, $replace );
+				},
+				$entry['fix']
+			),
+			'severity'    => $entry['severity'],
+		);
+	}
+
+	/**
+	 * Whether a code exists.
+	 *
+	 * @param string $code Error code.
+	 */
+	public static function has( string $code ): bool {
+		return isset( self::entries()[ $code ] );
+	}
+
+	/**
+	 * All codes.
+	 *
+	 * @return string[]
+	 */
+	public static function codes(): array {
+		return array_keys( self::entries() );
+	}
+
+	/**
+	 * The catalogue.
+	 *
+	 * @return array<string, array{title: string, explanation: string, fix: string[], severity: string}>
+	 */
+	private static function entries(): array {
+		return array(
+			// Network egress.
+			'no_egress'                    => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Your server could not reach the internet', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin tried to contact {host} and could not connect. Some hosts block outgoing connections from websites. Without them, the plugin cannot download Cloudflare\'s IP list, use the Cloudflare API or test your setup automatically. Everything else still works, but you will need to fill in some details by hand.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask your host to allow outgoing HTTPS (port 443) connections to api.cloudflare.com and www.cloudflare.com.', 'pixelated-origin-lock' ),
+					__( 'If you manage the server, check firewall rules (for example CSF, iptables or a cloud security group) for outgoing traffic.', 'pixelated-origin-lock' ),
+					__( 'Meanwhile, use the manual key option: it does not need outgoing connections.', 'pixelated-origin-lock' ),
+				),
+			),
+			'egress_blocked_by_wordpress'  => array(
+				'severity'    => 'warning',
+				'title'       => __( 'WordPress is set to block outgoing connections', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your wp-config.php defines WP_HTTP_BLOCK_EXTERNAL, which stops WordPress from contacting {host}.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Add this line to wp-config.php, above "That\'s all, stop editing": define( \'WP_ACCESSIBLE_HOSTS\', \'api.cloudflare.com,www.cloudflare.com\' );', 'pixelated-origin-lock' ),
+					__( 'If WP_ACCESSIBLE_HOSTS already exists, add those two hosts to its list instead.', 'pixelated-origin-lock' ),
+				),
+			),
+			'dns_failure'                  => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Your server could not look up {host}', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The server\'s DNS lookup for {host} failed, so it could not connect. This is usually a temporary DNS problem on the server, or outgoing DNS is blocked.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Wait a few minutes and try again.', 'pixelated-origin-lock' ),
+					__( 'If it keeps happening, ask your host to check the server\'s DNS resolver settings.', 'pixelated-origin-lock' ),
+				),
+			),
+			'connection_timeout'           => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The connection to {host} timed out', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server started connecting to {host} but got no answer in time. A firewall silently dropping the traffic, or a slow network, usually causes this.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Try again in a few minutes.', 'pixelated-origin-lock' ),
+					__( 'If it keeps happening, ask your host whether outgoing HTTPS connections are allowed.', 'pixelated-origin-lock' ),
+				),
+			),
+			'ssl_failure'                  => array(
+				'severity'    => 'warning',
+				'title'       => __( 'A secure connection to {host} could not be made', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server reached {host} but could not verify its security certificate. The server\'s list of trusted certificates (CA bundle) is usually out of date, or something on the network is intercepting HTTPS traffic.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask your host to update the server\'s CA certificates and OpenSSL.', 'pixelated-origin-lock' ),
+					__( 'Make sure WordPress itself is up to date, as it ships its own certificate list.', 'pixelated-origin-lock' ),
+				),
+			),
+			'http_error'                   => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The request to {host} failed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server could not complete a request to {host}. The error reported was: {detail}', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Try again in a few minutes.', 'pixelated-origin-lock' ),
+					__( 'If it keeps happening, send the log entry for this error to your host or developer.', 'pixelated-origin-lock' ),
+				),
+			),
+
+			// Cloudflare API.
+			'cf_token_missing'             => array(
+				'severity'    => 'warning',
+				'title'       => __( 'No Cloudflare API token has been saved', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Automatic key management needs a Cloudflare API token, so the plugin can create and update the header rule in your Cloudflare account.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Create a token as described in the setup steps and paste it into the Cloudflare section of the settings.', 'pixelated-origin-lock' ),
+					__( 'Or switch to the manual key option.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_token_unreadable'          => array(
+				'severity'    => 'error',
+				'title'       => __( 'The saved Cloudflare API token can no longer be read', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The token is stored encrypted with your site\'s security keys (the salts in wp-config.php). Those keys appear to have changed, so the saved token cannot be decrypted. Your current key keeps working, but it cannot be rotated.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Paste your Cloudflare API token again in the Cloudflare section of the settings.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_token_invalid'             => array(
+				'severity'    => 'error',
+				'title'       => __( 'Cloudflare did not accept the API token', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare says the API token is not valid. It may have been mistyped, deleted, or have expired.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In the Cloudflare dashboard, go to My Profile, then API Tokens, and check that the token still exists and is active.', 'pixelated-origin-lock' ),
+					__( 'Copy the token again (or roll it to get a new value) and paste it into the settings.', 'pixelated-origin-lock' ),
+					__( 'Make sure you are pasting an API Token, not the Global API Key. The Global API Key is not accepted, for your safety.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_token_ip_restricted'       => array(
+				'severity'    => 'error',
+				'title'       => __( 'Cloudflare refused the token from this server\'s IP address', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The API token has an IP address restriction, and this server\'s outgoing address ({ip}) is not on the allowed list.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Edit the token in Cloudflare (My Profile, then API Tokens) and add {ip} under "Client IP Address Filtering".', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_permission_denied'         => array(
+				'severity'    => 'error',
+				'title'       => __( 'The API token does not have the permissions it needs', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare accepted the token but refused this action ({action}). The token is missing a permission or is not allowed to manage this domain.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Edit the token in Cloudflare (My Profile, then API Tokens).', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, make sure it has: Zone > Transform Rules > Edit, and Zone > Zone > Read.', 'pixelated-origin-lock' ),
+					__( 'Under Zone Resources, make sure it includes the domain {zone}.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_zone_not_found'            => array(
+				'severity'    => 'error',
+				'title'       => __( 'This domain was not found in your Cloudflare account', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin looked for a Cloudflare zone matching {host} and could not find one that the token can see.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check that the domain is added to Cloudflare and its nameservers point to Cloudflare.', 'pixelated-origin-lock' ),
+					__( 'Check that the token\'s Zone Resources include this domain.', 'pixelated-origin-lock' ),
+					__( 'Or enter the Zone ID by hand: it is shown on the domain\'s Overview page in Cloudflare, in the right-hand column.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_rate_limited'              => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Cloudflare asked the plugin to slow down', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Too many requests were sent to the Cloudflare API in a short time. Nothing is broken; the plugin will try again automatically.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Wait a few minutes before trying again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_api_unavailable'           => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The Cloudflare API is having problems', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare returned a server error (HTTP {status}). This is on Cloudflare\'s side and is usually brief. Your current key keeps working.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check https://www.cloudflarestatus.com for incidents, then try again later. Automatic tasks will retry on their own.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_api_error'                 => array(
+				'severity'    => 'error',
+				'title'       => __( 'Cloudflare returned an error', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare refused the request ({action}) with this message: {detail}', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check the message above. If it mentions a plan limit (for example the number of Transform Rules), remove an unused rule in Cloudflare and try again.', 'pixelated-origin-lock' ),
+					__( 'If you are not sure, send the log entry for this error to your developer.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_unexpected_response'       => array(
+				'severity'    => 'error',
+				'title'       => __( 'Cloudflare sent a response the plugin did not understand', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The reply to "{action}" was not in the expected format. A proxy or firewall between your server and Cloudflare may be changing the response.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Try again. If it keeps happening, ask your host whether outgoing traffic passes through a proxy.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_rule_sync_failed'          => array(
+				'severity'    => 'error',
+				'title'       => __( 'The key could not be updated in Cloudflare', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin created a new key but could not save it to your Cloudflare header rule. To keep your site online, it kept the old key. Nothing needs to be done straight away; it will try again within the hour.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Look at the log for the Cloudflare error that caused this.', 'pixelated-origin-lock' ),
+					__( 'If the API token was changed or deleted, save a working token in the settings.', 'pixelated-origin-lock' ),
+				),
+			),
+			'rotation_failing'             => array(
+				'severity'    => 'error',
+				'title'       => __( 'Daily key rotation has been failing', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The key has not been rotated for {hours} hours because Cloudflare updates keep failing. Your site is still protected by the current key, but it is no longer being changed daily.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check the Cloudflare API errors in the log.', 'pixelated-origin-lock' ),
+					__( 'Use "Test connection" in the Cloudflare section to confirm the token still works.', 'pixelated-origin-lock' ),
+				),
+			),
+
+			// Cloudflare IP list.
+			'ip_list_fetch_failed'         => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Cloudflare\'s IP address list could not be downloaded', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin keeps a built-in copy of Cloudflare\'s IP list from {bundled_date} and tries to refresh it weekly. The latest download failed, so it is still using the copy from {source_date}. Cloudflare rarely changes this list, so this is not urgent.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'If your server cannot make outgoing connections, see the related message about internet access.', 'pixelated-origin-lock' ),
+					__( 'Otherwise it will retry automatically. You can also press "Refresh now".', 'pixelated-origin-lock' ),
+				),
+			),
+			'ip_list_invalid'              => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The downloaded Cloudflare IP list looked wrong and was not used', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The list from Cloudflare failed a safety check ({detail}). To avoid accidentally blocking real visitors, the plugin kept using its previous list.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'No action needed. If this repeats for more than a week, contact the plugin developer.', 'pixelated-origin-lock' ),
+				),
+			),
+			'ip_list_large_change'         => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Cloudflare\'s IP list changed a lot and needs your approval', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The newly downloaded list differs from the current one by more than half ({removed} ranges removed, {added} added). That is unusual, so the plugin has not applied it automatically.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Compare the new list with https://www.cloudflare.com/ips/. If it matches, press "Accept new IP list".', 'pixelated-origin-lock' ),
+				),
+			),
+
+			// Detection.
+			'not_behind_cloudflare'        => array(
+				'severity'    => 'warning',
+				'title'       => __( 'This site does not appear to be behind Cloudflare', 'pixelated-origin-lock' ),
+				'explanation' => __( 'None of the checks found Cloudflare in front of this site: requests have no Cloudflare headers and the domain does not resolve to Cloudflare. If you turn blocking on now, everyone (including you) will be blocked.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In the Cloudflare dashboard, open DNS and make sure the records for this site show an orange cloud ("Proxied").', 'pixelated-origin-lock' ),
+					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours) and run detection again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'ip_rewrite_detected'          => array(
+				'severity'    => 'info',
+				'title'       => __( 'Your server replaces Cloudflare\'s address with the visitor\'s', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Requests arrive from Cloudflare, but your web server reports the visitor\'s own IP address instead of Cloudflare\'s ({source}). On LiteSpeed this is the "Use Client IP in Header" setting; on Apache it is usually mod_remoteip or mod_cloudflare. This is helpful for logs, but it means the server can no longer see that a request came from Cloudflare. The IP address option would block every visitor, so it has been turned off. The secret header option works normally.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use the secret header (key) option. It is the recommended option anyway.', 'pixelated-origin-lock' ),
+					__( 'If you really need the IP option, turn off "Use Client IP in Header" in LiteSpeed WebAdmin (Configuration, Server, General) or disable mod_remoteip, then run detection again. This changes the IPs your other plugins see.', 'pixelated-origin-lock' ),
+				),
+			),
+			'detection_inconclusive'       => array(
+				'severity'    => 'info',
+				'title'       => __( 'Some checks could not be completed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin could not run every automatic check ({detail}). It will rely on the checks that did work, plus what you confirm in setup.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Open this page through your normal domain (through Cloudflare), then run detection again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'server_ip_not_found'          => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The server\'s own IP address could not be detected', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server sometimes needs to call itself (for scheduled tasks, backups and health checks). Those calls do not come through Cloudflare, so the server\'s own address must be allowed. None could be detected automatically.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Find the server\'s IP address in your hosting control panel (often on the main dashboard), and add it under "Server IP addresses".', 'pixelated-origin-lock' ),
+				),
+			),
+
+			// .htaccess.
+			'htaccess_unsupported_server'  => array(
+				'severity'    => 'info',
+				'title'       => __( 'Your web server does not use .htaccess files', 'pixelated-origin-lock' ),
+				'explanation' => __( 'This site runs on {server}, which ignores .htaccess files. The plugin will block requests inside WordPress instead.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use the WordPress option. For stronger protection on Nginx, ask your host to add the configuration shown on the Help page.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_not_writable'        => array(
+				'severity'    => 'error',
+				'title'       => __( 'The plugin is not allowed to change your .htaccess file', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The file {file} cannot be changed by WordPress. The plugin tried to adjust its permissions temporarily but the server did not allow that. The file is probably owned by a different system user than the one WordPress runs as.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In your hosting file manager or FTP program, set the permissions of .htaccess to 644 (or 664), then try again.', 'pixelated-origin-lock' ),
+					__( 'If that does not help, ask your host to make the file owned by the same user PHP runs as ({php_user}).', 'pixelated-origin-lock' ),
+					__( 'Or copy the rules shown below and paste them at the very top of .htaccess yourself.', 'pixelated-origin-lock' ),
+					__( 'Or use the WordPress option instead of .htaccess.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_dir_not_writable'    => array(
+				'severity'    => 'error',
+				'title'       => __( 'The .htaccess file does not exist and cannot be created', 'pixelated-origin-lock' ),
+				'explanation' => __( 'There is no .htaccess file in {dir}, and WordPress is not allowed to create files in that folder.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Create an empty file called .htaccess in that folder with your file manager or FTP, set its permissions to 644, and try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_write_failed'        => array(
+				'severity'    => 'error',
+				'title'       => __( 'Writing to .htaccess failed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The file looked writable, but saving the changes failed ({detail}). The disk may be full, or another process may have locked the file.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check your hosting account\'s disk usage.', 'pixelated-origin-lock' ),
+					__( 'Try again in a minute.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_verify_failed'       => array(
+				'severity'    => 'error',
+				'title'       => __( 'The .htaccess change did not stick', 'pixelated-origin-lock' ),
+				'explanation' => __( 'After saving, the plugin read the file back and the rules were not there as written. Another plugin or the host may rewrite .htaccess.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check whether a security or caching plugin manages .htaccess, and turn off that feature or use the WordPress option instead.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_self_test_failed'    => array(
+				'severity'    => 'critical',
+				'title'       => __( 'The new rules blocked your own site, so they were removed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'After adding the rules, the plugin tested your site through Cloudflare and got "{status}" back instead of a normal page. To keep your site online, the original .htaccess was put back straight away.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'For the key option: check that the Cloudflare header rule is deployed and that the header name and key match exactly.', 'pixelated-origin-lock' ),
+					__( 'For the IP option: run detection again; your server may be replacing Cloudflare\'s address with the visitor\'s.', 'pixelated-origin-lock' ),
+					__( 'Try "Monitor only" mode first: it logs what would be blocked without blocking anything.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_rules_not_applied'   => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Your server seems to be ignoring the .htaccess rules', 'pixelated-origin-lock' ),
+				'explanation' => __( 'A request that the .htaccess rules should have blocked reached WordPress (from {ip}). WordPress blocked it as a backup, but static files such as images are not protected. Apache\'s "AllowOverride" setting may be turned off, or mod_rewrite may be missing.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask your host to confirm that .htaccess files are enabled (AllowOverride All) and mod_rewrite is installed.', 'pixelated-origin-lock' ),
+					__( 'On OpenLiteSpeed, rules from .htaccess are only read when "Auto Load from .htaccess" is enabled, and need a server restart.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_conflicting_require' => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Another rule in .htaccess may cancel the IP restriction', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your .htaccess already contains "{line}". Apache combines access rules, so this can let everyone in regardless of the Cloudflare IP list.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use the secret header (key) option, which is not affected.', 'pixelated-origin-lock' ),
+					__( 'Or ask your developer whether that line is needed.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_ip_unsupported'      => array(
+				'severity'    => 'info',
+				'title'       => __( 'The IP option cannot be done in .htaccess on this server', 'pixelated-origin-lock' ),
+				'explanation' => __( '{server} only supports rewrite rules in .htaccess, not the "Require ip" rules the IP option needs.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use the secret header (key) option in .htaccess, or the IP option in WordPress.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_backup_missing'      => array(
+				'severity'    => 'error',
+				'title'       => __( 'No .htaccess backup is available', 'pixelated-origin-lock' ),
+				'explanation' => __( 'There is no saved copy of your .htaccess file to restore.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'To remove the plugin\'s rules, use "Turn off". It removes only the plugin\'s block and leaves the rest of the file alone.', 'pixelated-origin-lock' ),
+				),
+			),
+
+			// Activation checks.
+			'key_missing'                  => array(
+				'severity'    => 'error',
+				'title'       => __( 'No key has been created yet', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The secret header option needs a key that Cloudflare adds to every request.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Generate a key in the Key section (or let the plugin create one through the Cloudflare API), add it to Cloudflare, then try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'key_not_received'             => array(
+				'severity'    => 'error',
+				'title'       => __( 'Cloudflare is not sending the key yet', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin checked a request that came through Cloudflare, and the {header} header was {state}. If blocking were turned on now, every visitor would be blocked.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In Cloudflare, open Rules, then Transform Rules, then "Modify Request Header", and check the rule is deployed (switched on).', 'pixelated-origin-lock' ),
+					__( 'Check the header name is exactly {header} and the value is the key shown in the plugin, with no spaces.', 'pixelated-origin-lock' ),
+					__( 'Changes in Cloudflare can take a minute to apply. Wait, then try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cannot_verify_path'           => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The plugin could not check your setup through Cloudflare', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Neither your browser\'s request nor the server\'s own test went through Cloudflare, so the plugin cannot confirm visitors will get through once blocking is on.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Visit this admin page using your normal domain name (not an IP address, a hosts-file entry or a temporary URL), then try again.', 'pixelated-origin-lock' ),
+					__( 'Or start in "Monitor only" mode and check the log for a day before turning on blocking.', 'pixelated-origin-lock' ),
+				),
+			),
+			'ip_method_unavailable'        => array(
+				'severity'    => 'error',
+				'title'       => __( 'The IP address option cannot be used on this server', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server replaces Cloudflare\'s address with the visitor\'s, so it cannot tell whether a request came through Cloudflare by IP address.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use the secret header (key) option.', 'pixelated-origin-lock' ),
+				),
+			),
+			'self_lockout_access'          => array(
+				'severity'    => 'error',
+				'title'       => __( 'That change would lock you out of this plugin', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The access list you chose does not include you, so you would lose access to these settings as soon as you saved.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Add yourself, or one of your roles, to the allowed list.', 'pixelated-origin-lock' ),
+				),
+			),
+			'multisite_unsupported'        => array(
+				'severity'    => 'error',
+				'title'       => __( 'Network activation is not supported yet', 'pixelated-origin-lock' ),
+				'explanation' => __( 'This version protects single WordPress sites. Multisite networks share one .htaccess file and need network-wide settings, which are planned for a future version.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Activate the plugin on a single site instead of network-wide.', 'pixelated-origin-lock' ),
+				),
+			),
+			'invalid_request'              => array(
+				'severity'    => 'error',
+				'title'       => __( 'That request could not be processed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The form was missing information or had expired. This usually happens when a page has been open for a long time.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Reload the page and try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'unknown'                      => array(
+				'severity'    => 'error',
+				'title'       => __( 'Something unexpected went wrong', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin hit an error it does not recognise: "{detail}". Full details were saved in the log (reference #{log_id}). Your site\'s protection settings were not changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Try again. If the problem continues, send log entry #{log_id} to the plugin developer.', 'pixelated-origin-lock' ),
+				),
+			),
+		);
+	}
+}

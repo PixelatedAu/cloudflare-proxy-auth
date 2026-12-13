@@ -1,0 +1,44 @@
+.pxol-wrap .pxol-card{background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:16px 20px;margin:16px 0;max-width:1100px}
+.pxol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;max-width:1140px}
+.pxol-grid .pxol-card{margin:0}
+.pxol-table th{width:40%;font-weight:600}
+.pxol-badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;background:#dcdcde;color:#1d2327}
+.pxol-badge-good{background:#d1f2d9;color:#0a5c1f}
+.pxol-badge-warn{background:#fcf0c3;color:#6e4b00}
+.pxol-badge-off{background:#e5e5e5;color:#50575e}
+.pxol-status .pxol-badge{font-size:15px;padding:4px 14px}
+.pxol-choice{border:1px solid #dcdcde;border-radius:4px;padding:12px 16px;margin:10px 0}
+.pxol-choice.is-selected{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1}
+.pxol-choice.is-disabled{opacity:.7;background:#f6f7f7}
+.pxol-choice h3{margin-top:0}
+.pxol-disabled-reason{color:#8a2424;font-weight:600}
+.pxol-proscons{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pxol-proscons h4{margin:6px 0}
+.pxol-pros li::before{content:"+ ";color:#0a7a2a;font-weight:700}
+.pxol-cons li::before{content:"− ";color:#a00;font-weight:700}
+.pxol-reason{background:#f0f6fc;border-left:4px solid #2271b1;padding:8px 12px}
+.pxol-problem .pxol-fix{margin-left:20px;list-style:decimal}
+.pxol-fix-heading{font-weight:600;margin-bottom:0}
+.pxol-inline{display:inline-block;margin:4px 4px 4px 0}
+.pxol-copy input{vertical-align:middle}
+.pxol-code{position:relative}
+.pxol-code pre,.pxol-pre{background:#1d2327;color:#f0f0f1;padding:12px;overflow:auto;max-height:420px;border-radius:4px;font-size:12px;white-space:pre}
+.pxol-code .pxol-copy-button{position:absolute;top:8px;right:8px}
+.pxol-progress{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:16px 0;padding:0;counter-reset:step}
+.pxol-progress li{counter-increment:step;background:#f0f0f1;padding:6px 12px;border-radius:14px;margin:0}
+.pxol-progress li::before{content:counter(step) ". "}
+.pxol-progress li.is-current{background:#2271b1;color:#fff}
+.pxol-wizard-nav{margin-top:20px}
+.pxol-steps li{margin-bottom:6px}
+.pxol-details summary{cursor:pointer;color:#2271b1;margin:8px 0}
+.pxol-mode{margin-right:16px}
+.pxol-nowrap{white-space:nowrap}
+.pxol-small{font-size:12px;color:#50575e;word-break:break-all}
+.pxol-level{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;text-transform:uppercase;background:#dcdcde}
+.pxol-level-warning{background:#fcf0c3}
+.pxol-level-error,.pxol-level-critical{background:#facfd2;color:#8a2424}
+.pxol-level-notice{background:#d5e5f5}
+.pxol-level-debug{background:#f0f0f1;color:#787c82}
+.pxol-filters{margin:12px 0}
+.pxol-ips label{display:inline-block;margin:4px 0}
+@media (max-width:782px){.pxol-proscons{grid-template-columns:1fr}}

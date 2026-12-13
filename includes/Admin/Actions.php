@@ -1,0 +1,422 @@
+<?php
+/**
+ * Admin form handlers.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Admin;
+
+use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\Detector;
+use Pixelated\OriginLock\Cloudflare\IpRanges;
+use Pixelated\OriginLock\Cloudflare\TransformRule;
+use Pixelated\OriginLock\Configurator;
+use Pixelated\OriginLock\Errors\OriginLockException;
+use Pixelated\OriginLock\Htaccess;
+use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\Notices;
+use Pixelated\OriginLock\Settings;
+
+/**
+ * Handles every admin form via admin-post.php. Each handler runs inside a
+ * wrapper that checks the nonce and capability, catches every error and
+ * turns it into a plain-language message.
+ */
+final class Actions {
+
+	/**
+	 * Action name => handler method.
+	 *
+	 * @var array<string, string>
+	 */
+	private const ACTIONS = array(
+		'pxol_detect'           => 'detect',
+		'pxol_save_settings'    => 'save_settings',
+		'pxol_generate_key'     => 'generate_key',
+		'pxol_save_token'       => 'save_token',
+		'pxol_forget_token'     => 'forget_token',
+		'pxol_cf_test'          => 'cf_test',
+		'pxol_cf_deploy'        => 'cf_deploy',
+		'pxol_rotate_now'       => 'rotate_now',
+		'pxol_apply'            => 'apply',
+		'pxol_refresh_ips'      => 'refresh_ips',
+		'pxol_accept_ips'       => 'accept_ips',
+		'pxol_restore_htaccess' => 'restore_htaccess',
+		'pxol_purge_logs'       => 'purge_logs',
+		'pxol_clear_logs'       => 'clear_logs',
+		'pxol_dismiss'          => 'dismiss',
+		'pxol_wizard'           => 'wizard',
+	);
+
+	/**
+	 * Settings that change what is blocked; changing them while protection
+	 * is on re-applies the configuration (and rolls back on failure).
+	 */
+	private const PROTECTION_FIELDS = array( 'method', 'layer', 'server_ips', 'header_name' );
+
+	/**
+	 * Register admin-post handlers.
+	 */
+	public static function register(): void {
+		foreach ( self::ACTIONS as $action => $method ) {
+			add_action(
+				'admin_post_' . $action,
+				static function () use ( $action, $method ) {
+					self::dispatch( $action, $method );
+				}
+			);
+		}
+	}
+
+	/**
+	 * Nonce field and action input for a form.
+	 *
+	 * @param string $action Action name.
+	 */
+	public static function fields( string $action ): void {
+		echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '">';
+		wp_nonce_field( $action, '_pxol_nonce' );
+	}
+
+	/**
+	 * Check, run, catch, redirect.
+	 *
+	 * @param string $action Action name.
+	 * @param string $method Handler.
+	 */
+	private static function dispatch( string $action, string $method ): void {
+		if ( ! Access::current_user_can() ) {
+			Logger::log( Logger::WARNING, Logger::CH_ACCESS, 'A user without access tried to use Origin Lock.', array( 'action' => $action ) );
+			wp_die( esc_html__( 'You are not allowed to manage Origin Lock.', 'pixelated-origin-lock' ), 403 );
+		}
+		$redirect = self::return_url();
+		if ( ! isset( $_POST['_pxol_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_pxol_nonce'] ) ), $action ) ) {
+			Notices::flash( 'error', 'invalid_request' );
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
+		try {
+			$override = self::$method();
+			if ( is_string( $override ) && '' !== $override ) {
+				$redirect = $override;
+			}
+		} catch ( OriginLockException $e ) {
+			Notices::flash_exception( $e, Logger::CH_SETUP );
+		} catch ( \Throwable $e ) {
+			Notices::flash_exception( $e, Logger::CH_SYSTEM );
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Run all detections.
+	 */
+	private static function detect(): void {
+		$result = Detector::run( self::server() );
+		if ( ! Settings::get( 'server_ips' ) ) {
+			$recommended = array_column( array_filter( $result['server_ips'], static fn( $c ) => $c['recommended'] ), 'ip' );
+			Settings::update( array( 'server_ips' => $recommended ) );
+		}
+		Notices::flash( 'success', __( 'Detection finished. The results are below.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Save settings from any settings form.
+	 *
+	 * @throws OriginLockException When the change is unsafe.
+	 * @throws \Throwable When re-applying protection fails (after rolling back).
+	 */
+	private static function save_settings(): void {
+		$changes = self::posted_settings();
+		$before  = Settings::all();
+
+		if ( isset( $changes['access_roles'] ) || isset( $changes['access_users'] ) ) {
+			$roles = $changes['access_roles'] ?? $before['access_roles'];
+			$users = $changes['access_users'] ?? $before['access_users'];
+			if ( ! Access::user_allowed( wp_get_current_user(), Settings::sanitize( array( 'access_roles' => $roles ) )['access_roles'], array_map( 'absint', (array) $users ), current_user_can( 'manage_options' ) ) ) {
+				throw new OriginLockException( 'self_lockout_access' );
+			}
+		}
+		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
+			throw new OriginLockException( 'ip_method_unavailable' );
+		}
+		if ( Settings::MODE_OFF !== $before['mode'] && isset( $changes['header_name'] ) && $changes['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_MANUAL === $before['key_source'] ) {
+			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the rule in Cloudflare, then turn protection back on.', 'pixelated-origin-lock' ) );
+			unset( $changes['header_name'] );
+		}
+
+		$after = Settings::update( $changes );
+		Logger::log( Logger::INFO, Logger::CH_SETUP, 'Settings saved.', array( 'changed' => array_keys( array_diff_assoc( array_map( 'wp_json_encode', $after ), array_map( 'wp_json_encode', $before ) ) ) ) );
+
+		$protection_changed = false;
+		foreach ( self::PROTECTION_FIELDS as $field ) {
+			if ( $after[ $field ] !== $before[ $field ] ) {
+				$protection_changed = true;
+			}
+		}
+
+		if ( $after['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_API === $after['key_source'] && ApiClient::has_token() && KeyManager::has_key() ) {
+			( new TransformRule( ApiClient::from_storage() ) )->sync( KeyManager::active() );
+		}
+		if ( $after['cf_rule_hosts'] !== $before['cf_rule_hosts'] && Settings::KEY_SOURCE_API === $after['key_source'] && ApiClient::has_token() && KeyManager::has_key() ) {
+			( new TransformRule( ApiClient::from_storage() ) )->sync( KeyManager::active() );
+		}
+
+		if ( $protection_changed && Settings::MODE_OFF !== $before['mode'] ) {
+			try {
+				Configurator::apply( $before['mode'], self::server() );
+			} catch ( \Throwable $e ) {
+				Settings::update( $before );
+				Configurator::refresh_htaccess();
+				Logger::log( Logger::WARNING, Logger::CH_SETUP, 'Settings change rolled back because protection could not be re-applied safely.' );
+				throw $e;
+			}
+		}
+		Notices::flash( 'success', __( 'Settings saved.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Create a new key for manual setup.
+	 */
+	private static function generate_key(): void {
+		KeyManager::create_pending();
+		Notices::flash( 'success', __( 'A new key was created. Copy it into your Cloudflare rule. Until Cloudflare starts sending it, any existing key keeps working.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Verify and store an API token.
+	 */
+	private static function save_token(): void {
+		$token = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		ApiClient::assert_token_format( $token );
+		$api = new ApiClient( $token );
+		$api->verify();
+
+		$zone = $api->find_zone( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		ApiClient::store_token( $token );
+		Settings::update(
+			array(
+				'cf_zone_id'   => $zone['id'],
+				'cf_zone_name' => $zone['name'],
+				'key_source'   => Settings::KEY_SOURCE_API,
+			)
+		);
+		Notices::remove( 'cf_token_unreadable' );
+		Notices::remove( 'cf_token_missing' );
+		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare API token verified and saved.', array( 'zone' => $zone['name'] ) );
+		/* translators: %s: Cloudflare zone (domain) name */
+		Notices::flash( 'success', sprintf( __( 'The token works and can see %s. Next, press "Create key in Cloudflare".', 'pixelated-origin-lock' ), $zone['name'] ) );
+	}
+
+	/**
+	 * Delete the stored API token.
+	 */
+	private static function forget_token(): void {
+		ApiClient::forget_token();
+		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_MANUAL ) );
+		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare API token deleted; switched to manual keys.' );
+		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the rule in Cloudflare was left as it is.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Test the API token and report the rule's state.
+	 */
+	private static function cf_test(): void {
+		$api = ApiClient::from_storage();
+		$api->verify();
+		$status = ( new TransformRule( $api ) )->status( KeyManager::active() );
+		if ( ! $status['exists'] ) {
+			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare yet. Press "Create key in Cloudflare".', 'pixelated-origin-lock' ) );
+		} elseif ( ! $status['enabled'] ) {
+			Notices::flash( 'warning', __( 'The token works, but the header rule is switched off in Cloudflare.', 'pixelated-origin-lock' ) );
+		} elseif ( ! $status['matches_key'] ) {
+			Notices::flash( 'warning', __( 'The token works, but the rule in Cloudflare holds a different key. Press "Create key in Cloudflare" to update it.', 'pixelated-origin-lock' ) );
+		} else {
+			Notices::flash( 'success', __( 'Everything matches: the token works and Cloudflare is sending the current key.', 'pixelated-origin-lock' ) );
+		}
+	}
+
+	/**
+	 * Create or update the rule in Cloudflare with the active key.
+	 */
+	private static function cf_deploy(): void {
+		$rule = new TransformRule( ApiClient::from_storage() );
+		if ( ! KeyManager::has_key() ) {
+			KeyManager::create_pending();
+		}
+		$rule->sync( KeyManager::active() );
+		KeyManager::promote_pending( 'Cloudflare confirmed the update' );
+		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_API ) );
+		Notices::flash( 'success', __( 'The header rule is set up in Cloudflare with the current key.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Rotate the key now.
+	 */
+	private static function rotate_now(): void {
+		if ( Settings::KEY_SOURCE_API === Settings::get( 'key_source' ) ) {
+			KeyManager::rotate_via_api();
+			Notices::flash( 'success', __( 'The key was changed and Cloudflare was updated. The old key is accepted for one more hour.', 'pixelated-origin-lock' ) );
+			return;
+		}
+		self::generate_key();
+	}
+
+	/**
+	 * Turn protection on, to monitor mode, or off.
+	 *
+	 * @throws OriginLockException When the mode is invalid or unsafe.
+	 */
+	private static function apply(): ?string {
+		$mode  = isset( $_POST['pxol_mode'] ) ? sanitize_key( wp_unslash( $_POST['pxol_mode'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$force = ! empty( $_POST['pxol_force'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		if ( ! in_array( $mode, array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ), true ) ) {
+			throw new OriginLockException( 'invalid_request' );
+		}
+		$warnings = Configurator::apply( $mode, self::server(), $force );
+		foreach ( $warnings as $warning ) {
+			Notices::flash( 'warning', $warning );
+		}
+		$messages = array(
+			Settings::MODE_OFF     => __( 'Protection is off. Nothing is being blocked.', 'pixelated-origin-lock' ),
+			Settings::MODE_MONITOR => __( 'Monitor mode is on. Requests that would be blocked are logged, but allowed through.', 'pixelated-origin-lock' ),
+			Settings::MODE_ENFORCE => __( 'Protection is on. Requests that do not come through Cloudflare now get a 403 error.', 'pixelated-origin-lock' ),
+		);
+		Notices::flash( 'success', $messages[ $mode ] );
+
+		if ( ! empty( $_POST['pxol_from_wizard'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+			Settings::update( array( 'wizard_completed' => true ) );
+			return Admin::url( Admin::PAGE_WIZARD, array( 'step' => 'done' ) );
+		}
+		return null;
+	}
+
+	/**
+	 * Refresh the Cloudflare IP list now.
+	 */
+	private static function refresh_ips(): void {
+		$result = IpRanges::refresh();
+		if ( $result['pending'] ) {
+			Notices::flash( 'warning', __( 'The list changed a lot, so it needs your approval before it is used.', 'pixelated-origin-lock' ) );
+		} elseif ( $result['changed'] ) {
+			/* translators: 1: number added, 2: number removed */
+			Notices::flash( 'success', sprintf( __( 'Cloudflare\'s IP list was updated (%1$d added, %2$d removed).', 'pixelated-origin-lock' ), count( $result['added'] ), count( $result['removed'] ) ) );
+		} else {
+			Notices::flash( 'success', __( 'Cloudflare\'s IP list is already up to date.', 'pixelated-origin-lock' ) );
+		}
+	}
+
+	/**
+	 * Accept a drastically changed IP list.
+	 */
+	private static function accept_ips(): void {
+		if ( IpRanges::accept_pending() ) {
+			Notices::flash( 'success', __( 'The new IP list is now in use.', 'pixelated-origin-lock' ) );
+		}
+	}
+
+	/**
+	 * Restore .htaccess from backup and turn protection off.
+	 */
+	private static function restore_htaccess(): void {
+		Htaccess::restore_backup();
+		if ( ! Htaccess::status()['has_block'] && Settings::MODE_ENFORCE === Settings::get( 'mode' ) ) {
+			Settings::update( array( 'mode' => Settings::MODE_OFF ) );
+		}
+		Notices::flash( 'success', __( '.htaccess was restored from the backup. Protection has been turned off; turn it on again when you are ready.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Purge old log entries now.
+	 */
+	private static function purge_logs(): void {
+		$deleted = Logger::purge();
+		/* translators: %d: number of entries */
+		Notices::flash( 'success', sprintf( _n( 'Deleted %d old log entry.', 'Deleted %d old log entries.', $deleted, 'pixelated-origin-lock' ), $deleted ) );
+	}
+
+	/**
+	 * Delete every log entry.
+	 */
+	private static function clear_logs(): void {
+		Logger::clear();
+		Logger::log( Logger::NOTICE, Logger::CH_SYSTEM, 'The log was cleared by an administrator.' );
+		Notices::flash( 'success', __( 'The log was cleared.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Dismiss an active problem.
+	 */
+	private static function dismiss(): void {
+		$code = isset( $_POST['pxol_code'] ) ? sanitize_key( wp_unslash( $_POST['pxol_code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		Notices::remove( $code );
+	}
+
+	/**
+	 * Save a wizard step and move to the next one.
+	 *
+	 * @throws OriginLockException When the choice is unavailable.
+	 */
+	private static function wizard(): string {
+		$step    = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$changes = self::posted_settings();
+		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
+			throw new OriginLockException( 'ip_method_unavailable' );
+		}
+		if ( $changes ) {
+			Settings::update( $changes );
+		}
+		$next = Wizard::next_step( $step );
+		return Admin::url( Admin::PAGE_WIZARD, array( 'step' => $next ) );
+	}
+
+	/**
+	 * Read settings fields from the posted form. Only fields the form
+	 * declares in pxol_fields are read, so unchecked boxes count as "off".
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function posted_settings(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$declared = isset( $_POST['pxol_fields'] ) ? array_map( 'sanitize_key', explode( ',', sanitize_text_field( wp_unslash( $_POST['pxol_fields'] ) ) ) ) : array();
+		$posted   = isset( $_POST['pxol'] ) && is_array( $_POST['pxol'] ) ? map_deep( wp_unslash( $_POST['pxol'] ), 'sanitize_text_field' ) : array();
+		// phpcs:enable
+		$allowed = array_keys( Settings::defaults() );
+		$out     = array();
+		foreach ( $declared as $field ) {
+			if ( ! in_array( $field, $allowed, true ) || 'mode' === $field ) {
+				continue;
+			}
+			$value = $posted[ $field ] ?? null;
+			if ( in_array( $field, array( 'server_ips', 'cf_rule_hosts' ), true ) ) {
+				$extra = isset( $posted[ $field . '_extra' ] ) ? preg_split( '/[\s,]+/', (string) $posted[ $field . '_extra' ] ) : array();
+				$value = array_merge( (array) $value, (array) $extra );
+			}
+			$out[ $field ] = $value;
+		}
+		return $out;
+	}
+
+	/**
+	 * Where to send the user after the action.
+	 */
+	private static function return_url(): string {
+		$fallback = Admin::url( Admin::PAGE_DASHBOARD );
+		$url      = isset( $_POST['_pxol_return'] ) ? esc_url_raw( wp_unslash( $_POST['_pxol_return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only used for a safe redirect.
+		return '' !== $url && 0 === strpos( $url, admin_url() ) ? $url : $fallback;
+	}
+
+	/**
+	 * The current request's server variables (the admin's own request).
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function server(): array {
+		return $_SERVER; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only observation; values are validated where used.
+	}
+}

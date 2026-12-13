@@ -1,0 +1,64 @@
+<?php
+/**
+ * Bootstrap.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock;
+
+/**
+ * Wires the plugin into WordPress.
+ */
+final class Plugin {
+
+	/**
+	 * Whether boot() already ran.
+	 *
+	 * @var bool
+	 */
+	private static bool $booted = false;
+
+	/**
+	 * Start the plugin. The guard runs first, before anything else loads.
+	 */
+	public static function boot(): void {
+		if ( self::$booted ) {
+			return;
+		}
+		self::$booted = true;
+
+		Guard::run();
+
+		Access::register();
+		add_action( Scheduler::HOOK, array( Scheduler::class, 'tick' ) );
+		add_action( 'pxol_keys_changed', array( Configurator::class, 'refresh_htaccess' ) );
+		add_action( 'pxol_ip_ranges_changed', array( Configurator::class, 'refresh_htaccess' ) );
+		add_action( 'admin_init', array( self::class, 'admin_init' ) );
+
+		if ( is_admin() ) {
+			Admin\Admin::register();
+		}
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'origin-lock', Cli::class );
+		}
+	}
+
+	/**
+	 * Self-healing tasks on admin page loads.
+	 */
+	public static function admin_init(): void {
+		Schema::maybe_upgrade();
+		Scheduler::schedule();
+
+		// The emergency switch also removes the .htaccess rules, so the site is reachable again.
+		if ( Guard::bypassed() && Htaccess::status()['has_block'] ) {
+			try {
+				Htaccess::remove_block();
+				Logger::log( Logger::WARNING, Logger::CH_SETUP, 'PXOL_EMERGENCY_DISABLE is set in wp-config.php: removed the .htaccess rules and stopped blocking.' );
+			} catch ( \Throwable $e ) {
+				Logger::log( Logger::ERROR, Logger::CH_HTACCESS, 'Emergency switch: could not remove the .htaccess rules: ' . $e->getMessage() );
+			}
+		}
+	}
+}

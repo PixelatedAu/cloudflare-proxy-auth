@@ -21,8 +21,9 @@ require_once $tests_dir . '/includes/functions.php';
 tests_add_filter(
 	'muplugins_loaded',
 	static function () use ( $root ) {
-		require $root . '/cloudflare-proxy-auth.php';
+		require $root . '/pixelated-origin-lock.php';
 	}
 );
 
 require $tests_dir . '/includes/bootstrap.php';
+require __DIR__ . '/TestCase.php';

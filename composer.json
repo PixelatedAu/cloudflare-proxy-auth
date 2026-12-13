@@ -1,6 +1,6 @@
 {
-	"name": "pixelatedau/cloudflare-proxy-auth",
-	"description": "Authentication for WordPress sites behind Cloudflare.",
+	"name": "pixelatedau/pixelated-origin-lock",
+	"description": "Only allow requests that come through Cloudflare; block everything else with a 403.",
 	"type": "wordpress-plugin",
 	"license": "GPL-3.0-or-later",
 	"require": {

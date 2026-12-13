@@ -1,5 +1,56 @@
-# cloudflare-proxy-auth
-WordPress plugin providing authentication for sites behind Cloudflare.
+# Pixelated Origin Lock for Cloudflare
+
+A WordPress plugin that only allows requests that come through Cloudflare. Everything else (bots scanning your server's IP directly, attackers skipping your Cloudflare firewall) gets a **403 Forbidden**.
+
+Plugin slug: `pixelated-origin-lock` · Requires WordPress 6.5+ and PHP 8.1+.
+
+## How it works
+
+You choose **how** Cloudflare traffic is recognised and **where** it is enforced. The setup wizard recommends the best combination for your server and explains each option's pros and cons.
+
+| | Secret header (key) — recommended | Cloudflare IP addresses |
+|---|---|---|
+| **How** | Cloudflare adds a secret header (`X-Origin-Auth` by default) via a Request Header Transform Rule | Only Cloudflare's published IP ranges are allowed |
+| **Strength** | Only *your* Cloudflare zone knows the key | Any Cloudflare customer can reach your origin |
+| **Works with LiteSpeed "Use Client IP in Header" / mod_remoteip / load balancers** | Yes | No (detected and disabled, with an explanation) |
+
+| | .htaccess (Apache / LiteSpeed) | WordPress (PHP) |
+|---|---|---|
+| **Protects** | Every file, including static files | Requests that load WordPress |
+| **Cost of a blocked request** | Negligible | Starts PHP + database |
+| **Servers** | Apache, LiteSpeed, OpenLiteSpeed (key only) | Any, including Nginx |
+
+In .htaccess mode the WordPress check still runs as a backup and warns you if the server is ignoring `.htaccess`.
+
+## Features
+
+- **Setup wizard** that checks the server, detects Cloudflare, detects visitor-IP rewriting (LiteSpeed "Use Client IP in Header", mod_remoteip, load balancers), detects the server's own IP addresses (multiple, IPv4 and IPv6), and turns protection on safely.
+- **Key management**
+  - *Manual:* the plugin generates a 48-character key and shows step-by-step instructions for the Cloudflare dashboard.
+  - *Automatic:* with a scoped Cloudflare API token (Transform Rules: Edit, Zone: Read, one zone), the plugin creates the header rule and **rotates the key daily**. The new key is accepted before Cloudflare starts sending it, and the old one keeps working for an hour, so rotation can never lock visitors out. A failed Cloudflare update keeps the old key.
+  - Only API tokens are accepted, never the Global API Key. Tokens are encrypted at rest, or can be set in `wp-config.php` with `PXOL_CLOUDFLARE_API_TOKEN`.
+- **Cloudflare IP list**: bundled snapshot plus a weekly refresh from `api.cloudflare.com/client/v4/ips` (falling back to `www.cloudflare.com/ips-v4|v6`). Downloads must pass sanity checks; a drastic change waits for admin approval.
+- **Lock-out protection**
+  - Blocking is only turned on after a real request through Cloudflare is shown to pass.
+  - After writing `.htaccess`, the site is tested and the file is rolled back on failure.
+  - **Monitor mode** logs what would be blocked without blocking.
+  - Deactivating the plugin removes the `.htaccess` rules.
+  - Emergency switch: `define( 'PXOL_EMERGENCY_DISABLE', true );` in `wp-config.php`.
+  - WP-CLI: `wp origin-lock off`.
+- **Safe .htaccess editing**: rules go at the very top, the file is backed up before every change, read-only files are made writable temporarily and their permissions put back, and conflicting `Require all granted` lines are flagged. If it still can't be written, the problem and fix are explained in plain language and the rules are shown for manual copying.
+- **Plain-language errors**: every foreseeable problem (no outgoing internet access, DNS/SSL/timeout failures, invalid or IP-restricted tokens, missing permissions, unwritable files, rules ignored by the server and more) has an explanation and fix steps. Unknown errors are logged with full detail and shown with a log reference number.
+- **Logging** to a database table at configurable detail, with automatic purging (default 30 days). Blocked-request logging is rate-limited so an attack can't fill the database.
+- **Access control**: limit the plugin to specific users and/or roles. You can't remove yourself, and access falls back to administrators if the list stops matching anyone.
+
+## WP-CLI
+
+```
+wp origin-lock status
+wp origin-lock off
+wp origin-lock rotate
+wp origin-lock refresh-ips
+wp origin-lock purge [--days=<days>]
+```
 
 ## Development
 
@@ -7,6 +58,14 @@ Requires PHP 8.1+, Composer and MySQL/MariaDB.
 
 ```bash
 composer install
-composer lint   # WordPress Coding Standards
-composer test   # creates the test DB via bin/test-db.sh, then runs PHPUnit
+composer lint     # WordPress Coding Standards
+composer test     # creates the test DB via bin/test-db.sh, then runs PHPUnit
+bin/build-zip.sh  # builds build/pixelated-origin-lock.zip for installation
 ```
+
+The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisite is planned for a later phase: option access goes through `Support\Store` so network-wide storage can be added in one place, and network activation is refused with an explanation for now.
+
+## Roadmap
+
+- Opt-in reporting of unexpected errors to Pixelated. The `pxol_unexpected_error` action already fires with the log entry ID and exception.
+- Multisite support.
