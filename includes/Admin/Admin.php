@@ -9,6 +9,7 @@ namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Guard;
+use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Settings;
 use const Pixelated\OriginLock\PLUGIN_FILE;
@@ -33,6 +34,7 @@ final class Admin {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
+		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
 		Actions::register();
 	}
 
@@ -96,6 +98,10 @@ final class Admin {
 		if ( $screen && false !== strpos( (string) $screen->id, 'pxol' ) ) {
 			return;
 		}
+		if ( Pause::active() ) {
+			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Origin Lock blocking is paused', 'pixelated-origin-lock' ) . '</strong> ' . esc_html( Pause::until_label() ) . '. ';
+			echo '<a href="' . esc_url( self::url( self::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Resume blocking', 'pixelated-origin-lock' ) . '</a></p></div>';
+		}
 		if ( Guard::bypassed() ) {
 			printf(
 				'<div class="notice notice-warning"><p><strong>%s</strong> %s</p></div>',
@@ -124,11 +130,14 @@ final class Admin {
 	 * @return string[]
 	 */
 	public static function action_links( $links ) {
-		if ( Access::current_user_can() ) {
-			$label = Settings::get( 'wizard_completed' ) ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
-			$page  = Settings::get( 'wizard_completed' ) ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;
-			array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=' . $page ) ) . '">' . esc_html( $label ) . '</a>' );
+		if ( ! Access::current_user_can() ) {
+			// People who cannot manage the plugin cannot deactivate it either (see Lifecycle).
+			unset( $links['deactivate'] );
+			return $links;
 		}
+		$label = Settings::get( 'wizard_completed' ) ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
+		$page  = Settings::get( 'wizard_completed' ) ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;
+		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=' . $page ) ) . '">' . esc_html( $label ) . '</a>' );
 		return $links;
 	}
 

@@ -382,6 +382,22 @@ final class ErrorCatalog {
 					__( 'Use the secret header (key) option in .htaccess, or the IP option in WordPress.', 'pixelated-origin-lock' ),
 				),
 			),
+			'protection_paused'            => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Blocking is paused', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Requests that do not come through Cloudflare are allowed {until}. They are logged so you can see what would have been blocked.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Press "Resume blocking" on the Origin Lock dashboard when you have finished.', 'pixelated-origin-lock' ),
+				),
+			),
+			'pause_not_enforcing'          => array(
+				'severity'    => 'info',
+				'title'       => __( 'Blocking is not on, so there is nothing to pause', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Pausing only applies while protection is turned on (blocking).', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In Monitor or Off mode nothing is blocked, so no pause is needed.', 'pixelated-origin-lock' ),
+				),
+			),
 			'htaccess_repaired'            => array(
 				'severity'    => 'warning',
 				'title'       => __( 'The .htaccess rules were removed or changed, and have been restored', 'pixelated-origin-lock' ),

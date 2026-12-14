@@ -102,6 +102,52 @@ final class Cli {
 	}
 
 	/**
+	 * Pause blocking for a while (or until resumed).
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--minutes=<minutes>]
+	 * : How long to pause. One of 10, 30, 60, 120, 240, 360, 720, 1440. Leave out to pause until resumed.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp origin-lock pause --minutes=30
+	 *     wp origin-lock pause
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, string> $assoc_args Named arguments.
+	 */
+	public function pause( $args, $assoc_args ): void {
+		unset( $args );
+		$minutes = (int) ( $assoc_args['minutes'] ?? 0 );
+		if ( ! in_array( $minutes, Pause::DURATIONS, true ) ) {
+			\WP_CLI::error( 'Use one of: ' . implode( ', ', array_filter( Pause::DURATIONS ) ) . ' minutes, or leave out --minutes.' );
+		}
+		try {
+			Pause::start( $minutes );
+			\WP_CLI::success( 'Blocking is paused ' . Pause::until_label() . '.' );
+		} catch ( OriginLockException $e ) {
+			\WP_CLI::error( $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Resume blocking after a pause.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp origin-lock resume
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, string> $assoc_args Named arguments.
+	 */
+	public function resume( $args, $assoc_args ): void {
+		unset( $args, $assoc_args );
+		Pause::resume( 'resumed with WP-CLI' );
+		\WP_CLI::success( 'Blocking is on.' );
+	}
+
+	/**
 	 * Rotate the key now through the Cloudflare API.
 	 *
 	 * ## EXAMPLES

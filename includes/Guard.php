@@ -122,9 +122,10 @@ final class Guard {
 			'cf_ray'     => ! empty( $server['HTTP_CF_RAY'] ),
 		);
 
-		if ( Settings::MODE_MONITOR === $settings['mode'] ) {
+		$paused = Settings::MODE_ENFORCE === $settings['mode'] && Pause::active();
+		if ( Settings::MODE_MONITOR === $settings['mode'] || $paused ) {
 			if ( $settings['log_blocked'] ) {
-				Logger::blocked( sprintf( 'Would have blocked a request from %s (%s). Monitor mode: it was allowed.', $decision['remote'], self::reason_label( $decision['reason'] ) ), $context );
+				Logger::blocked( sprintf( 'Would have blocked a request from %s (%s). %s: it was allowed.', $decision['remote'], self::reason_label( $decision['reason'] ), $paused ? 'Blocking is paused' : 'Monitor mode' ), $context );
 			}
 			Probe::maybe_respond( $server, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Probe uses its own one-time token.
 			return;

@@ -43,7 +43,11 @@ Once an hour the plugin checks that its rules are in place. If they were removed
 
 = How do I remove everything? =
 
-Deactivate the plugin (this removes the .htaccess rules), then delete it from the Plugins screen. Deleting removes its database table, settings, keys, stored token, scheduled task and the Cloudflare rule it created. A Cloudflare rule you created by hand, and any constants you added to wp-config.php, have to be removed by you.
+Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the Cloudflare rule it created. If something is left that only you can remove (a header rule you created in Cloudflare by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
+
+= I need to troubleshoot. Do I have to deactivate the plugin? =
+
+No. Pause blocking from the Origin Lock dashboard (or from the dialog that appears when you click Deactivate) for 10 minutes up to 24 hours, or until you resume it. Blocking turns itself back on when the time is up.
 
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
@@ -57,3 +61,6 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * Email alerts when the .htaccess rules have to be restored.
 * Header rule covers www and non-www hostnames by default.
 * Deactivation explains what to do if the rules cannot be removed.
+* Pause blocking for a set time instead of deactivating; choose whether deactivation keeps the .htaccess rules.
+* Deleting the plugin lists anything you must remove by hand (Cloudflare rule or API token, wp-config.php lines) before it goes ahead.
+* .htaccess rules record when they were last updated.

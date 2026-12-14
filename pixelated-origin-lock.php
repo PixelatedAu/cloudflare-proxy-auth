@@ -40,4 +40,7 @@ spl_autoload_register(
 register_activation_hook( __FILE__, array( Lifecycle::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( Lifecycle::class, 'deactivate' ) );
 
-Plugin::boot();
+// uninstall.php loads this file only for the classes.
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	Plugin::boot();
+}

@@ -72,6 +72,7 @@ final class Configurator {
 			Htaccess::remove_block();
 		}
 
+		Pause::clear();
 		Settings::update( array( 'mode' => $mode ) );
 		Notices::remove( 'htaccess_rules_not_applied' );
 		Logger::log(
@@ -91,6 +92,7 @@ final class Configurator {
 	 * Turn protection off and remove the .htaccess block.
 	 */
 	public static function disable(): void {
+		Pause::clear();
 		try {
 			Htaccess::remove_block();
 		} finally {
@@ -105,7 +107,7 @@ final class Configurator {
 	 */
 	public static function refresh_htaccess(): void {
 		$settings = Settings::all();
-		if ( Settings::MODE_ENFORCE !== $settings['mode'] || Settings::LAYER_HTACCESS !== $settings['layer'] || Guard::bypassed() ) {
+		if ( Settings::MODE_ENFORCE !== $settings['mode'] || Settings::LAYER_HTACCESS !== $settings['layer'] || Guard::bypassed() || Pause::active() ) {
 			return;
 		}
 		try {

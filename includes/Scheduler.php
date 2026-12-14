@@ -124,13 +124,13 @@ final class Scheduler {
 	 */
 	public static function repair_htaccess(): void {
 		$settings = Settings::all();
-		if ( Settings::MODE_ENFORCE !== $settings['mode'] || Settings::LAYER_HTACCESS !== $settings['layer'] || Guard::bypassed() ) {
+		if ( Settings::MODE_ENFORCE !== $settings['mode'] || Settings::LAYER_HTACCESS !== $settings['layer'] || Guard::bypassed() || Pause::active() ) {
 			return;
 		}
 		$path     = Htaccess::path();
 		$contents = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 		$expected = Configurator::block( $settings );
-		if ( false !== strpos( $contents, $expected ) ) {
+		if ( Htaccess::contains_rules( $contents, $expected ) ) {
 			return;
 		}
 		$what = Htaccess::has_block( $contents ) ? 'changed' : 'missing';
@@ -145,7 +145,7 @@ final class Scheduler {
 		Configurator::refresh_htaccess();
 
 		$after    = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-		$restored = false !== strpos( $after, $expected );
+		$restored = Htaccess::contains_rules( $after, $expected );
 		if ( $restored ) {
 			Notices::add(
 				'htaccess_repaired',

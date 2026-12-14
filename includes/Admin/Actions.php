@@ -18,6 +18,7 @@ use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Notices;
+use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Settings;
 
 /**
@@ -49,6 +50,8 @@ final class Actions {
 		'pxol_clear_logs'       => 'clear_logs',
 		'pxol_dismiss'          => 'dismiss',
 		'pxol_wizard'           => 'wizard',
+		'pxol_pause'            => 'pause',
+		'pxol_resume'           => 'resume',
 	);
 
 	/**
@@ -350,6 +353,29 @@ final class Actions {
 	}
 
 	/**
+	 * Pause blocking for a chosen time.
+	 *
+	 * @throws OriginLockException When the duration is not one of the offered ones.
+	 */
+	private static function pause(): void {
+		$minutes = isset( $_POST['pxol_minutes'] ) ? (int) $_POST['pxol_minutes'] : -1; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		if ( ! in_array( $minutes, Pause::DURATIONS, true ) ) {
+			throw new OriginLockException( 'invalid_request' );
+		}
+		Pause::start( $minutes );
+		/* translators: %s: "until <time>" */
+		Notices::flash( 'success', sprintf( __( 'Blocking is paused %s. It turns itself back on when the time is up.', 'pixelated-origin-lock' ), Pause::until_label() ) );
+	}
+
+	/**
+	 * End a pause.
+	 */
+	private static function resume(): void {
+		Pause::resume( 'resumed by ' . wp_get_current_user()->user_login );
+		Notices::flash( 'success', __( 'Blocking is back on.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
 	 * Dismiss an active problem.
 	 */
 	private static function dismiss(): void {
@@ -389,7 +415,7 @@ final class Actions {
 		$allowed = array_keys( Settings::defaults() );
 		$out     = array();
 		foreach ( $declared as $field ) {
-			if ( ! in_array( $field, $allowed, true ) || 'mode' === $field ) {
+			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until' ), true ) ) {
 				continue;
 			}
 			$value = $posted[ $field ] ?? null;

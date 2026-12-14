@@ -92,7 +92,7 @@ final class Rules {
 	public static function nginx( string $method, string $header, string $key, array $ranges, array $server_ips ): string {
 		$ips = array_merge( array( '127.0.0.1', '::1' ), $server_ips );
 		if ( Settings::METHOD_IP === $method ) {
-			$lines = array( self::GENERATED_BY, '# Only allow Cloudflare (place inside the server { } block)' );
+			$lines = array( self::GENERATED_BY, '# Generated: ' . wp_date( 'c' ), '# Only allow Cloudflare (place inside the server { } block)' );
 			foreach ( array_merge( $ips, $ranges ) as $range ) {
 				$lines[] = 'allow ' . $range . ';';
 			}
@@ -104,6 +104,7 @@ final class Rules {
 			"\n",
 			array(
 				self::GENERATED_BY,
+				'# Generated: ' . wp_date( 'c' ),
 				'# Require the Cloudflare header (place inside the server { } block)',
 				'set $pxol_allow 0;',
 				'if (' . $var . ' = "' . $key . '") { set $pxol_allow 1; }',

@@ -33,6 +33,9 @@ final class Settings {
 	public const KEY_SOURCE_MANUAL = 'manual';
 	public const KEY_SOURCE_API    = 'api';
 
+	public const ON_DEACTIVATE_REMOVE = 'remove';
+	public const ON_DEACTIVATE_KEEP   = 'keep';
+
 	public const DEFAULT_HEADER = 'X-Origin-Auth';
 
 	/**
@@ -57,6 +60,8 @@ final class Settings {
 			'log_retention_days' => 30,
 			'log_blocked'        => true,
 			'email_alerts'       => true,
+			'on_deactivate'      => self::ON_DEACTIVATE_REMOVE,
+			'paused_until'       => 0,
 			'access_roles'       => array(),
 			'access_users'       => array(),
 			'wizard_completed'   => false,
@@ -120,6 +125,9 @@ final class Settings {
 		$out['ip_auto_refresh']  = ! empty( $input['ip_auto_refresh'] );
 		$out['log_blocked']      = ! empty( $input['log_blocked'] );
 		$out['email_alerts']     = ! empty( $input['email_alerts'] );
+		$out['on_deactivate']    = self::choice( $input['on_deactivate'] ?? null, array( self::ON_DEACTIVATE_REMOVE, self::ON_DEACTIVATE_KEEP ), $defaults['on_deactivate'] );
+		$paused                  = (int) ( $input['paused_until'] ?? 0 );
+		$out['paused_until']     = $paused > 0 || Pause::INDEFINITE === $paused ? $paused : 0;
 		$out['wizard_completed'] = ! empty( $input['wizard_completed'] );
 
 		$days                      = (int) ( $input['log_retention_days'] ?? $defaults['log_retention_days'] );

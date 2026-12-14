@@ -45,6 +45,15 @@ final class Lifecycle {
 	 * a way out) and stop scheduled tasks. Settings and keys are kept.
 	 */
 	public static function deactivate(): void {
+		self::guard_access();
+		Pause::clear();
+
+		if ( self::keep_rules_on_deactivate() ) {
+			Scheduler::unschedule();
+			Logger::log( Logger::NOTICE, Logger::CH_SYSTEM, 'Plugin deactivated; the .htaccess rules were kept, so the site stays protected. Keys will not rotate and the IP list will not refresh while the plugin is off.' );
+			return;
+		}
+
 		try {
 			$removed = Htaccess::remove_block();
 			Logger::log(
@@ -59,6 +68,41 @@ final class Lifecycle {
 			self::warn_rules_left( $e );
 		}
 		Scheduler::unschedule();
+	}
+
+	/**
+	 * Only people who manage the plugin may deactivate it from the admin.
+	 * (Silent deactivations by WordPress itself do not run this hook.)
+	 */
+	private static function guard_access(): void {
+		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || ! is_admin() || ! is_user_logged_in() || Access::current_user_can() ) {
+			return;
+		}
+		Logger::log( Logger::WARNING, Logger::CH_ACCESS, 'A user without access to Origin Lock tried to deactivate it.', array( 'user' => wp_get_current_user()->user_login ) );
+		wp_die(
+			esc_html__( 'Only the people chosen to manage Origin Lock can deactivate it.', 'pixelated-origin-lock' ),
+			esc_html__( 'Origin Lock', 'pixelated-origin-lock' ),
+			array(
+				'response'  => 403,
+				'back_link' => true,
+			)
+		);
+	}
+
+	/**
+	 * Whether to leave the .htaccess rules in place: the choice made in the
+	 * deactivation dialog, else the saved setting. Only possible while the
+	 * .htaccess layer is enforcing.
+	 */
+	public static function keep_rules_on_deactivate(): bool {
+		$settings = Settings::all();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core verifies the deactivation nonce.
+		$choice = isset( $_GET['pxol_on_deactivate'] ) ? sanitize_key( wp_unslash( $_GET['pxol_on_deactivate'] ) ) : $settings['on_deactivate'];
+		return Settings::ON_DEACTIVATE_KEEP === $choice
+			&& Settings::MODE_ENFORCE === $settings['mode']
+			&& Settings::LAYER_HTACCESS === $settings['layer']
+			&& ! Guard::bypassed()
+			&& Htaccess::status()['has_block'];
 	}
 
 	/**

@@ -12,6 +12,7 @@ use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Probe;
 use Pixelated\OriginLock\Settings;
 
@@ -45,7 +46,11 @@ $pxol_modes     = array(
 <div class="pxol-grid">
 	<div class="pxol-card">
 		<h2><?php esc_html_e( 'Status', 'pixelated-origin-lock' ); ?></h2>
-		<p class="pxol-status"><span class="pxol-badge <?php echo esc_attr( $pxol_modes[ $pxol_settings['mode'] ][1] ); ?>"><?php echo esc_html( $pxol_modes[ $pxol_settings['mode'] ][0] ); ?></span></p>
+		<?php if ( Settings::MODE_ENFORCE === $pxol_settings['mode'] && Pause::active() ) : ?>
+			<p class="pxol-status"><span class="pxol-badge pxol-badge-warn"><?php esc_html_e( 'Blocking paused', 'pixelated-origin-lock' ); ?></span></p>
+		<?php else : ?>
+			<p class="pxol-status"><span class="pxol-badge <?php echo esc_attr( $pxol_modes[ $pxol_settings['mode'] ][1] ); ?>"><?php echo esc_html( $pxol_modes[ $pxol_settings['mode'] ][0] ); ?></span></p>
+		<?php endif; ?>
 		<table class="widefat striped pxol-table"><tbody>
 			<tr><th><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'method_' . $pxol_settings['method'] ]['title'] ); ?></td></tr>
 			<tr><th><?php esc_html_e( 'Blocking in', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'layer_' . $pxol_settings['layer'] ]['title'] ); ?></td></tr>
@@ -53,8 +58,38 @@ $pxol_modes     = array(
 				<tr><th><?php esc_html_e( 'Key', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( KeyManager::has_key() ? $pxol_options[ 'source_' . $pxol_settings['key_source'] ]['title'] : __( 'Not created yet', 'pixelated-origin-lock' ) ); ?></td></tr>
 			<?php endif; ?>
 			<tr><th><?php esc_html_e( 'Server addresses allowed', 'pixelated-origin-lock' ); ?></th><td><code><?php echo esc_html( implode( ', ', array_merge( array( '127.0.0.1', '::1' ), $pxol_settings['server_ips'] ) ) ); ?></code></td></tr>
-			<tr><th><?php esc_html_e( '.htaccess rules', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( Htaccess::status()['has_block'] ? __( 'In place', 'pixelated-origin-lock' ) : __( 'None', 'pixelated-origin-lock' ) ); ?></td></tr>
+			<tr><th><?php esc_html_e( '.htaccess rules', 'pixelated-origin-lock' ); ?></th><td>
+				<?php
+				$pxol_updated = Htaccess::status()['has_block'] ? Htaccess::last_updated( (string) file_get_contents( Htaccess::path() ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+				if ( ! Htaccess::status()['has_block'] ) {
+					esc_html_e( 'None', 'pixelated-origin-lock' );
+				} elseif ( '' !== $pxol_updated ) {
+					/* translators: %s: ISO 8601 date and time */
+					echo esc_html( sprintf( __( 'In place (last updated %s)', 'pixelated-origin-lock' ), $pxol_updated ) );
+				} else {
+					esc_html_e( 'In place', 'pixelated-origin-lock' );
+				}
+				?>
+			</td></tr>
 		</tbody></table>
+
+		<?php if ( Settings::MODE_ENFORCE === $pxol_settings['mode'] ) : ?>
+			<h3><?php esc_html_e( 'Pause blocking', 'pixelated-origin-lock' ); ?></h3>
+			<?php if ( Pause::active() ) : ?>
+				<p><span class="pxol-badge pxol-badge-warn"><?php esc_html_e( 'Paused', 'pixelated-origin-lock' ); ?></span> <?php echo esc_html( ucfirst( Pause::until_label() ) ); ?>.</p>
+				<p><?php View::button( 'pxol_resume', __( 'Resume blocking now', 'pixelated-origin-lock' ), 'primary' ); ?></p>
+			<?php else : ?>
+				<p class="description"><?php esc_html_e( 'Troubleshooting? Pause the blocking for a while instead of deactivating the plugin. It turns back on by itself, and what would have been blocked is logged.', 'pixelated-origin-lock' ); ?></p>
+				<?php View::form_open( 'pxol_pause', array(), 'pxol-inline' ); ?>
+					<select name="pxol_minutes" aria-label="<?php esc_attr_e( 'How long to pause', 'pixelated-origin-lock' ); ?>">
+						<?php foreach ( Pause::DURATIONS as $pxol_minutes ) : ?>
+							<option value="<?php echo esc_attr( (string) $pxol_minutes ); ?>" <?php selected( 30, $pxol_minutes ); ?>><?php echo esc_html( Pause::label( $pxol_minutes ) ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php submit_button( __( 'Pause', 'pixelated-origin-lock' ), 'secondary', 'submit', false ); ?>
+				</form>
+			<?php endif; ?>
+		<?php endif; ?>
 
 		<h3><?php esc_html_e( 'Change mode', 'pixelated-origin-lock' ); ?></h3>
 		<?php View::form_open( 'pxol_apply' ); ?>

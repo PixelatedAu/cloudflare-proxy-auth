@@ -28,10 +28,12 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		Pause::maybe_expire();
 		Guard::run();
 
 		Access::register();
 		add_action( Scheduler::HOOK, array( Scheduler::class, 'tick' ) );
+		add_action( Pause::HOOK, array( Pause::class, 'maybe_expire' ) );
 		add_action( 'pxol_keys_changed', array( Configurator::class, 'refresh_htaccess' ) );
 		add_action( 'pxol_ip_ranges_changed', array( Configurator::class, 'refresh_htaccess' ) );
 		add_action( 'admin_init', array( self::class, 'admin_init' ) );

@@ -156,6 +156,16 @@ $pxol_server    = Environment::server();
 </div>
 
 <div class="pxol-card">
+	<h2><?php esc_html_e( 'When the plugin is deactivated', 'pixelated-origin-lock' ); ?></h2>
+	<p><?php esc_html_e( 'Clicking Deactivate on the Plugins screen asks what to do (and offers to pause blocking instead). This choice is the default, and is used for bulk deactivation and WP-CLI. It only applies when blocking is done in .htaccess; blocking inside WordPress always stops when the plugin is off.', 'pixelated-origin-lock' ); ?></p>
+	<?php View::form_open( 'pxol_save_settings', array( 'on_deactivate' ) ); ?>
+		<p><label><input type="radio" name="pxol[on_deactivate]" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_REMOVE ); ?>" <?php checked( $pxol_settings['on_deactivate'], Settings::ON_DEACTIVATE_REMOVE ); ?>> <?php esc_html_e( 'Stop blocking: remove the .htaccess rules (recommended, so deactivating is always a way back in)', 'pixelated-origin-lock' ); ?></label></p>
+		<p><label><input type="radio" name="pxol[on_deactivate]" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_KEEP ); ?>" <?php checked( $pxol_settings['on_deactivate'], Settings::ON_DEACTIVATE_KEEP ); ?>> <?php esc_html_e( 'Keep blocking: leave the .htaccess rules in place. While the plugin is off, the key does not rotate, the IP list is not updated and the wp-config.php emergency switch does not work.', 'pixelated-origin-lock' ); ?></label></p>
+		<?php submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary' ); ?>
+	</form>
+</div>
+
+<div class="pxol-card">
 	<h2><?php esc_html_e( '.htaccess', 'pixelated-origin-lock' ); ?></h2>
 	<?php $pxol_ht = Htaccess::status(); ?>
 	<p><?php echo esc_html( sprintf( /* translators: 1: file path, 2: status */ __( 'File: %1$s — %2$s', 'pixelated-origin-lock' ), $pxol_ht['path'], View::htaccess_label( $pxol_ht ) ) ); ?></p>
@@ -165,7 +175,17 @@ $pxol_server    = Environment::server();
 		if ( Settings::METHOD_KEY === $pxol_settings['method'] && ! KeyManager::has_key() ) {
 			echo '<p class="description">' . esc_html__( 'Create a key first to see the rules.', 'pixelated-origin-lock' ) . '</p>';
 		} else {
-			View::code_block( Configurator::block( $pxol_settings ) );
+			$pxol_file    = file_exists( Htaccess::path() ) ? (string) file_get_contents( Htaccess::path() ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+			$pxol_written = Htaccess::current_block( $pxol_file );
+			$pxol_rules   = Configurator::block( $pxol_settings );
+			if ( null !== $pxol_written && Htaccess::normalize( $pxol_written ) === $pxol_rules ) {
+				/* translators: %s: ISO 8601 date and time */
+				echo '<p class="description">' . esc_html( sprintf( __( 'Currently in .htaccess, last updated %s (site time).', 'pixelated-origin-lock' ), Htaccess::last_updated( $pxol_file ) ) ) . '</p>';
+				View::code_block( $pxol_written );
+			} else {
+				echo '<p class="description">' . esc_html__( 'Not currently in .htaccess. The "Last updated" line is added when the rules are written.', 'pixelated-origin-lock' ) . '</p>';
+				View::code_block( $pxol_rules );
+			}
 		}
 		if ( $pxol_ht['has_backup'] ) {
 			View::button( 'pxol_restore_htaccess', __( 'Restore .htaccess from backup', 'pixelated-origin-lock' ), 'secondary', array(), true );

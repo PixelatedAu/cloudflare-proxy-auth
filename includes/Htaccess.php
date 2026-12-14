@@ -24,6 +24,11 @@ final class Htaccess {
 	public const BACKUP_OPTION = 'pxol_htaccess_backup';
 
 	/**
+	 * Start of the timestamp line written into the block.
+	 */
+	public const STAMP_PREFIX = '# Last updated: ';
+
+	/**
 	 * Path override for tests.
 	 *
 	 * @var string|null
@@ -76,16 +81,21 @@ final class Htaccess {
 	public static function write_block( string $block ): void {
 		$path     = self::path();
 		$original = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-		$updated  = self::insert( $original, $block );
-		if ( $updated === $original ) {
+
+		// Same rules already at the top: leave the file (and its timestamp) alone.
+		$current = self::current_block( $original );
+		if ( null !== $current && self::normalize( $current ) === self::normalize( $block ) && self::insert( $original, $current ) === $original ) {
 			return;
 		}
+
+		$stamped = self::stamp( $block );
+		$updated = self::insert( $original, $stamped );
 		self::save_backup( $original, file_exists( $path ) );
 		self::put( $path, $updated );
 
 		clearstatcache( true, $path );
 		$check = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-		if ( false === strpos( $check, $block ) ) {
+		if ( false === strpos( $check, $stamped ) ) {
 			throw new OriginLockException( 'htaccess_verify_failed', array( 'file' => $path ) );
 		}
 		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Wrote the protection rules to .htaccess.', array( 'file' => $path ) );
@@ -150,6 +160,59 @@ final class Htaccess {
 	public static function insert( string $contents, string $block ): string {
 		$rest = ltrim( self::strip( $contents ), "\r\n" );
 		return $block . "\n" . ( '' !== $rest ? "\n" . $rest : '' );
+	}
+
+	/**
+	 * Add the "Last updated" line (ISO 8601, in the site's time zone) after
+	 * the plugin's header comment.
+	 *
+	 * @param string $block Block without a timestamp.
+	 */
+	public static function stamp( string $block ): string {
+		$line  = self::STAMP_PREFIX . wp_date( 'c' );
+		$lines = explode( "\n", self::normalize( $block ) );
+		$at    = array_search( Rules::GENERATED_BY, $lines, true );
+		array_splice( $lines, false === $at ? 1 : $at + 1, 0, $line );
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Text without the "Last updated" line, for comparing rules.
+	 *
+	 * @param string $text Block or file contents.
+	 */
+	public static function normalize( string $text ): string {
+		return (string) preg_replace( '/^' . preg_quote( self::STAMP_PREFIX, '/' ) . '.*\R?/m', '', $text );
+	}
+
+	/**
+	 * The plugin's block as it is in some contents, without the trailing newline.
+	 *
+	 * @param string $contents File contents.
+	 */
+	public static function current_block( string $contents ): ?string {
+		$pattern = '/^# BEGIN ' . preg_quote( Rules::MARKER, '/' ) . '\R.*?^# END ' . preg_quote( Rules::MARKER, '/' ) . '[ \t]*$/ims';
+		return preg_match( $pattern, $contents, $match ) ? $match[0] : null;
+	}
+
+	/**
+	 * When the block in some contents was last written, as stored in it.
+	 *
+	 * @param string $contents File contents.
+	 */
+	public static function last_updated( string $contents ): string {
+		$block = (string) self::current_block( $contents );
+		return preg_match( '/^' . preg_quote( self::STAMP_PREFIX, '/' ) . '(.+)$/m', $block, $match ) ? trim( $match[1] ) : '';
+	}
+
+	/**
+	 * Whether some contents hold exactly the given rules (ignoring the timestamp).
+	 *
+	 * @param string $contents File contents.
+	 * @param string $block    Expected block.
+	 */
+	public static function contains_rules( string $contents, string $block ): bool {
+		return false !== strpos( self::normalize( $contents ), $block );
 	}
 
 	/**
