@@ -1,0 +1,115 @@
+<?php
+/**
+ * Direct links into the Cloudflare dashboard.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Cloudflare;
+
+/**
+ * Cloudflare's dashboard accepts links of the form
+ * https://dash.cloudflare.com/?to=/:account/:zone/<page>; it fills in the
+ * account and asks which domain when there is more than one. All links live
+ * here so they can be corrected in one place if Cloudflare moves a page.
+ */
+final class DashboardLinks {
+
+	public const TRANSFORM_RULES = 'transform_rules';
+	public const API_TOKENS      = 'api_tokens';
+	public const DNS             = 'dns';
+	public const OVERVIEW        = 'overview';
+
+	/**
+	 * All links.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function all(): array {
+		$links = array(
+			self::TRANSFORM_RULES => 'https://dash.cloudflare.com/?to=/:account/:zone/rules/transform-rules',
+			self::API_TOKENS      => 'https://dash.cloudflare.com/profile/api-tokens',
+			self::DNS             => 'https://dash.cloudflare.com/?to=/:account/:zone/dns',
+			self::OVERVIEW        => 'https://dash.cloudflare.com/?to=/:account/:zone',
+		);
+		/**
+		 * Filters the Cloudflare dashboard links used in instructions.
+		 *
+		 * @param array<string, string> $links Link key => URL.
+		 */
+		return (array) apply_filters( 'pxol_cloudflare_dashboard_links', $links );
+	}
+
+	/**
+	 * One link, or '' if unknown.
+	 *
+	 * @param string $key Link key.
+	 */
+	public static function url( string $key ): string {
+		return (string) ( self::all()[ $key ] ?? '' );
+	}
+
+	/**
+	 * "Create token" link with the name and permissions filled in. Cloudflare's
+	 * token page reads permissionGroupKeys (a JSON list of permission keys and
+	 * read/edit) and name from the URL. Zone Resources are deliberately left
+	 * for the person to set to this one domain.
+	 *
+	 * @param string $site Site hostname, used in the token name.
+	 */
+	public static function token_template( string $site ): string {
+		$permissions = array(
+			array(
+				'key'  => 'zone',
+				'type' => 'read',
+			),
+			array(
+				'key'  => 'transform_rules',
+				'type' => 'edit',
+			),
+		);
+		/**
+		 * Filters the permissions pre-filled in the "Create token" link.
+		 *
+		 * @param array<int, array{key: string, type: string}> $permissions Permission keys.
+		 */
+		$permissions = (array) apply_filters( 'pxol_cloudflare_token_permissions', $permissions );
+		$url         = add_query_arg(
+			array(
+				'permissionGroupKeys' => rawurlencode( (string) wp_json_encode( $permissions ) ),
+				'name'                => rawurlencode( 'Origin Lock' . ( '' !== $site ? ' - ' . $site : '' ) ),
+			),
+			self::url( self::API_TOKENS )
+		);
+		return (string) apply_filters( 'pxol_cloudflare_token_template_url', $url, $site );
+	}
+
+	/**
+	 * Label for a link button.
+	 *
+	 * @param string $key Link key.
+	 */
+	public static function label( string $key ): string {
+		$labels = array(
+			self::TRANSFORM_RULES => __( 'Open Transform Rules in Cloudflare', 'pixelated-origin-lock' ),
+			self::API_TOKENS      => __( 'Open API Tokens in Cloudflare', 'pixelated-origin-lock' ),
+			self::DNS             => __( 'Open DNS in Cloudflare', 'pixelated-origin-lock' ),
+			self::OVERVIEW        => __( 'Open the domain in Cloudflare', 'pixelated-origin-lock' ),
+		);
+		return $labels[ $key ] ?? __( 'Open in Cloudflare', 'pixelated-origin-lock' );
+	}
+
+	/**
+	 * An external link that opens in a new tab.
+	 *
+	 * @param string $key   Link key.
+	 * @param string $label Link text; defaults to label().
+	 */
+	public static function html( string $key, string $label = '' ): string {
+		$url = self::url( $key );
+		if ( '' === $url ) {
+			return '';
+		}
+		return '<a class="pxol-cf-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( '' !== $label ? $label : self::label( $key ) ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
+	}
+}

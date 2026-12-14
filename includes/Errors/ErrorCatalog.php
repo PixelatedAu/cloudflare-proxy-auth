@@ -19,7 +19,7 @@ final class ErrorCatalog {
 	 *
 	 * @param string               $code    Error code.
 	 * @param array<string, mixed> $context Placeholder values.
-	 * @return array{code: string, title: string, explanation: string, fix: string[], severity: string}
+	 * @return array{code: string, title: string, explanation: string, fix: string[], severity: string, link: string, technical: array<string, string>}
 	 */
 	public static function get( string $code, array $context = array() ): array {
 		$all   = self::entries();
@@ -45,7 +45,37 @@ final class ErrorCatalog {
 				$entry['fix']
 			),
 			'severity'    => $entry['severity'],
+			'link'        => (string) ( $entry['link'] ?? '' ),
+			'technical'   => self::technical( $context ),
 		);
+	}
+
+	/**
+	 * The raw facts behind an error (what was asked, what came back), shown
+	 * under "Technical details". Secrets are never put in error context.
+	 *
+	 * @param array<string, mixed> $context Error context.
+	 * @return array<string, string> Label => value.
+	 */
+	public static function technical( array $context ): array {
+		$labels = array(
+			'request' => __( 'Request', 'pixelated-origin-lock' ),
+			'status'  => __( 'HTTP status', 'pixelated-origin-lock' ),
+			'detail'  => __( 'Message received', 'pixelated-origin-lock' ),
+			'tried'   => __( 'Names looked up', 'pixelated-origin-lock' ),
+			'visible' => __( 'Domains this token can see', 'pixelated-origin-lock' ),
+			'host'    => __( 'Host', 'pixelated-origin-lock' ),
+			'file'    => __( 'File', 'pixelated-origin-lock' ),
+		);
+		$out    = array();
+		foreach ( $labels as $key => $label ) {
+			if ( ! isset( $context[ $key ] ) || '' === $context[ $key ] ) {
+				continue;
+			}
+			$value         = $context[ $key ];
+			$out[ $label ] = is_array( $value ) ? implode( ', ', array_map( 'strval', array_filter( $value, 'is_scalar' ) ) ) : (string) $value;
+		}
+		return $out;
 	}
 
 	/**
@@ -149,6 +179,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_token_invalid'             => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare did not accept the API token', 'pixelated-origin-lock' ),
 				'explanation' => __( 'Cloudflare says the API token is not valid. It may have been mistyped, deleted, or have expired.', 'pixelated-origin-lock' ),
@@ -159,6 +190,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_token_ip_restricted'       => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare refused the token from this server\'s IP address', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The API token has an IP address restriction, and this server\'s outgoing address ({ip}) is not on the allowed list.', 'pixelated-origin-lock' ),
@@ -167,6 +199,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_permission_denied'         => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'The API token does not have the permissions it needs', 'pixelated-origin-lock' ),
 				'explanation' => __( 'Cloudflare accepted the token but refused this action ({action}). The token is missing a permission or is not allowed to manage this domain.', 'pixelated-origin-lock' ),
@@ -179,11 +212,32 @@ final class ErrorCatalog {
 			'cf_zone_not_found'            => array(
 				'severity'    => 'error',
 				'title'       => __( 'This domain was not found in your Cloudflare account', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The plugin looked for a Cloudflare zone matching {host} and could not find one that the token can see.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The token works, but none of the domains it can see match {host} (looked up: {tried}). Domains the token can see: {visible}.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Check that the domain is added to Cloudflare and its nameservers point to Cloudflare.', 'pixelated-origin-lock' ),
-					__( 'Check that the token\'s Zone Resources include this domain.', 'pixelated-origin-lock' ),
-					__( 'Or enter the Zone ID by hand: it is shown on the domain\'s Overview page in Cloudflare, in the right-hand column.', 'pixelated-origin-lock' ),
+					__( 'If this site\'s domain is not in that list, edit the token in Cloudflare and add it under Zone Resources (Include > Specific zone > your domain).', 'pixelated-origin-lock' ),
+					__( 'Check that the domain is added to this Cloudflare account and its nameservers point to Cloudflare.', 'pixelated-origin-lock' ),
+					__( 'Or enter the Zone ID by hand in the "Zone ID" box below the token: it is on the domain\'s Overview page in Cloudflare, in the right-hand column under API.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_token_sees_no_zones'       => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
+				'severity'    => 'error',
+				'title'       => __( 'The token works, but cannot see any domains', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare accepted the token, but it returned no domains at all (looked up: {tried}). This almost always means the token is missing the "Zone > Zone > Read" permission, or its Zone Resources do not include this domain.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Edit the token in Cloudflare (API Tokens > the token > Edit).', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, make sure there are two rows: Zone > Zone > Read, and Zone > Transform Rules > Edit.', 'pixelated-origin-lock' ),
+					__( 'Under Zone Resources, choose Include > Specific zone > this domain, then save. The token value does not change, so try again here.', 'pixelated-origin-lock' ),
+					__( 'If you would rather not add Zone > Zone > Read, enter the Zone ID by hand in the "Zone ID" box below the token instead.', 'pixelated-origin-lock' ),
+				),
+			),
+			'cf_zone_id_invalid'           => array(
+				'severity'    => 'error',
+				'title'       => __( 'That does not look like a Zone ID', 'pixelated-origin-lock' ),
+				'explanation' => __( 'A Zone ID is 32 characters of 0-9 and a-f. "{zone_id}" is not.', 'pixelated-origin-lock' ),
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::OVERVIEW,
+				'fix'         => array(
+					__( 'Copy the Zone ID from the domain\'s Overview page in Cloudflare (right-hand column, under API).', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_rate_limited'              => array(
@@ -220,6 +274,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_rule_sync_failed'          => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::TRANSFORM_RULES,
 				'severity'    => 'error',
 				'title'       => __( 'The key could not be updated in Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin created a new key but could not save it to your Cloudflare header rule. To keep your site online, it kept the old key. Nothing needs to be done straight away; it will try again within the hour.', 'pixelated-origin-lock' ),
@@ -267,6 +322,7 @@ final class ErrorCatalog {
 
 			// Detection.
 			'not_behind_cloudflare'        => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS,
 				'severity'    => 'warning',
 				'title'       => __( 'This site does not appear to be behind Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'None of the checks found Cloudflare in front of this site: requests have no Cloudflare headers and the domain does not resolve to Cloudflare. If you turn blocking on now, everyone (including you) will be blocked.', 'pixelated-origin-lock' ),
@@ -427,6 +483,7 @@ final class ErrorCatalog {
 				),
 			),
 			'key_not_received'             => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::TRANSFORM_RULES,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare is not sending the key yet', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin checked a request that came through Cloudflare, and the {header} header was {state}. If blocking were turned on now, every visitor would be blocked.', 'pixelated-origin-lock' ),
@@ -467,6 +524,14 @@ final class ErrorCatalog {
 				'explanation' => __( 'This version protects single WordPress sites. Multisite networks share one .htaccess file and need network-wide settings, which are planned for a future version.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Activate the plugin on a single site instead of network-wide.', 'pixelated-origin-lock' ),
+				),
+			),
+			'wizard_choice_required'       => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Please choose one of the options to continue', 'pixelated-origin-lock' ),
+				'explanation' => __( 'This choice changes how the protection works, so the plugin does not pick one for you. Read the explanation under each option; the one marked "Recommended" suits this server.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Select an option, then press Continue.', 'pixelated-origin-lock' ),
 				),
 			),
 			'invalid_request'              => array(

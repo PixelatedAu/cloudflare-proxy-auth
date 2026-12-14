@@ -184,7 +184,7 @@ class PauseUninstallTest extends TestCase {
 		KeyManager::promote_pending( 'test' );
 		$check = Uninstaller::check();
 		$this->assertCount( 1, $check['manual'] );
-		$this->assertStringContainsString( 'X-Origin-Auth', $check['manual'][0] );
+		$this->assertStringContainsString( 'X-Origin-Auth', $check['manual'][0]['text'] );
 
 		try {
 			Uninstaller::run();
@@ -215,8 +215,8 @@ class PauseUninstallTest extends TestCase {
 		// Cloudflare unreachable (default mock: no network).
 		$check = Uninstaller::check();
 		$this->assertCount( 2, $check['manual'] );
-		$this->assertStringContainsString( 'Transform Rules', $check['manual'][0] );
-		$this->assertStringContainsString( 'API Tokens', $check['manual'][1] );
+		$this->assertStringContainsString( 'Transform Rules', $check['manual'][0]['text'] );
+		$this->assertStringContainsString( 'API Tokens', $check['manual'][1]['text'] );
 
 		// Cloudflare reachable: the rule is removed automatically, the token still by hand.
 		$this->mock_http(
@@ -236,7 +236,7 @@ class PauseUninstallTest extends TestCase {
 		);
 		$check = Uninstaller::check();
 		$this->assertCount( 1, $check['manual'] );
-		$this->assertStringContainsString( 'API Tokens', $check['manual'][0] );
+		$this->assertStringContainsString( 'API Tokens', $check['manual'][0]['text'] );
 		$this->assertStringContainsString( 'Cloudflare', implode( ' ', $check['automatic'] ) );
 	}
 

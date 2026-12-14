@@ -1,0 +1,219 @@
+<?php
+/**
+ * Connection diagnosis, zone lookup errors and the token template link.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Tests;
+
+use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
+use Pixelated\OriginLock\Errors\ErrorCatalog;
+use Pixelated\OriginLock\Errors\OriginLockException;
+
+/**
+ * Tests for telling network, token and permission problems apart.
+ */
+class DiagnosisTest extends TestCase {
+
+	/**
+	 * A token client.
+	 */
+	private function api(): ApiClient {
+		return new ApiClient( 'cfut_' . str_repeat( 'a', 40 ) );
+	}
+
+	/**
+	 * Run a call and return the exception it throws.
+	 *
+	 * @param callable $call Call.
+	 */
+	private function exception( callable $call ): OriginLockException {
+		try {
+			$call();
+		} catch ( OriginLockException $e ) {
+			return $e;
+		}
+		$this->fail( 'No exception thrown.' );
+	}
+
+	/**
+	 * Index checks by status.
+	 *
+	 * @param array<int, array<string, string>> $checks Checks.
+	 * @return string[]
+	 */
+	private static function statuses( array $checks ): array {
+		return array_column( $checks, 'status' );
+	}
+
+	/**
+	 * A token that sees no zones at all gets its own error, with the lookups tried.
+	 */
+	public function test_token_without_zone_read() {
+		$this->mock_http( fn() => self::cf_ok( array() ) );
+		$e = $this->exception( fn() => $this->api()->find_zone( 'www.example.com' ) );
+		$this->assertSame( 'cf_token_sees_no_zones', $e->error_code() );
+		$this->assertContains( 'example.com', (array) $e->context()['tried'] );
+		$this->assertContains( 'www.example.com', (array) $e->context()['tried'] );
+	}
+
+	/**
+	 * A token that sees other zones lists them in the error.
+	 */
+	public function test_zone_not_found_lists_visible_zones() {
+		$this->mock_http(
+			static function ( $url ) {
+				return str_contains( $url, 'name=' ) ? self::cf_ok( array() ) : self::cf_ok(
+					array(
+						array(
+							'id'   => str_repeat( 'b', 32 ),
+							'name' => 'other.org',
+						),
+					)
+				);
+			}
+		);
+		$e = $this->exception( fn() => $this->api()->find_zone( 'example.com' ) );
+		$this->assertSame( 'cf_zone_not_found', $e->error_code() );
+		$this->assertStringContainsString( 'other.org', ErrorCatalog::get( 'cf_zone_not_found', $e->context() )['explanation'] );
+	}
+
+	/**
+	 * Cloudflare's own message is kept for "Technical details".
+	 */
+	public function test_technical_details_carry_api_message() {
+		$this->mock_http( fn() => self::cf_error( 403, 9109, 'Cannot use the access token from location: 198.51.100.4' ) );
+		$e         = $this->exception( fn() => $this->api()->verify() );
+		$technical = ErrorCatalog::get( $e->error_code(), $e->context() )['technical'];
+		$this->assertNotEmpty( $technical );
+		$this->assertStringContainsString( '198.51.100.4', implode( ' ', $technical ) );
+		$this->assertStringContainsString( '/user/tokens/verify', implode( ' ', $technical ) );
+	}
+
+	/**
+	 * Zone IDs are validated before any request.
+	 */
+	public function test_zone_id_validation() {
+		$e = $this->exception( fn() => $this->api()->zone_by_id( 'not-an-id', 'example.com' ) );
+		$this->assertSame( 'cf_zone_id_invalid', $e->error_code() );
+		$this->assertSame( array(), $this->requests );
+
+		$id = str_repeat( 'c', 32 );
+		$this->mock_http(
+			fn() => self::cf_ok(
+				array(
+					'id'   => $id,
+					'name' => 'example.com',
+				)
+			)
+		);
+		$this->assertSame( 'example.com', $this->api()->zone_by_id( $id, 'example.com' )['name'] );
+	}
+
+	/**
+	 * No network: the first check fails and the rest are skipped.
+	 */
+	public function test_diagnose_network_failure() {
+		$checks = $this->api()->diagnose( 'example.com' );
+		$this->assertSame( array( 'fail', 'skip', 'skip', 'skip' ), self::statuses( $checks ) );
+		$this->assertStringContainsString( 'cURL error 7', $checks[0]['detail'] );
+	}
+
+	/**
+	 * Network fine, token rejected: the API's message is shown.
+	 */
+	public function test_diagnose_invalid_token() {
+		$this->mock_http( fn() => self::cf_error( 401, 1000, 'Invalid API Token' ) );
+		$checks = $this->api()->diagnose( 'example.com' );
+		$this->assertSame( array( 'pass', 'fail', 'skip', 'skip' ), self::statuses( $checks ) );
+		$this->assertStringContainsString( 'Invalid API Token', $checks[1]['detail'] );
+	}
+
+	/**
+	 * Token valid but missing the zone permission (the case seen in testing).
+	 */
+	public function test_diagnose_token_cannot_see_zone() {
+		$this->mock_http(
+			static function ( $url ) {
+				if ( str_contains( $url, '/user/tokens/verify' ) ) {
+					return self::cf_ok( array( 'status' => 'active' ) );
+				}
+				return self::cf_ok( array() );
+			}
+		);
+		$checks = $this->api()->diagnose( 'example.com' );
+		$this->assertSame( array( 'pass', 'pass', 'fail' ), array_slice( self::statuses( $checks ), 0, 3 ) );
+	}
+
+	/**
+	 * Everything works.
+	 */
+	public function test_diagnose_all_pass() {
+		$zone = str_repeat( 'd', 32 );
+		$this->mock_http(
+			static function ( $url ) use ( $zone ) {
+				if ( str_contains( $url, '/user/tokens/verify' ) ) {
+					return self::cf_ok( array( 'status' => 'active' ) );
+				}
+				if ( str_contains( $url, '/rulesets/phases/' ) ) {
+					return self::cf_ok(
+						array(
+							'id'    => 'r1',
+							'rules' => array(),
+						)
+					);
+				}
+				return self::cf_ok(
+					array(
+						array(
+							'id'   => $zone,
+							'name' => 'example.com',
+						),
+					)
+				);
+			}
+		);
+		$this->assertSame( array( 'pass', 'pass', 'pass', 'pass' ), self::statuses( $this->api()->diagnose( 'example.com' ) ) );
+	}
+
+	/**
+	 * Missing Transform Rules permission is reported on its own line.
+	 */
+	public function test_diagnose_rules_permission_missing() {
+		$this->mock_http(
+			static function ( $url ) {
+				if ( str_contains( $url, '/user/tokens/verify' ) ) {
+					return self::cf_ok( array( 'status' => 'active' ) );
+				}
+				if ( str_contains( $url, '/rulesets/phases/' ) ) {
+					return self::cf_error( 403, 10000, 'Authentication error' );
+				}
+				return self::cf_ok(
+					array(
+						array(
+							'id'   => str_repeat( 'e', 32 ),
+							'name' => 'example.com',
+						),
+					)
+				);
+			}
+		);
+		$checks = $this->api()->diagnose( 'example.com' );
+		$this->assertSame( array( 'pass', 'pass', 'pass', 'fail' ), self::statuses( $checks ) );
+		$this->assertStringContainsString( 'Authentication error', $checks[3]['detail'] );
+	}
+
+	/**
+	 * The pre-filled token link carries both permissions and a name.
+	 */
+	public function test_token_template_link() {
+		$url = DashboardLinks::token_template( 'www.example.com' );
+		$this->assertStringStartsWith( 'https://dash.cloudflare.com/profile/api-tokens?', $url );
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+		$keys = json_decode( $query['permissionGroupKeys'], true );
+		$this->assertSame( array( 'zone', 'transform_rules' ), array_column( $keys, 'key' ) );
+		$this->assertStringContainsString( 'www.example.com', $query['name'] );
+	}
+}

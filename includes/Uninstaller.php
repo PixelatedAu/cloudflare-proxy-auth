@@ -8,6 +8,7 @@
 namespace Pixelated\OriginLock;
 
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 
 /**
@@ -55,7 +56,7 @@ final class Uninstaller {
 	 * Does not change anything in Cloudflare; .htaccess rules are removed
 	 * here already, because that is what the person asked for.
 	 *
-	 * @return array{manual: string[], automatic: string[]}
+	 * @return array{manual: array<int, array{text: string, link: string}>, automatic: string[]}
 	 */
 	public static function check(): array {
 		$manual    = array();
@@ -70,13 +71,15 @@ final class Uninstaller {
 				$automatic[] = __( 'Remove the blocking rules from .htaccess (already done).', 'pixelated-origin-lock' );
 			}
 		} catch ( \Throwable $e ) {
-			$manual[] = sprintf(
+			$manual[] = self::step(
+				sprintf(
 				/* translators: 1: file path, 2: begin marker, 3: end marker, 4: error */
-				__( 'Remove the blocking rules from %1$s: delete everything from "%2$s" to "%3$s", including those two lines. The plugin could not do it: %4$s', 'pixelated-origin-lock' ),
-				Htaccess::path(),
-				'# BEGIN ' . Rules::MARKER,
-				'# END ' . Rules::MARKER,
-				$e->getMessage()
+					__( 'Remove the blocking rules from %1$s: delete everything from "%2$s" to "%3$s", including those two lines. The plugin could not do it: %4$s', 'pixelated-origin-lock' ),
+					Htaccess::path(),
+					'# BEGIN ' . Rules::MARKER,
+					'# END ' . Rules::MARKER,
+					$e->getMessage()
+				)
 			);
 		}
 
@@ -89,29 +92,37 @@ final class Uninstaller {
 					$automatic[] = __( 'Delete the header rule the plugin created in Cloudflare.', 'pixelated-origin-lock' );
 				}
 			} catch ( \Throwable $e ) {
-				$manual[] = sprintf(
-					/* translators: 1: header name, 2: error */
-					__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule that sets the %1$s header (named "Origin Lock"). The plugin could not reach Cloudflare to do it: %2$s', 'pixelated-origin-lock' ),
-					$header,
-					$e->getMessage()
+				$manual[] = self::step(
+					sprintf(
+						/* translators: 1: header name, 2: error */
+						__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule that sets the %1$s header (named "Origin Lock"). The plugin could not reach Cloudflare to do it: %2$s', 'pixelated-origin-lock' ),
+						$header,
+						$e->getMessage()
+					),
+					DashboardLinks::TRANSFORM_RULES
 				);
 			}
-			$manual[] = __( 'Delete the API token you created for this plugin: in Cloudflare, go to My Profile > API Tokens, find the token (for example "Origin Lock") and choose Delete. Nothing will use it any more, and an unused token is a needless risk.', 'pixelated-origin-lock' );
+			$manual[] = self::step( __( 'Delete the API token you created for this plugin: in Cloudflare, go to My Profile > API Tokens, find the token (for example "Origin Lock") and choose Delete. Nothing will use it any more, and an unused token is a needless risk.', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS );
 		} elseif ( KeyManager::has_key() ) {
-			$manual[] = sprintf(
-				/* translators: %s: header name */
-				__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule you created that sets the %s header. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
-				$header
+			$manual[] = self::step(
+				sprintf(
+					/* translators: %s: header name */
+					__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule you created that sets the %s header. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
+					$header
+				),
+				DashboardLinks::TRANSFORM_RULES
 			);
 		}
 
 		// wp-config.php.
 		foreach ( array( 'PXOL_CLOUDFLARE_API_TOKEN', 'PXOL_EMERGENCY_DISABLE' ) as $constant ) {
 			if ( defined( $constant ) ) {
-				$manual[] = sprintf(
-					/* translators: %s: constant name */
-					__( 'Remove the line that defines %s from wp-config.php.', 'pixelated-origin-lock' ),
-					$constant
+				$manual[] = self::step(
+					sprintf(
+						/* translators: %s: constant name */
+						__( 'Remove the line that defines %s from wp-config.php.', 'pixelated-origin-lock' ),
+						$constant
+					)
 				);
 			}
 		}
@@ -119,6 +130,20 @@ final class Uninstaller {
 		return array(
 			'manual'    => $manual,
 			'automatic' => $automatic,
+		);
+	}
+
+	/**
+	 * A manual step, optionally with a Cloudflare dashboard link.
+	 *
+	 * @param string $text Instruction.
+	 * @param string $link DashboardLinks key, or ''.
+	 * @return array{text: string, link: string}
+	 */
+	private static function step( string $text, string $link = '' ): array {
+		return array(
+			'text' => $text,
+			'link' => $link,
 		);
 	}
 
@@ -169,17 +194,17 @@ final class Uninstaller {
 	/**
 	 * The explanation as HTML.
 	 *
-	 * @param string   $intro       Lead sentence.
-	 * @param string[] $manual      Steps for the person.
-	 * @param string[] $automatic   What the plugin does itself.
-	 * @param bool     $can_confirm Whether to offer the "done" link.
+	 * @param string                                        $intro       Lead sentence.
+	 * @param array<int, array{text: string, link: string}> $manual Steps for the person.
+	 * @param string[]                                      $automatic   What the plugin does itself.
+	 * @param bool                                          $can_confirm Whether to offer the "done" link.
 	 */
 	public static function html( string $intro, array $manual, array $automatic, bool $can_confirm ): string {
 		$html = '<strong>' . esc_html( $intro ) . '</strong>';
 		if ( $manual ) {
 			$html .= '<ol>';
 			foreach ( $manual as $step ) {
-				$html .= '<li>' . esc_html( $step ) . '</li>';
+				$html .= '<li>' . esc_html( $step['text'] ) . ( '' !== $step['link'] ? ' ' . DashboardLinks::html( $step['link'] ) : '' ) . '</li>';
 			}
 			$html .= '</ol>';
 		}
@@ -200,16 +225,16 @@ final class Uninstaller {
 	/**
 	 * Stop the deletion and explain why, in the way the request expects.
 	 *
-	 * @param string   $intro       Lead sentence.
-	 * @param string[] $manual      Steps for the person.
-	 * @param string[] $automatic   What the plugin does itself.
-	 * @param bool     $can_confirm Whether to offer the "done" link.
+	 * @param string                                        $intro       Lead sentence.
+	 * @param array<int, array{text: string, link: string}> $manual Steps for the person.
+	 * @param string[]                                      $automatic   What the plugin does itself.
+	 * @param bool                                          $can_confirm Whether to offer the "done" link.
 	 */
 	private static function stop( string $intro, array $manual, array $automatic, bool $can_confirm ): void {
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			$lines = array( $intro );
 			foreach ( $manual as $i => $step ) {
-				$lines[] = ( $i + 1 ) . '. ' . $step;
+				$lines[] = ( $i + 1 ) . '. ' . $step['text'] . ( '' !== $step['link'] ? ' ' . DashboardLinks::url( $step['link'] ) : '' );
 			}
 			if ( $can_confirm ) {
 				$lines[] = 'When they are done, run the command again with PXOL_UNINSTALL_CONFIRMED=1 in front of it.';

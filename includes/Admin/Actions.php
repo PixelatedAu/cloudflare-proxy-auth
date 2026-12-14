@@ -19,6 +19,7 @@ use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
+use Pixelated\OriginLock\Scheduler;
 use Pixelated\OriginLock\Settings;
 
 /**
@@ -192,16 +193,41 @@ final class Actions {
 	}
 
 	/**
-	 * Verify and store an API token.
+	 * Verify and store an API token, or set the Zone ID for the saved one.
+	 *
+	 * @throws OriginLockException When the token or zone cannot be verified.
 	 */
 	private static function save_token(): void {
-		$token = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		ApiClient::assert_token_format( $token );
-		$api = new ApiClient( $token );
-		$api->verify();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$token   = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : '';
+		$zone_id = isset( $_POST['pxol_zone_id'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_POST['pxol_zone_id'] ) ) ) ) : '';
+		// phpcs:enable
+		if ( '' === $token && ApiClient::has_token() ) {
+			$api = ApiClient::from_storage(); // Only the Zone ID is being set.
+		} else {
+			ApiClient::assert_token_format( $token );
+			$api = new ApiClient( $token );
+		}
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 
-		$zone = $api->find_zone( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-		ApiClient::store_token( $token );
+		try {
+			$api->verify();
+			$zone = '' !== $zone_id ? $api->zone_by_id( $zone_id, $host ) : $api->find_zone( $host );
+		} catch ( OriginLockException $e ) {
+			// Work out which part failed, so the page can show it step by step.
+			Scheduler::set_state(
+				'cf_diagnosis',
+				array(
+					'time'   => time(),
+					'checks' => $api->diagnose( $host, preg_match( '/^[a-f0-9]{32}$/', $zone_id ) ? $zone_id : '' ),
+				)
+			);
+			throw $e;
+		}
+		Scheduler::set_state( 'cf_diagnosis', null );
+		if ( '' !== $token ) {
+			ApiClient::store_token( $token );
+		}
 		Settings::update(
 			array(
 				'cf_zone_id'   => $zone['id'],
@@ -230,8 +256,19 @@ final class Actions {
 	 * Test the API token and report the rule's state.
 	 */
 	private static function cf_test(): void {
-		$api = ApiClient::from_storage();
-		$api->verify();
+		$api    = ApiClient::from_storage();
+		$checks = $api->diagnose( (string) wp_parse_url( home_url(), PHP_URL_HOST ), (string) Settings::get( 'cf_zone_id' ) );
+		Scheduler::set_state(
+			'cf_diagnosis',
+			array(
+				'time'   => time(),
+				'checks' => $checks,
+			)
+		);
+		if ( array_filter( $checks, static fn( $check ) => 'fail' === $check['status'] ) ) {
+			Notices::flash( 'warning', __( 'The connection check found a problem. The results are shown under "Connection check".', 'pixelated-origin-lock' ) );
+			return;
+		}
 		$status = ( new TransformRule( $api ) )->status( KeyManager::active() );
 		if ( ! $status['exists'] ) {
 			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare yet. Press "Create key in Cloudflare".', 'pixelated-origin-lock' ) );
@@ -279,7 +316,7 @@ final class Actions {
 		$mode  = isset( $_POST['pxol_mode'] ) ? sanitize_key( wp_unslash( $_POST['pxol_mode'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		$force = ! empty( $_POST['pxol_force'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		if ( ! in_array( $mode, array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ), true ) ) {
-			throw new OriginLockException( 'invalid_request' );
+			throw new OriginLockException( empty( $_POST['pxol_from_wizard'] ) ? 'invalid_request' : 'wizard_choice_required' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		}
 		$warnings = Configurator::apply( $mode, self::server(), $force );
 		foreach ( $warnings as $warning ) {
@@ -389,16 +426,30 @@ final class Actions {
 	 * @throws OriginLockException When the choice is unavailable.
 	 */
 	private static function wizard(): string {
-		$step    = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		$changes = self::posted_settings();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$step = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : '';
+		$back = isset( $_POST['pxol_direction'] ) && 'back' === sanitize_key( wp_unslash( $_POST['pxol_direction'] ) );
+		// phpcs:enable
+		$changes  = array_filter( self::posted_settings(), static fn( $value ) => null !== $value );
+		$required = Wizard::required_field( $step );
+
+		// Going forward needs the step's choice; going back keeps whatever was picked.
+		if ( ! $back && '' !== $required && ! isset( $changes[ $required ] ) ) {
+			throw new OriginLockException( 'wizard_choice_required' );
+		}
 		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
 		if ( $changes ) {
 			Settings::update( $changes );
 		}
-		$next = Wizard::next_step( $step );
-		return Admin::url( Admin::PAGE_WIZARD, array( 'step' => $next ) );
+		$chosen = array_intersect( array_keys( $changes ), array_values( Wizard::CHOICES ) );
+		if ( $chosen ) {
+			Wizard::mark_chosen( $chosen );
+		}
+
+		$target = $back ? Wizard::previous_step( $step ) : Wizard::next_step( $step );
+		return Admin::url( Admin::PAGE_WIZARD, array( 'step' => '' !== $target ? $target : 'check' ) );
 	}
 
 	/**

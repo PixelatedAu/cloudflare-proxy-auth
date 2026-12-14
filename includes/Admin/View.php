@@ -8,12 +8,14 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Notices;
+use Pixelated\OriginLock\Scheduler;
 use Pixelated\OriginLock\Settings;
 
 /**
@@ -61,6 +63,16 @@ final class View {
 			}
 			echo '</ol>';
 		}
+		if ( ! empty( $entry['link'] ) ) {
+			echo '<p>' . DashboardLinks::html( (string) $entry['link'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+		if ( ! empty( $entry['technical'] ) ) {
+			echo '<details class="pxol-technical"><summary>' . esc_html__( 'Technical details', 'pixelated-origin-lock' ) . '</summary><table class="widefat striped"><tbody>';
+			foreach ( $entry['technical'] as $label => $value ) {
+				echo '<tr><th>' . esc_html( $label ) . '</th><td><code>' . esc_html( $value ) . '</code></td></tr>';
+			}
+			echo '</tbody></table></details>';
+		}
 		if ( '' !== $dismiss_code ) {
 			self::form_open( 'pxol_dismiss', array(), 'pxol-inline' );
 			echo '<input type="hidden" name="pxol_code" value="' . esc_attr( $dismiss_code ) . '">';
@@ -68,6 +80,22 @@ final class View {
 			echo '</form>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Numbered instruction items. An item is a string, or array( text, link key )
+	 * to add a direct link into the Cloudflare dashboard.
+	 *
+	 * @param array<int, string|array{0: string, 1: string}> $steps Steps.
+	 */
+	public static function step_items( array $steps ): void {
+		foreach ( $steps as $step ) {
+			if ( is_array( $step ) ) {
+				echo '<li>' . esc_html( $step[0] ) . ' ' . DashboardLinks::html( $step[1] ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			} else {
+				echo '<li>' . esc_html( $step ) . '</li>';
+			}
+		}
 	}
 
 	/**
@@ -132,18 +160,20 @@ final class View {
 	 * @param string $guide_key   Key in Guide::options().
 	 * @param bool   $recommended Whether to mark it recommended.
 	 * @param string $disabled    Reason it is unavailable, or ''.
+	 * @param bool   $required    Whether a choice is required to submit the form.
 	 */
-	public static function choice( string $name, string $value, string $current, string $guide_key, bool $recommended, string $disabled = '' ): void {
+	public static function choice( string $name, string $value, string $current, string $guide_key, bool $recommended, string $disabled = '', bool $required = false ): void {
 		$guide = Guide::options()[ $guide_key ];
 		$id    = 'pxol-' . $name . '-' . $value;
 		echo '<div class="pxol-choice' . ( $disabled ? ' is-disabled' : '' ) . ( $current === $value ? ' is-selected' : '' ) . '">';
 		printf(
-			'<label for="%1$s"><input type="radio" id="%1$s" name="pxol[%2$s]" value="%3$s" %4$s %5$s> <strong>%6$s</strong></label>',
+			'<label for="%1$s"><input type="radio" id="%1$s" name="pxol[%2$s]" value="%3$s" %4$s %5$s %6$s> <strong>%7$s</strong></label>',
 			esc_attr( $id ),
 			esc_attr( $name ),
 			esc_attr( $value ),
 			checked( $current, $value, false ),
 			disabled( '' !== $disabled, true, false ),
+			$required && '' === $disabled ? 'required' : '',
 			esc_html( $guide['title'] )
 		);
 		if ( $recommended ) {
@@ -256,7 +286,7 @@ final class View {
 			);
 		}
 		$extra = array_diff( $current, $listed );
-		echo '</fieldset><p><label for="pxol-ips-extra">' . esc_html__( 'Other addresses to allow (one per line), for example a separate cron server or uptime monitor:', 'pixelated-origin-lock' ) . '</label><br>';
+		echo '</fieldset><p><label for="pxol-ips-extra">' . esc_html__( 'Other addresses to allow (one per line), for example a separate cron server or uptime monitor. This typically isn\'t needed:', 'pixelated-origin-lock' ) . '</label><br>';
 		echo '<textarea id="pxol-ips-extra" name="pxol[server_ips_extra]" rows="3" class="large-text code">' . esc_textarea( implode( "\n", $extra ) ) . '</textarea></p>';
 		if ( ! $listed ) {
 			echo '<p class="description">' . esc_html__( 'Run the checks to detect addresses automatically.', 'pixelated-origin-lock' ) . '</p>';
@@ -267,21 +297,87 @@ final class View {
 	 * Key setup: manual instructions or API connection.
 	 */
 	public static function key_section(): void {
+		$settings  = Settings::all();
+		$current   = (string) $settings['key_source'];
+		$recommend = Guide::recommend();
+		$options   = array(
+			Settings::KEY_SOURCE_API    => array( 'source_api', __( 'Use the automatic key instead', 'pixelated-origin-lock' ) ),
+			Settings::KEY_SOURCE_MANUAL => array( 'source_manual', __( 'Manage the key by hand instead', 'pixelated-origin-lock' ) ),
+		);
+
+		echo '<h3>' . esc_html__( 'How should the key be managed?', 'pixelated-origin-lock' ) . '</h3>';
+		foreach ( $options as $value => $option ) {
+			$guide  = Guide::options()[ $option[0] ];
+			$in_use = $current === $value;
+			echo '<div class="pxol-choice pxol-key-option' . ( $in_use ? ' is-selected' : '' ) . '" id="pxol-key-' . esc_attr( $value ) . '">';
+			echo '<h3 class="pxol-key-option-title">' . esc_html( $guide['title'] );
+			if ( $in_use ) {
+				echo ' <span class="pxol-badge pxol-badge-info">' . esc_html__( 'In use', 'pixelated-origin-lock' ) . '</span>';
+			}
+			if ( $value === $recommend['key_source'] ) {
+				echo ' <span class="pxol-badge pxol-badge-good">' . esc_html__( 'Recommended', 'pixelated-origin-lock' ) . '</span>';
+			}
+			echo '</h3>';
+			if ( $in_use ) {
+				echo '<details class="pxol-details"><summary>' . esc_html__( 'About this option', 'pixelated-origin-lock' ) . '</summary>';
+				self::explain( $guide );
+				echo '</details>';
+				self::key_setup();
+			} else {
+				self::explain( $guide );
+				self::form_open( 'pxol_save_settings', array( 'key_source' ), 'pxol-inline' );
+				echo '<input type="hidden" name="pxol[key_source]" value="' . esc_attr( $value ) . '">';
+				submit_button( $option[1], 'secondary', 'submit', false );
+				echo '</form>';
+			}
+			echo '</div>';
+		}
+		echo '<p class="pxol-reason">' . esc_html( $recommend['reasons']['key_source'] ) . '</p>';
+
+		self::form_open( 'pxol_save_settings', array( 'header_name' ) );
+		self::header_name_field( (string) $settings['header_name'], true );
+		echo '</form>';
+	}
+
+	/**
+	 * The two key management choices with what happens next.
+	 *
+	 * @param string $current  Selected value, or '' for none.
+	 * @param bool   $required Whether a choice is required to submit.
+	 */
+	public static function key_source_choices( string $current, bool $required ): void {
+		$recommend = Guide::recommend();
+		self::choice( 'key_source', Settings::KEY_SOURCE_API, $current, 'source_api', Settings::KEY_SOURCE_API === $recommend['key_source'], '', $required );
+		echo '<div class="pxol-next-note pxol-next-note-api"><span class="dashicons dashicons-info"></span> ' . esc_html__( 'You will be guided through it: the next step shows exactly how to create a Cloudflare API token, with each setting to choose. It takes about two minutes, and the plugin then sets up Cloudflare for you.', 'pixelated-origin-lock' ) . '</div>';
+		self::choice( 'key_source', Settings::KEY_SOURCE_MANUAL, $current, 'source_manual', Settings::KEY_SOURCE_MANUAL === $recommend['key_source'], '', $required );
+		echo '<div class="pxol-next-note"><span class="dashicons dashicons-info"></span> ' . esc_html__( 'The next step creates your key and shows step-by-step instructions for adding it in the Cloudflare dashboard.', 'pixelated-origin-lock' ) . '</div>';
+		echo '<p class="pxol-reason">' . esc_html( $recommend['reasons']['key_source'] ) . '</p>';
+	}
+
+	/**
+	 * Header name field, folded away because it rarely needs changing.
+	 *
+	 * @param string $header      Current header name.
+	 * @param bool   $with_button Add its own save button.
+	 */
+	public static function header_name_field( string $header, bool $with_button = false ): void {
+		echo '<details class="pxol-details"><summary>' . esc_html__( 'Advanced: header name', 'pixelated-origin-lock' ) . '</summary>';
+		echo '<p><label>' . esc_html__( 'Name of the header Cloudflare adds', 'pixelated-origin-lock' ) . ' <input type="text" name="pxol[header_name]" value="' . esc_attr( $header ) . '" class="regular-text code"></label></p>';
+		echo '<p class="description">' . esc_html__( 'X-Origin-Auth works for almost every site. Change it only if something else already uses that name.', 'pixelated-origin-lock' ) . '</p>';
+		if ( $with_button ) {
+			submit_button( __( 'Save header name', 'pixelated-origin-lock' ), 'secondary', 'submit', false );
+		}
+		echo '</details>';
+	}
+
+	/**
+	 * Setting up the chosen kind of key: API connection or manual instructions.
+	 */
+	public static function key_setup(): void {
 		$settings = Settings::all();
 		$keys     = KeyManager::state();
 		$header   = (string) $settings['header_name'];
 		$active   = KeyManager::active();
-
-		echo '<h3>' . esc_html__( 'How should the key be managed?', 'pixelated-origin-lock' ) . '</h3>';
-		$recommend = Guide::recommend();
-		self::form_open( 'pxol_save_settings', array( 'key_source', 'header_name' ) );
-		self::choice( 'key_source', Settings::KEY_SOURCE_API, $settings['key_source'], 'source_api', Settings::KEY_SOURCE_API === $recommend['key_source'] );
-		self::choice( 'key_source', Settings::KEY_SOURCE_MANUAL, $settings['key_source'], 'source_manual', Settings::KEY_SOURCE_MANUAL === $recommend['key_source'] );
-		echo '<p class="description">' . esc_html( $recommend['reasons']['key_source'] ) . '</p>';
-		echo '<p><label>' . esc_html__( 'Header name', 'pixelated-origin-lock' ) . ' <input type="text" name="pxol[header_name]" value="' . esc_attr( $header ) . '" class="regular-text code"></label></p>';
-		submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary' );
-		echo '</form>';
-
 		if ( Settings::KEY_SOURCE_API === $settings['key_source'] ) {
 			self::api_section( $keys );
 		} else {
@@ -297,7 +393,7 @@ final class View {
 	 * @param array<string, mixed> $keys   Key slots.
 	 */
 	private static function manual_section( string $header, string $active, array $keys ): void {
-		echo '<h3>' . esc_html__( 'Your key', 'pixelated-origin-lock' ) . '</h3>';
+		echo '<h4>' . esc_html__( 'Your key', 'pixelated-origin-lock' ) . '</h4>';
 		if ( '' === $active ) {
 			echo '<p>' . esc_html__( 'Create a key first. It is a long random value that only you and Cloudflare will know.', 'pixelated-origin-lock' ) . '</p>';
 			self::button( 'pxol_generate_key', __( 'Generate key', 'pixelated-origin-lock' ), 'primary' );
@@ -312,10 +408,10 @@ final class View {
 			echo '<p class="pxol-badge pxol-badge-warn">' . esc_html__( 'Waiting for Cloudflare to start sending this key. Once a request with it arrives, it becomes the active key automatically.', 'pixelated-origin-lock' ) . '</p>';
 		}
 
-		echo '<h3>' . esc_html__( 'Add the key in Cloudflare', 'pixelated-origin-lock' ) . '</h3><ol class="pxol-steps">';
+		echo '<h4>' . esc_html__( 'Add the key in Cloudflare', 'pixelated-origin-lock' ) . '</h4><ol class="pxol-steps">';
 		$steps = array(
-			__( 'Log in to the Cloudflare dashboard and open this domain.', 'pixelated-origin-lock' ),
-			__( 'Go to Rules, then Overview (or Transform Rules), and create a "Request Header Transform Rule" (called "Modify Request Header" in older dashboards).', 'pixelated-origin-lock' ),
+			array( __( 'Open Transform Rules for this domain in Cloudflare (log in and pick the domain if asked).', 'pixelated-origin-lock' ), DashboardLinks::TRANSFORM_RULES ),
+			__( 'Create a "Request Header Transform Rule" (called "Modify Request Header" in older dashboards).', 'pixelated-origin-lock' ),
 			sprintf(
 				/* translators: %s: comma-separated hostnames */
 				__( 'Name it "Origin Lock". For "If incoming requests match", choose "Custom filter expression": Field "Hostname", Operator "is in", and add each of these hostnames: %s. (Or press "Edit expression" and paste the expression shown below.) Add any other hostname that points to this site. "All incoming requests" also works, but only if nothing else in this Cloudflare zone runs on a different server, because the key would be sent there too.', 'pixelated-origin-lock' ),
@@ -325,9 +421,7 @@ final class View {
 			sprintf( __( 'Under "Then", choose "Set static", header name %s, and paste the key above as the value.', 'pixelated-origin-lock' ), $header ),
 			__( 'Press Deploy. Then come back here and press "Check now" (or continue the wizard).', 'pixelated-origin-lock' ),
 		);
-		foreach ( $steps as $step ) {
-			echo '<li>' . esc_html( $step ) . '</li>';
-		}
+		self::step_items( $steps );
 		echo '</ol>';
 		if ( TransformRule::default_hosts() ) {
 			echo '<p>' . esc_html__( 'Expression for "Edit expression":', 'pixelated-origin-lock' ) . '</p>';
@@ -337,13 +431,47 @@ final class View {
 	}
 
 	/**
+	 * Results of the last connection check, step by step.
+	 */
+	public static function diagnosis(): void {
+		$diagnosis = Scheduler::state( 'cf_diagnosis' );
+		if ( ! is_array( $diagnosis ) || empty( $diagnosis['checks'] ) ) {
+			return;
+		}
+		$icons = array(
+			'pass' => array( 'yes-alt', __( 'Passed', 'pixelated-origin-lock' ) ),
+			'fail' => array( 'dismiss', __( 'Failed', 'pixelated-origin-lock' ) ),
+			'warn' => array( 'warning', __( 'Warning', 'pixelated-origin-lock' ) ),
+			'skip' => array( 'minus', __( 'Not checked', 'pixelated-origin-lock' ) ),
+		);
+		/* translators: %s: date and time */
+		echo '<h4>' . esc_html__( 'Connection check', 'pixelated-origin-lock' ) . '</h4><p class="description">' . esc_html( sprintf( __( 'Run %s.', 'pixelated-origin-lock' ), wp_date( 'c', (int) $diagnosis['time'] ) ) ) . '</p>';
+		echo '<table class="widefat striped pxol-diagnosis"><tbody>';
+		foreach ( $diagnosis['checks'] as $check ) {
+			$icon = $icons[ $check['status'] ] ?? $icons['skip'];
+			echo '<tr class="is-' . esc_attr( $check['status'] ) . '"><td><span class="dashicons dashicons-' . esc_attr( $icon[0] ) . '" title="' . esc_attr( $icon[1] ) . '"></span><span class="screen-reader-text">' . esc_html( $icon[1] ) . '</span></td>';
+			echo '<th>' . esc_html( $check['label'] ) . '</th><td>' . esc_html( $check['message'] );
+			if ( '' !== $check['detail'] ) {
+				echo '<br><span class="description">' . esc_html__( 'Cloudflare said:', 'pixelated-origin-lock' ) . '</span> <code>' . esc_html( $check['detail'] ) . '</code>';
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+		if ( ApiClient::has_token() ) {
+			echo '<p>';
+			self::button( 'pxol_cf_test', __( 'Run the check again', 'pixelated-origin-lock' ) );
+			echo '</p>';
+		}
+	}
+
+	/**
 	 * API token setup and rule management.
 	 *
 	 * @param array<string, mixed> $keys Key slots.
 	 */
 	private static function api_section( array $keys ): void {
 		$settings = Settings::all();
-		echo '<h3>' . esc_html__( 'Cloudflare API token', 'pixelated-origin-lock' ) . '</h3>';
+		echo '<h4>' . esc_html__( 'Cloudflare API token', 'pixelated-origin-lock' ) . '</h4>';
 
 		if ( ApiClient::token_from_constant() ) {
 			echo '<p>' . esc_html__( 'The token is set in wp-config.php (PXOL_CLOUDFLARE_API_TOKEN).', 'pixelated-origin-lock' ) . '</p>';
@@ -355,30 +483,38 @@ final class View {
 
 		if ( ! ApiClient::token_from_constant() ) {
 			echo '<details class="pxol-details"' . ( ApiClient::has_token() ? '' : ' open' ) . '><summary>' . esc_html__( 'How to create a token', 'pixelated-origin-lock' ) . '</summary><ol class="pxol-steps">';
+			$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+			echo '</ol><p><a class="button button-primary" href="' . esc_url( DashboardLinks::token_template( $host ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Create the token in Cloudflare (permissions filled in)', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span></a></p>';
+			echo '<p class="description">' . esc_html__( 'This opens Cloudflare\'s token form with the name and both permissions already filled in. You still need to choose your domain under Zone Resources. If the permissions are not filled in, add them by hand as in the steps below.', 'pixelated-origin-lock' ) . '</p><ol class="pxol-steps">';
 			$steps = array(
-				__( 'In Cloudflare, open My Profile (top right), then API Tokens, then Create Token.', 'pixelated-origin-lock' ),
-				__( 'Choose "Create Custom Token".', 'pixelated-origin-lock' ),
-				__( 'Permissions: add "Zone / Transform Rules / Edit" and "Zone / Zone / Read".', 'pixelated-origin-lock' ),
+				array( __( 'Open API Tokens in Cloudflare (My Profile > API Tokens), choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
+				__( 'Permissions: add two rows, "Zone / Zone / Read" and "Zone / Transform Rules / Edit".', 'pixelated-origin-lock' ),
 				__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
 				__( 'Recommended: under Client IP Address Filtering, allow only your server\'s outgoing address (shown under Server addresses).', 'pixelated-origin-lock' ),
 				__( 'Create the token, copy it and paste it below. Cloudflare shows it only once.', 'pixelated-origin-lock' ),
 			);
-			foreach ( $steps as $step ) {
-				echo '<li>' . esc_html( $step ) . '</li>';
-			}
+			self::step_items( $steps );
 			echo '</ol><p class="description">' . esc_html__( 'Safer still: instead of saving the token here, add define( \'PXOL_CLOUDFLARE_API_TOKEN\', \'your-token\' ); to wp-config.php.', 'pixelated-origin-lock' ) . '</p></details>';
 
-			self::form_open( 'pxol_save_token' );
-			echo '<p><label for="pxol-token">' . esc_html__( 'API token', 'pixelated-origin-lock' ) . '</label><br><input type="password" id="pxol-token" name="pxol_token" class="regular-text code" autocomplete="off" required></p>';
-			submit_button( ApiClient::has_token() ? __( 'Replace token', 'pixelated-origin-lock' ) : __( 'Verify and save token', 'pixelated-origin-lock' ), 'primary', 'submit', false );
-			echo '</form>';
 		}
+
+		self::form_open( 'pxol_save_token' );
+		if ( ! ApiClient::token_from_constant() ) {
+			echo '<p><label for="pxol-token">' . esc_html__( 'API token', 'pixelated-origin-lock' ) . '</label><br><input type="password" id="pxol-token" name="pxol_token" class="regular-text code" autocomplete="off" ' . ( ApiClient::has_token() ? 'placeholder="' . esc_attr__( 'Leave empty to keep the saved token', 'pixelated-origin-lock' ) . '"' : 'required' ) . '></p>';
+		}
+		echo '<details class="pxol-details"' . ( '' === $settings['cf_zone_id'] && Scheduler::state( 'cf_diagnosis' ) ? ' open' : '' ) . '><summary>' . esc_html__( 'Zone ID (only if the domain is not found automatically)', 'pixelated-origin-lock' ) . '</summary>';
+		echo '<p><label for="pxol-zone-id">' . esc_html__( 'Zone ID', 'pixelated-origin-lock' ) . '</label><br><input type="text" id="pxol-zone-id" name="pxol_zone_id" value="' . esc_attr( (string) $settings['cf_zone_id'] ) . '" class="regular-text code" pattern="[a-fA-F0-9]{32}" autocomplete="off"></p>';
+		echo '<p class="description">' . esc_html__( 'On the domain\'s Overview page in Cloudflare, in the right-hand column under API.', 'pixelated-origin-lock' ) . ' ' . DashboardLinks::html( DashboardLinks::OVERVIEW ) . '</p></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		submit_button( ApiClient::has_token() ? __( 'Verify and save', 'pixelated-origin-lock' ) : __( 'Verify and save token', 'pixelated-origin-lock' ), 'primary', 'submit', false );
+		echo '</form>';
+
+		self::diagnosis();
 
 		if ( ! ApiClient::has_token() ) {
 			return;
 		}
 
-		echo '<h3>' . esc_html__( 'Header rule in Cloudflare', 'pixelated-origin-lock' ) . '</h3>';
+		echo '<h4>' . esc_html__( 'Header rule in Cloudflare', 'pixelated-origin-lock' ) . '</h4>';
 		$hosts = $settings['cf_rule_hosts'] ? $settings['cf_rule_hosts'] : TransformRule::default_hosts();
 		echo '<p>' . esc_html__( 'The rule adds the key only for these hostnames, so it is never sent to other servers in the same Cloudflare zone:', 'pixelated-origin-lock' ) . ' <code>' . esc_html( implode( ', ', $hosts ) ) . '</code></p>';
 		self::form_open( 'pxol_save_settings', array( 'cf_rule_hosts' ) );
