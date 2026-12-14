@@ -138,9 +138,11 @@ final class ApiClient {
 	public function find_zone( string $host ): array {
 		$labels = explode( '.', strtolower( $host ) );
 		$count  = count( $labels );
+		$tried  = array();
 		while ( $count >= 2 ) {
-			$name   = implode( '.', $labels );
-			$result = $this->call( 'GET', '/zones?name=' . rawurlencode( $name ), null, 'find zone' );
+			$name    = implode( '.', $labels );
+			$tried[] = $name;
+			$result  = $this->call( 'GET', '/zones?name=' . rawurlencode( $name ), null, 'find zone' );
 			if ( is_array( $result ) && ! empty( $result[0]['id'] ) ) {
 				return array(
 					'id'   => (string) $result[0]['id'],
@@ -150,7 +152,158 @@ final class ApiClient {
 			array_shift( $labels );
 			--$count;
 		}
-		throw new OriginLockException( 'cf_zone_not_found', array( 'host' => $host ) );
+		$visible = $this->visible_zones();
+		throw new OriginLockException(
+			null === $visible || $visible ? 'cf_zone_not_found' : 'cf_token_sees_no_zones',
+			array(
+				'host'    => $host,
+				'tried'   => $tried,
+				'visible' => null === $visible ? 'could not be listed' : ( $visible ? implode( ', ', $visible ) : 'none' ),
+				'request' => 'GET /zones?name=…',
+				'detail'  => 'Cloudflare answered successfully, with no matching zone.',
+			)
+		);
+	}
+
+	/**
+	 * Names of the zones this token can see (first 50), or null if they cannot be listed.
+	 *
+	 * @return string[]|null
+	 */
+	public function visible_zones(): ?array {
+		try {
+			$result = $this->call( 'GET', '/zones?per_page=50', null, 'list zones' );
+		} catch ( OriginLockException $e ) {
+			return null;
+		}
+		return array_values( array_filter( array_map( static fn( $zone ) => (string) ( $zone['name'] ?? '' ), (array) $result ) ) );
+	}
+
+	/**
+	 * Look up a zone by ID (for a Zone ID entered by hand). Tokens without
+	 * Zone > Zone > Read cannot read the zone itself; then reading its
+	 * Transform Rules is enough to show the ID is right.
+	 *
+	 * @param string $zone_id Zone ID.
+	 * @param string $host    Site hostname, used as the name if the zone cannot be read.
+	 * @return array{id: string, name: string}
+	 * @throws OriginLockException When the ID is not valid for this token.
+	 */
+	public function zone_by_id( string $zone_id, string $host ): array {
+		if ( ! preg_match( '/^[a-f0-9]{32}$/', $zone_id ) ) {
+			throw new OriginLockException( 'cf_zone_id_invalid', array( 'zone_id' => $zone_id ) );
+		}
+		try {
+			$zone = (array) $this->call( 'GET', '/zones/' . $zone_id, null, 'read zone' );
+			return array(
+				'id'   => $zone_id,
+				'name' => (string) ( $zone['name'] ?? $host ),
+			);
+		} catch ( OriginLockException $e ) {
+			if ( 'cf_permission_denied' !== $e->error_code() ) {
+				throw $e;
+			}
+			$this->get_entrypoint( $zone_id );
+			return array(
+				'id'   => $zone_id,
+				'name' => $host,
+			);
+		}
+	}
+
+	/**
+	 * Step-by-step check of the connection, the token, the domain and the
+	 * Transform Rules permission, to tell network problems from token problems.
+	 * Never throws.
+	 *
+	 * @param string $host    Site hostname.
+	 * @param string $zone_id Known zone ID, if any.
+	 * @return array<int, array{label: string, status: string, message: string, detail: string}>
+	 */
+	public function diagnose( string $host, string $zone_id = '' ): array {
+		$checks  = array();
+		$add     = static function ( string $label, string $status, string $message, string $detail = '' ) use ( &$checks ) {
+			$checks[] = array(
+				'label'   => $label,
+				'status'  => $status,
+				'message' => $message,
+				'detail'  => $detail,
+			);
+		};
+		$skip    = static function ( array $labels ) use ( $add ) {
+			foreach ( $labels as $label ) {
+				$add( $label, 'skip', __( 'Not checked, because the step above failed.', 'pixelated-origin-lock' ) );
+			}
+		};
+		$l_net   = __( 'Reach the Cloudflare API', 'pixelated-origin-lock' );
+		$l_token = __( 'Token is valid and active', 'pixelated-origin-lock' );
+		$l_zone  = __( 'Token can see this domain', 'pixelated-origin-lock' );
+		$l_rules = __( 'Token can manage Transform Rules', 'pixelated-origin-lock' );
+
+		// 1 and 2: network and token.
+		try {
+			$verify = $this->raw( 'GET', '/user/tokens/verify' );
+		} catch ( OriginLockException $e ) {
+			$entry = \Pixelated\OriginLock\Errors\ErrorCatalog::get( $e->error_code(), $e->context() );
+			$add( $l_net, 'fail', $entry['title'] . ' ' . $entry['explanation'], (string) ( $e->context()['detail'] ?? '' ) );
+			$skip( array( $l_token, $l_zone, $l_rules ) );
+			return $checks;
+		}
+		$add( $l_net, 'pass', __( 'This server can connect to api.cloudflare.com.', 'pixelated-origin-lock' ) );
+
+		if ( $verify['ok'] ) {
+			$result  = (array) $verify['result'];
+			$status  = (string) ( $result['status'] ?? 'active' );
+			$expires = (string) ( $result['expires_on'] ?? '' );
+			if ( 'active' !== $status ) {
+				/* translators: %s: token status from Cloudflare */
+				$add( $l_token, 'fail', sprintf( __( 'Cloudflare says the token is "%s", not active.', 'pixelated-origin-lock' ), $status ), $verify['detail'] );
+				$skip( array( $l_zone, $l_rules ) );
+				return $checks;
+			}
+			/* translators: %s: expiry date */
+			$add( $l_token, 'pass', '' !== $expires ? sprintf( __( 'Active (expires %s).', 'pixelated-origin-lock' ), $expires ) : __( 'Active, with no expiry date.', 'pixelated-origin-lock' ) );
+		} else {
+			// Account-owned tokens cannot use /user/tokens/verify; listing zones still proves they work.
+			$zones = $this->raw( 'GET', '/zones?per_page=1' );
+			if ( ! $zones['ok'] ) {
+				/* translators: %d: HTTP status */
+				$add( $l_token, 'fail', sprintf( __( 'Cloudflare did not accept the token (HTTP %d).', 'pixelated-origin-lock' ), $verify['status'] ), $verify['detail'] );
+				$skip( array( $l_zone, $l_rules ) );
+				return $checks;
+			}
+			$add( $l_token, 'pass', __( 'Accepted (account-owned token).', 'pixelated-origin-lock' ) );
+		}
+
+		// 3: the domain.
+		if ( '' === $zone_id ) {
+			try {
+				$zone    = $this->find_zone( $host );
+				$zone_id = $zone['id'];
+				/* translators: 1: zone name, 2: zone ID */
+				$add( $l_zone, 'pass', sprintf( __( 'Found %1$s (Zone ID %2$s).', 'pixelated-origin-lock' ), $zone['name'], $zone['id'] ) );
+			} catch ( OriginLockException $e ) {
+				$entry = \Pixelated\OriginLock\Errors\ErrorCatalog::get( $e->error_code(), $e->context() );
+				$add( $l_zone, 'fail', $entry['explanation'], (string) ( $e->context()['detail'] ?? '' ) );
+				$add( $l_rules, 'skip', __( 'Not checked: the domain was not found. Enter the Zone ID by hand to check this.', 'pixelated-origin-lock' ) );
+				return $checks;
+			}
+		} else {
+			/* translators: %s: zone ID */
+			$add( $l_zone, 'pass', sprintf( __( 'Using the Zone ID %s.', 'pixelated-origin-lock' ), $zone_id ) );
+		}
+
+		// 4: Transform Rules.
+		$rules = $this->raw( 'GET', "/zones/{$zone_id}/rulesets/phases/" . self::PHASE . '/entrypoint' );
+		if ( $rules['ok'] || 404 === $rules['status'] ) {
+			$add( $l_rules, 'pass', __( 'The token can read this domain\'s Transform Rules. (Permission to change them is confirmed when the rule is created.)', 'pixelated-origin-lock' ) );
+		} elseif ( 403 === $rules['status'] ) {
+			$add( $l_rules, 'fail', __( 'The token is not allowed to use Transform Rules on this domain. Add the permission Zone > Transform Rules > Edit to the token.', 'pixelated-origin-lock' ), $rules['detail'] );
+		} else {
+			/* translators: %d: HTTP status */
+			$add( $l_rules, 'fail', sprintf( __( 'Cloudflare answered with HTTP %d.', 'pixelated-origin-lock' ), $rules['status'] ), $rules['detail'] );
+		}
+		return $checks;
 	}
 
 	/**
@@ -213,17 +366,15 @@ final class ApiClient {
 	}
 
 	/**
-	 * Make an API call and return its "result".
+	 * Send a request and return what Cloudflare said, without judging it.
 	 *
-	 * @param string                    $method       HTTP method.
-	 * @param string                    $path         Path below /client/v4.
-	 * @param array<string, mixed>|null $body         JSON body.
-	 * @param string                    $action       Human description for errors.
-	 * @param bool                      $allow_absent Return null on 404 instead of throwing.
-	 * @return mixed
-	 * @throws OriginLockException On any failure.
+	 * @param string     $method HTTP method.
+	 * @param string     $path   Path below /client/v4.
+	 * @param array|null $body   JSON body.
+	 * @return array{ok: bool, status: int, result: mixed, errors: array, detail: string, json: bool}
+	 * @throws OriginLockException When the request could not be made at all (network).
 	 */
-	private function call( string $method, string $path, ?array $body, string $action, bool $allow_absent = false ) {
+	private function raw( string $method, string $path, ?array $body = null ): array {
 		$args = array(
 			'method'  => $method,
 			'timeout' => 20,
@@ -240,18 +391,49 @@ final class ApiClient {
 		$status   = $response['status'];
 		$data     = json_decode( $response['body'], true );
 		$errors   = is_array( $data ) && isset( $data['errors'] ) && is_array( $data['errors'] ) ? $data['errors'] : array();
-		$detail   = implode( '; ', array_map( static fn( $err ) => ( $err['code'] ?? '' ) . ' ' . ( $err['message'] ?? '' ), $errors ) );
-		$context  = array(
-			'action' => $action,
+		$detail   = trim( implode( '; ', array_map( static fn( $err ) => trim( ( $err['code'] ?? '' ) . ' ' . ( $err['message'] ?? '' ) ), $errors ) ) );
+		if ( '' === $detail && ! is_array( $data ) ) {
+			$detail = 'Not JSON: ' . substr( wp_strip_all_tags( $response['body'] ), 0, 200 );
+		}
+
+		Logger::log( Logger::DEBUG, Logger::CH_CLOUDFLARE, sprintf( 'Cloudflare API %s %s → %d', $method, strtok( $path, '?' ), $status ), array( 'detail' => $detail ) );
+
+		return array(
+			'ok'     => $status >= 200 && $status < 300 && is_array( $data ) && ! empty( $data['success'] ),
 			'status' => $status,
-			'detail' => '' !== trim( $detail ) ? trim( $detail ) : 'HTTP ' . $status,
-			'zone'   => Settings::get( 'cf_zone_name' ),
+			'result' => is_array( $data ) ? ( $data['result'] ?? null ) : null,
+			'errors' => $errors,
+			'detail' => '' !== $detail ? $detail : 'HTTP ' . $status,
+			'json'   => is_array( $data ),
+		);
+	}
+
+	/**
+	 * Send a request and turn any failure into a catalogue error.
+	 *
+	 * @param string     $method       HTTP method.
+	 * @param string     $path         Path below /client/v4.
+	 * @param array|null $body         JSON body.
+	 * @param string     $action       What is being done (for messages).
+	 * @param bool       $allow_absent Return null on 404 instead of failing.
+	 * @return mixed The result.
+	 * @throws OriginLockException On any failure.
+	 */
+	private function call( string $method, string $path, ?array $body, string $action, bool $allow_absent = false ) {
+		$response = $this->raw( $method, $path, $body );
+		$status   = $response['status'];
+		$errors   = $response['errors'];
+		$detail   = $response['detail'];
+		$context  = array(
+			'action'  => $action,
+			'status'  => $status,
+			'detail'  => $detail,
+			'request' => $method . ' ' . strtok( $path, '?' ),
+			'zone'    => Settings::get( 'cf_zone_name' ),
 		);
 
-		Logger::log( Logger::DEBUG, Logger::CH_CLOUDFLARE, sprintf( 'Cloudflare API %s %s → %d', $method, strtok( $path, '?' ), $status ), array( 'action' => $action ) );
-
-		if ( $status >= 200 && $status < 300 && is_array( $data ) && ! empty( $data['success'] ) ) {
-			return $data['result'] ?? null;
+		if ( $response['ok'] ) {
+			return $response['result'];
 		}
 		if ( 404 === $status && $allow_absent ) {
 			return null;
@@ -271,7 +453,7 @@ final class ApiClient {
 		if ( $status >= 500 ) {
 			throw new OriginLockException( 'cf_api_unavailable', $context );
 		}
-		if ( ! is_array( $data ) ) {
+		if ( ! $response['json'] ) {
 			throw new OriginLockException( 'cf_unexpected_response', $context );
 		}
 		throw new OriginLockException( 'cf_api_error', $context );

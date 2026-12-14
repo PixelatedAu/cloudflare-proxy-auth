@@ -50,6 +50,41 @@ final class DashboardLinks {
 	}
 
 	/**
+	 * "Create token" link with the name and permissions filled in. Cloudflare's
+	 * token page reads permissionGroupKeys (a JSON list of permission keys and
+	 * read/edit) and name from the URL. Zone Resources are deliberately left
+	 * for the person to set to this one domain.
+	 *
+	 * @param string $site Site hostname, used in the token name.
+	 */
+	public static function token_template( string $site ): string {
+		$permissions = array(
+			array(
+				'key'  => 'zone',
+				'type' => 'read',
+			),
+			array(
+				'key'  => 'transform_rules',
+				'type' => 'edit',
+			),
+		);
+		/**
+		 * Filters the permissions pre-filled in the "Create token" link.
+		 *
+		 * @param array<int, array{key: string, type: string}> $permissions Permission keys.
+		 */
+		$permissions = (array) apply_filters( 'pxol_cloudflare_token_permissions', $permissions );
+		$url         = add_query_arg(
+			array(
+				'permissionGroupKeys' => rawurlencode( (string) wp_json_encode( $permissions ) ),
+				'name'                => rawurlencode( 'Origin Lock' . ( '' !== $site ? ' - ' . $site : '' ) ),
+			),
+			self::url( self::API_TOKENS )
+		);
+		return (string) apply_filters( 'pxol_cloudflare_token_template_url', $url, $site );
+	}
+
+	/**
 	 * Label for a link button.
 	 *
 	 * @param string $key Link key.
