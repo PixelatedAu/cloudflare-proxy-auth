@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,6 +54,9 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.1.2 =
+* Fix: the "Create the token in Cloudflare" link now pre-fills Zone > Transform Rules > Edit. It filled in the account-level permission before, which cannot edit the domain's rules.
 
 = 0.1.1 =
 * Setup wizard: big choices start unselected (unless only one is available) and must be chosen to continue; choices are kept when going Back; key management has its own step with no separate Save button.

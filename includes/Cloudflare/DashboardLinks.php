@@ -55,6 +55,10 @@ final class DashboardLinks {
 	 * read/edit) and name from the URL. Zone Resources are deliberately left
 	 * for the person to set to this one domain.
 	 *
+	 * The key for Zone > Transform Rules is zone_transform_rules; plain
+	 * transform_rules is the account-level permission, which cannot edit a
+	 * zone's rules (confirmed in the dashboard).
+	 *
 	 * @param string $site Site hostname, used in the token name.
 	 */
 	public static function token_template( string $site ): string {
@@ -64,7 +68,7 @@ final class DashboardLinks {
 				'type' => 'read',
 			),
 			array(
-				'key'  => 'transform_rules',
+				'key'  => 'zone_transform_rules',
 				'type' => 'edit',
 			),
 		);

@@ -213,7 +213,7 @@ class DiagnosisTest extends TestCase {
 		$this->assertStringStartsWith( 'https://dash.cloudflare.com/profile/api-tokens?', $url );
 		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 		$keys = json_decode( $query['permissionGroupKeys'], true );
-		$this->assertSame( array( 'zone', 'transform_rules' ), array_column( $keys, 'key' ) );
+		$this->assertSame( array( 'zone', 'zone_transform_rules' ), array_column( $keys, 'key' ) );
 		$this->assertStringContainsString( 'www.example.com', $query['name'] );
 	}
 }
