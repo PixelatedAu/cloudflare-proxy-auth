@@ -56,6 +56,7 @@ final class Settings {
 			'log_level'          => Logger::INFO,
 			'log_retention_days' => 30,
 			'log_blocked'        => true,
+			'email_alerts'       => true,
 			'access_roles'       => array(),
 			'access_users'       => array(),
 			'wizard_completed'   => false,
@@ -118,6 +119,7 @@ final class Settings {
 		$out['rotate_daily']     = ! empty( $input['rotate_daily'] );
 		$out['ip_auto_refresh']  = ! empty( $input['ip_auto_refresh'] );
 		$out['log_blocked']      = ! empty( $input['log_blocked'] );
+		$out['email_alerts']     = ! empty( $input['email_alerts'] );
 		$out['wizard_completed'] = ! empty( $input['wizard_completed'] );
 
 		$days                      = (int) ( $input['log_retention_days'] ?? $defaults['log_retention_days'] );

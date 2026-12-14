@@ -46,12 +46,64 @@ final class Lifecycle {
 	 */
 	public static function deactivate(): void {
 		try {
-			Htaccess::remove_block();
+			$removed = Htaccess::remove_block();
+			Logger::log(
+				Logger::INFO,
+				Logger::CH_SYSTEM,
+				$removed
+					? 'Plugin deactivated; .htaccess rules removed. Settings were kept.'
+					: 'Plugin deactivated; there were no rules in .htaccess to remove. Settings were kept.'
+			);
 		} catch ( \Throwable $e ) {
 			Logger::log( Logger::ERROR, Logger::CH_HTACCESS, 'Could not remove the .htaccess rules on deactivation: ' . $e->getMessage() );
+			self::warn_rules_left( $e );
 		}
 		Scheduler::unschedule();
-		Logger::log( Logger::INFO, Logger::CH_SYSTEM, 'Plugin deactivated; .htaccess rules removed. Settings were kept.' );
+	}
+
+	/**
+	 * The rules could not be removed: stop and explain, unless the person has
+	 * already chosen to deactivate anyway. Left-over rules keep blocking
+	 * visitors who do not come through Cloudflare, and nothing would remind
+	 * anyone they are there once the plugin is off.
+	 *
+	 * @param \Throwable $e Why removal failed.
+	 */
+	private static function warn_rules_left( \Throwable $e ): void {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::warning( 'Could not remove the Origin Lock rules from .htaccess. Remove the block between "# BEGIN ' . Rules::MARKER . '" and "# END ' . Rules::MARKER . '" by hand.' );
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core verifies the deactivation nonce; this only skips a warning.
+		if ( ! empty( $_GET['pxol_leave_rules'] ) || wp_doing_ajax() || ! is_admin() ) {
+			return;
+		}
+		$basename = plugin_basename( PLUGIN_FILE );
+		$anyway   = add_query_arg(
+			'pxol_leave_rules',
+			'1',
+			wp_nonce_url( admin_url( 'plugins.php?action=deactivate&plugin=' . rawurlencode( $basename ) ), 'deactivate-plugin_' . $basename )
+		);
+		$detail   = $e instanceof Errors\OriginLockException ? Errors\ErrorCatalog::get( $e->error_code(), $e->context() ) : null;
+
+		$html  = '<h1>' . esc_html__( 'The .htaccess rules could not be removed', 'pixelated-origin-lock' ) . '</h1>';
+		$html .= '<p>' . esc_html__( 'Deactivating Origin Lock normally removes its rules from .htaccess, but this time the file could not be changed. If you deactivate anyway, the rules stay in place and keep blocking visitors who do not come through Cloudflare, with nothing in WordPress to remind you they are there.', 'pixelated-origin-lock' ) . '</p>';
+		if ( $detail ) {
+			$html .= '<p><strong>' . esc_html( $detail['title'] ) . '</strong><br>' . esc_html( $detail['explanation'] ) . '</p>';
+		}
+		$html .= '<p>' . esc_html(
+			sprintf(
+				/* translators: 1: file path, 2: begin marker, 3: end marker */
+				__( 'To remove them by hand, open %1$s and delete everything from "%2$s" to "%3$s", including those two lines.', 'pixelated-origin-lock' ),
+				Htaccess::path(),
+				'# BEGIN ' . Rules::MARKER,
+				'# END ' . Rules::MARKER
+			)
+		) . '</p>';
+		$html .= '<p><a class="button button-primary" href="' . esc_url( admin_url( 'plugins.php' ) ) . '">' . esc_html__( 'Keep the plugin active', 'pixelated-origin-lock' ) . '</a> ';
+		$html .= '<a class="button" href="' . esc_url( $anyway ) . '">' . esc_html__( 'Deactivate anyway and leave the rules', 'pixelated-origin-lock' ) . '</a></p>';
+
+		wp_die( wp_kses_post( $html ), esc_html__( 'Origin Lock', 'pixelated-origin-lock' ), array( 'response' => 200 ) );
 	}
 
 	/**
@@ -77,6 +129,20 @@ final class Lifecycle {
 		Schema::drop();
 		foreach ( Store::all_names() as $name ) {
 			Store::delete( $name );
+		}
+		self::delete_transients();
+	}
+
+	/**
+	 * Remove the plugin's short-lived values (probe tokens, flash messages,
+	 * rate-limit counters). With a persistent object cache they are not in the
+	 * database and simply expire.
+	 */
+	private static function delete_transients(): void {
+		global $wpdb;
+		foreach ( array( '_transient_pxol_', '_transient_timeout_pxol_' ) as $prefix ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall clean-up; no API deletes by prefix.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
 		}
 	}
 }

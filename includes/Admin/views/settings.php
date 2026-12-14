@@ -7,6 +7,7 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
@@ -137,6 +138,20 @@ $pxol_server    = Environment::server();
 			</tr>
 		</tbody></table>
 		<?php submit_button( __( 'Save access settings', 'pixelated-origin-lock' ) ); ?>
+	</form>
+</div>
+
+<div class="pxol-card">
+	<h2><?php esc_html_e( 'Email alerts', 'pixelated-origin-lock' ); ?></h2>
+	<p><?php esc_html_e( 'Alerts go to everyone who can manage this plugin (the users and roles above, or all administrators if none are chosen), at most once every six hours for the same problem. Today that is:', 'pixelated-origin-lock' ); ?>
+		<?php
+		$pxol_recipients = array_map( static fn( $user ) => $user->display_name, Access::managers() );
+		echo '<strong>' . esc_html( $pxol_recipients ? implode( ', ', $pxol_recipients ) : __( 'nobody', 'pixelated-origin-lock' ) ) . '</strong>';
+		?>
+	</p>
+	<?php View::form_open( 'pxol_save_settings', array( 'email_alerts' ) ); ?>
+		<p><label><input type="checkbox" name="pxol[email_alerts]" value="1" <?php checked( $pxol_settings['email_alerts'] ); ?>> <?php esc_html_e( 'Email me if the .htaccess rules are removed or changed and the plugin has to put them back', 'pixelated-origin-lock' ); ?></label></p>
+		<?php submit_button( __( 'Save alert settings', 'pixelated-origin-lock' ), 'secondary' ); ?>
 	</form>
 </div>
 

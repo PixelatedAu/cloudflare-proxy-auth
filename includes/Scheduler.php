@@ -129,10 +129,33 @@ final class Scheduler {
 		}
 		$path     = Htaccess::path();
 		$contents = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-		if ( false === strpos( $contents, Configurator::block( $settings ) ) ) {
-			Logger::log( Logger::WARNING, Logger::CH_HTACCESS, 'The protection rules in .htaccess were missing or changed by something else; restoring them.' );
-			Configurator::refresh_htaccess();
+		$expected = Configurator::block( $settings );
+		if ( false !== strpos( $contents, $expected ) ) {
+			return;
 		}
+		$what = Htaccess::has_block( $contents ) ? 'changed' : 'missing';
+		Logger::log(
+			Logger::WARNING,
+			Logger::CH_HTACCESS,
+			'missing' === $what
+				? 'The protection rules were missing from .htaccess; restoring them.'
+				: 'The protection rules in .htaccess were changed by something else; restoring them.',
+			array( 'file' => $path )
+		);
+		Configurator::refresh_htaccess();
+
+		$after    = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$restored = false !== strpos( $after, $expected );
+		if ( $restored ) {
+			Notices::add(
+				'htaccess_repaired',
+				array(
+					'file' => $path,
+					'time' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
+				)
+			);
+		}
+		Notifier::htaccess_repaired( $what, $restored, $path );
 	}
 
 	/**

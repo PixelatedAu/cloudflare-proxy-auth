@@ -37,6 +37,14 @@ Cloudflare terms: https://www.cloudflare.com/website-terms/ — Privacy policy: 
 
 Add `define( 'PXOL_EMERGENCY_DISABLE', true );` to wp-config.php. If .htaccess blocking was on, also delete the block between `# BEGIN force all traffic through Cloudflare` and `# END force all traffic through Cloudflare` in .htaccess. With WP-CLI, run `wp origin-lock off`.
 
+= What happens if something removes the .htaccess rules? =
+
+Once an hour the plugin checks that its rules are in place. If they were removed or edited, it puts them back, shows a notice and emails the people who manage the plugin (at most once every six hours per problem). To turn protection off on purpose, use "Turn off" on the dashboard rather than editing the file.
+
+= How do I remove everything? =
+
+Deactivate the plugin (this removes the .htaccess rules), then delete it from the Plugins screen. Deleting removes its database table, settings, keys, stored token, scheduled task and the Cloudflare rule it created. A Cloudflare rule you created by hand, and any constants you added to wp-config.php, have to be removed by you.
+
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
@@ -45,3 +53,7 @@ Yes, with the secret header method. The plugin detects that setting and explains
 
 = 0.1.0 =
 * First release.
+* Generated .htaccess rules carry a "do not edit" warning.
+* Email alerts when the .htaccess rules have to be restored.
+* Header rule covers www and non-www hostnames by default.
+* Deactivation explains what to do if the rules cannot be removed.

@@ -382,6 +382,16 @@ final class ErrorCatalog {
 					__( 'Use the secret header (key) option in .htaccess, or the IP option in WordPress.', 'pixelated-origin-lock' ),
 				),
 			),
+			'htaccess_repaired'            => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The .htaccess rules were removed or changed, and have been restored', 'pixelated-origin-lock' ),
+				'explanation' => __( 'At {time} the plugin found that its rules in {file} were missing or had been edited, so it put them back. The people who manage this plugin were sent an email.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check whether another plugin (for example a security or caching plugin), your host or a deployment tool rewrites .htaccess, and stop it from removing the block between the "force all traffic through Cloudflare" markers.', 'pixelated-origin-lock' ),
+					__( 'If you meant to turn the protection off, use "Turn off" on the Origin Lock dashboard instead of editing the file.', 'pixelated-origin-lock' ),
+					__( 'Dismiss this message once you have checked.', 'pixelated-origin-lock' ),
+				),
+			),
 			'htaccess_backup_missing'      => array(
 				'severity'    => 'error',
 				'title'       => __( 'No .htaccess backup is available', 'pixelated-origin-lock' ),

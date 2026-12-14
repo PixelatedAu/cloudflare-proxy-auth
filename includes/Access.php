@@ -104,6 +104,33 @@ final class Access {
 	}
 
 	/**
+	 * Everyone who may manage the plugin: the chosen users and roles, or all
+	 * administrators when no list is set (or the lists match nobody).
+	 *
+	 * @return \WP_User[]
+	 */
+	public static function managers(): array {
+		$roles = (array) Settings::get( 'access_roles' );
+		$users = array_map( 'intval', (array) Settings::get( 'access_users' ) );
+		if ( ( ! $roles && ! $users ) || ! self::lists_match_anyone( $roles, $users ) ) {
+			return get_users( array( 'capability__in' => array( 'manage_options' ) ) );
+		}
+		$found = array();
+		foreach ( $users as $id ) {
+			$user = get_userdata( $id );
+			if ( $user ) {
+				$found[ $user->ID ] = $user;
+			}
+		}
+		if ( $roles ) {
+			foreach ( get_users( array( 'role__in' => $roles ) ) as $user ) {
+				$found[ $user->ID ] = $user;
+			}
+		}
+		return array_values( $found );
+	}
+
+	/**
 	 * Whether the current user may manage the plugin.
 	 */
 	public static function current_user_can(): bool {

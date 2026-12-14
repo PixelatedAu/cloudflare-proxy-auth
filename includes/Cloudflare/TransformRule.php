@@ -38,16 +38,30 @@ final class TransformRule {
 	/**
 	 * The hostnames the rule applies to by default: the site's own.
 	 *
-	 * Only the site's exact hosts are used, so the key is never sent to other
-	 * servers that share the Cloudflare zone.
+	 * The hosts of the site address and WordPress address, each with its
+	 * "www." counterpart (so a www-to-bare redirect done by WordPress still
+	 * receives the key). Only these exact hosts are used, so the key is never
+	 * sent to other servers that share the Cloudflare zone. The list can be
+	 * changed in the settings.
 	 *
 	 * @return string[]
 	 */
 	public static function default_hosts(): array {
-		$hosts = array(
-			(string) wp_parse_url( home_url(), PHP_URL_HOST ),
-			(string) wp_parse_url( site_url(), PHP_URL_HOST ),
-		);
+		$hosts = array();
+		foreach ( array( home_url(), site_url() ) as $url ) {
+			$host = Settings::sanitize_host( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+			if ( '' === $host ) {
+				continue;
+			}
+			$hosts[] = $host;
+			$hosts[] = str_starts_with( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
+		}
+		/**
+		 * Filters the hostnames the Cloudflare header rule applies to by default.
+		 *
+		 * @param string[] $hosts Hostnames.
+		 */
+		$hosts = (array) apply_filters( 'pxol_default_rule_hosts', $hosts );
 		return array_values( array_unique( array_filter( array_map( array( Settings::class, 'sanitize_host' ), $hosts ) ) ) );
 	}
 

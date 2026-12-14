@@ -316,7 +316,11 @@ final class View {
 		$steps = array(
 			__( 'Log in to the Cloudflare dashboard and open this domain.', 'pixelated-origin-lock' ),
 			__( 'Go to Rules, then Overview (or Transform Rules), and create a "Request Header Transform Rule" (called "Modify Request Header" in older dashboards).', 'pixelated-origin-lock' ),
-			__( 'Name it "Origin Lock". For "If incoming requests match", choose a custom filter: Field "Hostname", Operator "equals", Value: your domain (add one line per hostname this site uses). "All incoming requests" also works if nothing else in this Cloudflare zone uses a different server.', 'pixelated-origin-lock' ),
+			sprintf(
+				/* translators: %s: comma-separated hostnames */
+				__( 'Name it "Origin Lock". For "If incoming requests match", choose "Custom filter expression": Field "Hostname", Operator "is in", and add each of these hostnames: %s. (Or press "Edit expression" and paste the expression shown below.) Add any other hostname that points to this site. "All incoming requests" also works, but only if nothing else in this Cloudflare zone runs on a different server, because the key would be sent there too.', 'pixelated-origin-lock' ),
+				TransformRule::default_hosts() ? implode( ', ', TransformRule::default_hosts() ) : __( 'your domain', 'pixelated-origin-lock' )
+			),
 			/* translators: %s: header name */
 			sprintf( __( 'Under "Then", choose "Set static", header name %s, and paste the key above as the value.', 'pixelated-origin-lock' ), $header ),
 			__( 'Press Deploy. Then come back here and press "Check now" (or continue the wizard).', 'pixelated-origin-lock' ),
@@ -325,6 +329,10 @@ final class View {
 			echo '<li>' . esc_html( $step ) . '</li>';
 		}
 		echo '</ol>';
+		if ( TransformRule::default_hosts() ) {
+			echo '<p>' . esc_html__( 'Expression for "Edit expression":', 'pixelated-origin-lock' ) . '</p>';
+			self::code_block( TransformRule::expression( TransformRule::default_hosts() ) );
+		}
 		self::button( 'pxol_generate_key', __( 'Generate a new key', 'pixelated-origin-lock' ), 'secondary', array(), true );
 	}
 

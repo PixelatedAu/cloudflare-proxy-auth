@@ -34,9 +34,12 @@ In .htaccess mode the WordPress check still runs as a backup and warns you if th
   - Blocking is only turned on after a real request through Cloudflare is shown to pass.
   - After writing `.htaccess`, the site is tested and the file is rolled back on failure.
   - **Monitor mode** logs what would be blocked without blocking.
-  - Deactivating the plugin removes the `.htaccess` rules.
+  - Deactivating the plugin removes the `.htaccess` rules. If they were already removed by hand, there is nothing to do. If the file can't be changed, deactivation stops and explains how to remove them by hand (or lets you deactivate anyway).
   - Emergency switch: `define( 'PXOL_EMERGENCY_DISABLE', true );` in `wp-config.php`.
   - WP-CLI: `wp origin-lock off`.
+- **Self-repair with alerts**: if the `.htaccess` rules are removed or edited by something else, the hourly check puts them back, shows a dashboard notice and emails everyone who can manage the plugin (the chosen users/roles, or all administrators). At most one email per problem every six hours; can be turned off in Settings. Filter: `pxol_alert_recipients`.
+- **Key only sent to this site**: the Cloudflare header rule matches the site's exact hostnames (site and WordPress address, each with its `www.`/bare counterpart), so other servers in the same zone never receive the key. The list is editable in Settings; filter `pxol_default_rule_hosts`.
+- **Clean uninstall**: deleting the plugin removes the `.htaccess` rules, the Cloudflare rule it created, its log table, options, scheduled task and temporary values.
 - **Safe .htaccess editing**: rules go at the very top, the file is backed up before every change, read-only files are made writable temporarily and their permissions put back, and conflicting `Require all granted` lines are flagged. If it still can't be written, the problem and fix are explained in plain language and the rules are shown for manual copying.
 - **Plain-language errors**: every foreseeable problem (no outgoing internet access, DNS/SSL/timeout failures, invalid or IP-restricted tokens, missing permissions, unwritable files, rules ignored by the server and more) has an explanation and fix steps. Unknown errors are logged with full detail and shown with a log reference number.
 - **Logging** to a database table at configurable detail, with automatic purging (default 30 days). Blocked-request logging is rate-limited so an attack can't fill the database.

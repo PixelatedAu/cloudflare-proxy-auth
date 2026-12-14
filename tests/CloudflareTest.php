@@ -122,7 +122,7 @@ class CloudflareTest extends TestCase {
 		$this->assertSame( 'PUT', $put['args']['method'] );
 		$body = json_decode( $put['args']['body'], true );
 		$this->assertSame( 'TheKey', $body['rules'][0]['action_parameters']['headers']['X-Origin-Auth']['value'] );
-		$this->assertSame( '(http.host in {"example.org"})', $body['rules'][0]['expression'] );
+		$this->assertSame( '(http.host in {"example.org" "www.example.org"})', $body['rules'][0]['expression'] );
 
 		$this->requests = array();
 		$this->mock_http(
