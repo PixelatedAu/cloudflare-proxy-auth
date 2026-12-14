@@ -41,6 +41,7 @@ final class Wizard {
 			'server'   => __( 'Server addresses', 'pixelated-origin-lock' ),
 			'key'      => __( 'Key management', 'pixelated-origin-lock' ),
 			'connect'  => __( 'Connect Cloudflare', 'pixelated-origin-lock' ),
+			'access'   => __( 'Who can manage', 'pixelated-origin-lock' ),
 			'activate' => __( 'Turn on', 'pixelated-origin-lock' ),
 			'done'     => __( 'Done', 'pixelated-origin-lock' ),
 		);

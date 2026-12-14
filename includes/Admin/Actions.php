@@ -9,10 +9,12 @@ namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Configurator;
+use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
@@ -65,6 +67,7 @@ final class Actions {
 	 * Register admin-post handlers.
 	 */
 	public static function register(): void {
+		add_action( 'wp_ajax_pxol_connect', array( self::class, 'connect_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
 				'admin_post_' . $action,
@@ -139,13 +142,7 @@ final class Actions {
 		$changes = self::posted_settings();
 		$before  = Settings::all();
 
-		if ( isset( $changes['access_roles'] ) || isset( $changes['access_users'] ) ) {
-			$roles = $changes['access_roles'] ?? $before['access_roles'];
-			$users = $changes['access_users'] ?? $before['access_users'];
-			if ( ! Access::user_allowed( wp_get_current_user(), Settings::sanitize( array( 'access_roles' => $roles ) )['access_roles'], array_map( 'absint', (array) $users ), current_user_can( 'manage_options' ) ) ) {
-				throw new OriginLockException( 'self_lockout_access' );
-			}
-		}
+		self::assert_no_self_lockout( $changes, $before );
 		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
@@ -185,6 +182,24 @@ final class Actions {
 	}
 
 	/**
+	 * Refuse access changes that would shut out the person making them.
+	 *
+	 * @param array<string, mixed> $changes Posted changes.
+	 * @param array<string, mixed> $before  Current settings.
+	 * @throws OriginLockException When the current user would lose access.
+	 */
+	private static function assert_no_self_lockout( array $changes, array $before ): void {
+		if ( ! isset( $changes['access_roles'] ) && ! isset( $changes['access_users'] ) ) {
+			return;
+		}
+		$roles = $changes['access_roles'] ?? $before['access_roles'];
+		$users = $changes['access_users'] ?? $before['access_users'];
+		if ( ! Access::user_allowed( wp_get_current_user(), Settings::sanitize( array( 'access_roles' => $roles ) )['access_roles'], array_map( 'absint', (array) $users ), current_user_can( 'manage_options' ) ) ) {
+			throw new OriginLockException( 'self_lockout_access' );
+		}
+	}
+
+	/**
 	 * Create a new key for manual setup.
 	 */
 	private static function generate_key(): void {
@@ -193,53 +208,51 @@ final class Actions {
 	}
 
 	/**
-	 * Verify and store an API token, or set the Zone ID for the saved one.
+	 * Connect to Cloudflare with a token (form fallback when scripts are off;
+	 * normally the page uses the AJAX version, connect_ajax()).
 	 *
-	 * @throws OriginLockException When the token or zone cannot be verified.
+	 * @throws OriginLockException When the token, domain or rule cannot be set up.
 	 */
 	private static function save_token(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		$token   = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : '';
-		$zone_id = isset( $_POST['pxol_zone_id'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_POST['pxol_zone_id'] ) ) ) ) : '';
-		// phpcs:enable
-		if ( '' === $token && ApiClient::has_token() ) {
-			$api = ApiClient::from_storage(); // Only the Zone ID is being set.
-		} else {
-			ApiClient::assert_token_format( $token );
-			$api = new ApiClient( $token );
-		}
-		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$token  = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$result = Connector::connect( $token );
+		/* translators: %s: Cloudflare zone (domain) name */
+		Notices::flash( 'success', sprintf( __( 'Connected to %s. The header rule is set up in Cloudflare with a new key.', 'pixelated-origin-lock' ), $result['zone'] ) );
+	}
 
+	/**
+	 * AJAX: connect to Cloudflare without leaving the page. Responds with the
+	 * HTML to show above the button.
+	 */
+	public static function connect_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_save_token', '_pxol_nonce', false ) ) {
+			wp_send_json_error( array( 'html' => '<div class="notice notice-error inline"><p>' . esc_html__( 'Your session has expired. Reload the page and try again.', 'pixelated-origin-lock' ) . '</p></div>' ), 403 );
+		}
+		$token = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : '';
+		ob_start();
 		try {
-			$api->verify();
-			$zone = '' !== $zone_id ? $api->zone_by_id( $zone_id, $host ) : $api->find_zone( $host );
+			$result = Connector::connect( $token );
+			View::connect_success( $result['zone'], $result['hosts'] );
+			View::diagnosis( false );
+			wp_send_json_success( array( 'html' => ob_get_clean() ) );
 		} catch ( OriginLockException $e ) {
-			// Work out which part failed, so the page can show it step by step.
-			Scheduler::set_state(
-				'cf_diagnosis',
-				array(
-					'time'   => time(),
-					'checks' => $api->diagnose( $host, preg_match( '/^[a-f0-9]{32}$/', $zone_id ) ? $zone_id : '' ),
+			Logger::log( Logger::WARNING, Logger::CH_CLOUDFLARE, 'Connecting to Cloudflare failed: ' . $e->error_code(), $e->context() );
+			View::error_entry( ErrorCatalog::get( $e->error_code(), $e->context() ) );
+			View::diagnosis( false );
+			wp_send_json_error( array( 'html' => ob_get_clean() ) );
+		} catch ( \Throwable $e ) {
+			$id = Logger::exception( $e, Logger::CH_CLOUDFLARE );
+			View::error_entry(
+				ErrorCatalog::get(
+					'unknown',
+					array(
+						'detail' => $e->getMessage(),
+						'log_id' => $id ? $id : '?',
+					)
 				)
 			);
-			throw $e;
+			wp_send_json_error( array( 'html' => ob_get_clean() ) );
 		}
-		Scheduler::set_state( 'cf_diagnosis', null );
-		if ( '' !== $token ) {
-			ApiClient::store_token( $token );
-		}
-		Settings::update(
-			array(
-				'cf_zone_id'   => $zone['id'],
-				'cf_zone_name' => $zone['name'],
-				'key_source'   => Settings::KEY_SOURCE_API,
-			)
-		);
-		Notices::remove( 'cf_token_unreadable' );
-		Notices::remove( 'cf_token_missing' );
-		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare API token verified and saved.', array( 'zone' => $zone['name'] ) );
-		/* translators: %s: Cloudflare zone (domain) name */
-		Notices::flash( 'success', sprintf( __( 'The token works and can see %s. Next, press "Create key in Cloudflare".', 'pixelated-origin-lock' ), $zone['name'] ) );
 	}
 
 	/**
@@ -313,12 +326,11 @@ final class Actions {
 	 * @throws OriginLockException When the mode is invalid or unsafe.
 	 */
 	private static function apply(): ?string {
-		$mode  = isset( $_POST['pxol_mode'] ) ? sanitize_key( wp_unslash( $_POST['pxol_mode'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		$force = ! empty( $_POST['pxol_force'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$mode = isset( $_POST['pxol_mode'] ) ? sanitize_key( wp_unslash( $_POST['pxol_mode'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		if ( ! in_array( $mode, array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ), true ) ) {
 			throw new OriginLockException( empty( $_POST['pxol_from_wizard'] ) ? 'invalid_request' : 'wizard_choice_required' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		}
-		$warnings = Configurator::apply( $mode, self::server(), $force );
+		$warnings = Configurator::apply( $mode, self::server() );
 		foreach ( $warnings as $warning ) {
 			Notices::flash( 'warning', $warning );
 		}
@@ -430,7 +442,13 @@ final class Actions {
 		$step = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : '';
 		$back = isset( $_POST['pxol_direction'] ) && 'back' === sanitize_key( wp_unslash( $_POST['pxol_direction'] ) );
 		// phpcs:enable
-		$changes  = array_filter( self::posted_settings(), static fn( $value ) => null !== $value );
+		$posted = self::posted_settings();
+		foreach ( array( 'access_roles', 'access_users' ) as $field ) {
+			if ( array_key_exists( $field, $posted ) && null === $posted[ $field ] ) {
+				$posted[ $field ] = array(); // Nothing ticked means "all administrators".
+			}
+		}
+		$changes  = array_filter( $posted, static fn( $value ) => null !== $value );
 		$required = Wizard::required_field( $step );
 
 		// Going forward needs the step's choice; going back keeps whatever was picked.
@@ -440,6 +458,10 @@ final class Actions {
 		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
+		if ( 'connect' === $step && ! $back && Settings::METHOD_KEY === Settings::get( 'method' ) && ! KeyManager::has_key() ) {
+			throw new OriginLockException( 'key_missing' );
+		}
+		self::assert_no_self_lockout( $changes, Settings::all() );
 		if ( $changes ) {
 			Settings::update( $changes );
 		}

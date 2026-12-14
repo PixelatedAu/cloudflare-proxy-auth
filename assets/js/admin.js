@@ -41,6 +41,83 @@
 		}
 	} );
 
+	// Place "?" popovers next to their button instead of the middle of the screen.
+	document.addEventListener( 'toggle', function ( event ) {
+		var pop = event.target;
+		if ( ! pop.classList || ! pop.classList.contains( 'pxol-popover' ) || 'open' !== event.newState ) {
+			return;
+		}
+		var button = document.querySelector( '[popovertarget="' + pop.id + '"]' );
+		if ( ! button ) {
+			return;
+		}
+		var rect = button.getBoundingClientRect();
+		var left = Math.min( rect.left, window.innerWidth - pop.offsetWidth - 12 );
+		pop.style.margin = '0';
+		pop.style.top = ( rect.bottom + 6 ) + 'px';
+		pop.style.left = Math.max( 12, left ) + 'px';
+	}, true );
+
+	// Connect to Cloudflare without leaving the page; the result appears above the button.
+	document.addEventListener( 'submit', function ( event ) {
+		var form = event.target;
+		if ( ! form.classList.contains( 'pxol-connect-form' ) || ! window.fetch || ! strings.ajaxUrl ) {
+			return;
+		}
+		event.preventDefault();
+		var box = form.closest( '.pxol-connect' );
+		var result = form.querySelector( '.pxol-connect-result' );
+		var button = form.querySelector( '[type="submit"]' );
+		var spinner = form.querySelector( '.spinner' );
+		var working = form.querySelector( '.pxol-connect-working' );
+		var data = new FormData( form );
+		data.set( 'action', 'pxol_connect' );
+		button.disabled = true;
+		spinner.classList.add( 'is-active' );
+		working.hidden = false;
+		result.innerHTML = '';
+		window.fetch( strings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' } )
+			.then( function ( response ) {
+				return response.json().catch( function () {
+					return { success: false, data: { html: '<div class="notice notice-error inline"><p>' + ( strings.connectFailed || 'The request failed.' ) + '</p></div>' } };
+				} );
+			} )
+			.then( function ( json ) {
+				result.innerHTML = ( json.data && json.data.html ) || '';
+				if ( ! json.success ) {
+					button.disabled = false;
+					return;
+				}
+				var token = form.querySelector( '#pxol-token' );
+				if ( token ) {
+					token.value = '';
+				}
+				box.querySelectorAll( '.pxol-connect-setup' ).forEach( function ( el ) {
+					el.hidden = true;
+				} );
+				form.querySelector( '.pxol-connect-actions' ).style.display = 'none';
+				document.querySelectorAll( '[data-pxol-continue]' ).forEach( function ( el ) {
+					el.disabled = false;
+				} );
+				document.querySelectorAll( '[data-pxol-continue-hint]' ).forEach( function ( el ) {
+					el.hidden = true;
+				} );
+				if ( '1' === box.getAttribute( 'data-pxol-reload' ) ) {
+					var again = document.createElement( 'p' );
+					again.innerHTML = '<a class="button" href="' + window.location.href.replace( /"/g, '%22' ) + '">' + ( strings.refresh || 'Refresh the page' ) + '</a>';
+					result.appendChild( again );
+				}
+			} )
+			.catch( function () {
+				result.innerHTML = '<div class="notice notice-error inline"><p>' + ( strings.connectFailed || 'The request failed.' ) + '</p></div>';
+				button.disabled = false;
+			} )
+			.then( function () {
+				spinner.classList.remove( 'is-active' );
+				working.hidden = true;
+			} );
+	} );
+
 	document.addEventListener( 'submit', function ( event ) {
 		if ( event.target.classList.contains( 'pxol-confirm' ) && ! window.confirm( strings.confirm || 'Are you sure?' ) ) {
 			event.preventDefault();

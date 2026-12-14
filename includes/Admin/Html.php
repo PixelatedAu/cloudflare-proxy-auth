@@ -1,0 +1,28 @@
+<?php
+/**
+ * Pre-escaped HTML fragment.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Admin;
+
+/**
+ * Marks a string as already-escaped HTML, so table helpers print it as is.
+ */
+final class Html implements \Stringable {
+
+	/**
+	 * Wrap escaped HTML.
+	 *
+	 * @param string $html Escaped HTML.
+	 */
+	public function __construct( private string $html ) {}
+
+	/**
+	 * The HTML.
+	 */
+	public function __toString(): string {
+		return $this->html;
+	}
+}

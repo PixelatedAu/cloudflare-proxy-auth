@@ -37,11 +37,10 @@ class ConfiguratorTest extends TestCase {
 	 *
 	 * @param string $mode   Mode.
 	 * @param array  $server Server vars.
-	 * @param bool   $force  Force.
 	 */
-	private function try_apply( string $mode, array $server, bool $force = false ): string {
+	private function try_apply( string $mode, array $server ): string {
 		try {
-			Configurator::apply( $mode, $server, $force );
+			Configurator::apply( $mode, $server );
 		} catch ( OriginLockException $e ) {
 			return $e->error_code();
 		}
@@ -77,13 +76,12 @@ class ConfiguratorTest extends TestCase {
 	}
 
 	/**
-	 * Without any request through Cloudflare, blocking needs explicit consent.
+	 * Without any request through Cloudflare, blocking cannot be turned on at all.
 	 */
-	public function test_unverifiable_path_needs_force() {
+	public function test_unverifiable_path_is_refused() {
 		KeyManager::create_pending();
 		$this->assertSame( 'cannot_verify_path', $this->try_apply( 'enforce', array( 'REMOTE_ADDR' => '203.0.113.1' ) ) );
-		$this->assertSame( '', $this->try_apply( 'enforce', array( 'REMOTE_ADDR' => '203.0.113.1' ), true ) );
-		$this->assertSame( 'enforce', Settings::get( 'mode' ) );
+		$this->assertSame( 'off', Settings::get( 'mode' ) );
 	}
 
 	/**

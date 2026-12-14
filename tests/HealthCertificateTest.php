@@ -1,0 +1,157 @@
+<?php
+/**
+ * Health summary, dashboard widget and origin certificate checks.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Tests;
+
+use Pixelated\OriginLock\Admin\DashboardWidget;
+use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Health;
+use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Settings;
+
+/**
+ * Tests for Health, DashboardWidget and OriginCertificate.
+ */
+class HealthCertificateTest extends TestCase {
+
+	/**
+	 * A parsed certificate.
+	 *
+	 * @param array<string, string> $issuer  Issuer.
+	 * @param string                $names   subjectAltName.
+	 * @param int                   $expires Expiry.
+	 */
+	private static function cert( array $issuer, string $names = 'DNS:example.org, DNS:*.example.org', int $expires = 0 ): array {
+		return array(
+			'issuer'         => $issuer,
+			'subject'        => array( 'CN' => 'example.org' ),
+			'validTo_time_t' => $expires ? $expires : time() + YEAR_IN_SECONDS,
+			'extensions'     => array( 'subjectAltName' => $names ),
+		);
+	}
+
+	/**
+	 * Read result.
+	 *
+	 * @param array $cert    Certificate.
+	 * @param bool  $trusted Trusted by public CAs.
+	 */
+	private static function read( array $cert, bool $trusted = false ): array {
+		return array(
+			'connected' => true,
+			'cert'      => $cert,
+			'trusted'   => $trusted,
+			'address'   => '127.0.0.1',
+			'error'     => '',
+		);
+	}
+
+	/**
+	 * Certificate kinds are told apart.
+	 */
+	public function test_certificate_types() {
+		$cf = OriginCertificate::classify(
+			self::read(
+				self::cert(
+					array(
+						'O'  => 'CloudFlare, Inc.',
+						'OU' => 'CloudFlare Origin SSL Certificate Authority',
+					)
+				)
+			),
+			'www.example.org',
+			time()
+		);
+		$this->assertSame( OriginCertificate::CLOUDFLARE, $cf['type'] );
+		$this->assertSame( 'good', OriginCertificate::level( $cf ) );
+
+		$public = OriginCertificate::classify( self::read( self::cert( array( 'O' => "Let's Encrypt" ) ), true ), 'example.org', time() );
+		$this->assertSame( OriginCertificate::PUBLIC, $public['type'] );
+
+		$self = OriginCertificate::classify( self::read( array_merge( self::cert( array( 'CN' => 'example.org' ) ) ) ), 'example.org', time() );
+		$this->assertSame( OriginCertificate::SELF_SIGNED, $self['type'] );
+		$this->assertSame( 'warning', OriginCertificate::level( $self ) );
+
+		$none = OriginCertificate::classify( array( 'connected' => false ), 'example.org', time() );
+		$this->assertSame( OriginCertificate::NONE, $none['type'] );
+		$this->assertSame( 'info', OriginCertificate::level( $none ) );
+	}
+
+	/**
+	 * Wrong name or expiry is an error.
+	 */
+	public function test_certificate_problems() {
+		$other = OriginCertificate::classify( self::read( self::cert( array( 'O' => 'X' ), 'DNS:other.net' ), true ), 'example.org', time() );
+		$this->assertFalse( $other['covers'] );
+		$this->assertSame( 'error', OriginCertificate::level( $other ) );
+
+		$old = OriginCertificate::classify( self::read( self::cert( array( 'O' => 'X' ), 'DNS:example.org', time() - DAY_IN_SECONDS ), true ), 'example.org', time() );
+		$this->assertSame( 'error', OriginCertificate::level( $old ) );
+
+		$this->assertFalse( OriginCertificate::covers( self::cert( array(), 'DNS:*.example.org' ), 'a.b.example.org' ), 'Wildcards cover one level only' );
+	}
+
+	/**
+	 * Health: deliberate states vs real problems.
+	 */
+	public function test_health() {
+		$this->assertFalse( Health::check()['ok'] );
+		$this->assertTrue( Health::check()['deliberate'], 'Not set up is a choice, not a fault' );
+
+		KeyManager::create_pending();
+		Settings::update(
+			array(
+				'mode'  => Settings::MODE_ENFORCE,
+				'layer' => Settings::LAYER_PHP,
+			)
+		);
+		$this->assertTrue( Health::check()['ok'] );
+
+		Settings::update( array( 'layer' => Settings::LAYER_HTACCESS ) );
+		$health = Health::check();
+		$this->assertFalse( $health['ok'] );
+		$this->assertFalse( $health['deliberate'] );
+		$this->assertNotEmpty( $health['problems'] );
+	}
+
+	/**
+	 * Non-managers see a simple status, and managers are told about faults.
+	 */
+	public function test_widget_basic_view_notifies() {
+		KeyManager::create_pending();
+		Settings::update(
+			array(
+				'mode'  => Settings::MODE_ENFORCE,
+				'layer' => Settings::LAYER_HTACCESS,
+			)
+		);
+		self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		reset_phpmailer_instance();
+
+		ob_start();
+		DashboardWidget::render();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'Not properly protected by Cloudflare', $html );
+		$this->assertStringContainsString( 'administrator has been notified', $html );
+		$this->assertStringNotContainsString( 'Blocking in', $html, 'No details for non-managers' );
+		$this->assertNotEmpty( tests_retrieve_phpmailer_instance()->get_sent() );
+	}
+
+	/**
+	 * Managers see the details.
+	 */
+	public function test_widget_verbose_view() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		DashboardWidget::render();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Blocking in', $html );
+		$this->assertStringContainsString( 'has not been set up', $html );
+	}
+}

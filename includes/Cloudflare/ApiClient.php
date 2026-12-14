@@ -180,38 +180,6 @@ final class ApiClient {
 	}
 
 	/**
-	 * Look up a zone by ID (for a Zone ID entered by hand). Tokens without
-	 * Zone > Zone > Read cannot read the zone itself; then reading its
-	 * Transform Rules is enough to show the ID is right.
-	 *
-	 * @param string $zone_id Zone ID.
-	 * @param string $host    Site hostname, used as the name if the zone cannot be read.
-	 * @return array{id: string, name: string}
-	 * @throws OriginLockException When the ID is not valid for this token.
-	 */
-	public function zone_by_id( string $zone_id, string $host ): array {
-		if ( ! preg_match( '/^[a-f0-9]{32}$/', $zone_id ) ) {
-			throw new OriginLockException( 'cf_zone_id_invalid', array( 'zone_id' => $zone_id ) );
-		}
-		try {
-			$zone = (array) $this->call( 'GET', '/zones/' . $zone_id, null, 'read zone' );
-			return array(
-				'id'   => $zone_id,
-				'name' => (string) ( $zone['name'] ?? $host ),
-			);
-		} catch ( OriginLockException $e ) {
-			if ( 'cf_permission_denied' !== $e->error_code() ) {
-				throw $e;
-			}
-			$this->get_entrypoint( $zone_id );
-			return array(
-				'id'   => $zone_id,
-				'name' => $host,
-			);
-		}
-	}
-
-	/**
 	 * Step-by-step check of the connection, the token, the domain and the
 	 * Transform Rules permission, to tell network problems from token problems.
 	 * Never throws.
@@ -285,12 +253,12 @@ final class ApiClient {
 			} catch ( OriginLockException $e ) {
 				$entry = \Pixelated\OriginLock\Errors\ErrorCatalog::get( $e->error_code(), $e->context() );
 				$add( $l_zone, 'fail', $entry['explanation'], (string) ( $e->context()['detail'] ?? '' ) );
-				$add( $l_rules, 'skip', __( 'Not checked: the domain was not found. Enter the Zone ID by hand to check this.', 'pixelated-origin-lock' ) );
+				$add( $l_rules, 'skip', __( 'Not checked, because the step above failed.', 'pixelated-origin-lock' ) );
 				return $checks;
 			}
 		} else {
-			/* translators: %s: zone ID */
-			$add( $l_zone, 'pass', sprintf( __( 'Using the Zone ID %s.', 'pixelated-origin-lock' ), $zone_id ) );
+			/* translators: %s: domain */
+			$add( $l_zone, 'pass', sprintf( __( 'Found %s.', 'pixelated-origin-lock' ), Settings::get( 'cf_zone_name' ) ? Settings::get( 'cf_zone_name' ) : $host ) );
 		}
 
 		// 4: Transform Rules.

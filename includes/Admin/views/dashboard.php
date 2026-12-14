@@ -43,6 +43,8 @@ $pxol_modes     = array(
 
 <?php View::problems(); ?>
 
+<?php View::certificate_notice(); ?>
+
 <div class="pxol-grid">
 	<div class="pxol-card">
 		<h2><?php esc_html_e( 'Status', 'pixelated-origin-lock' ); ?></h2>
@@ -98,7 +100,6 @@ $pxol_modes     = array(
 					<label class="pxol-mode"><input type="radio" name="pxol_mode" value="<?php echo esc_attr( $pxol_mode ); ?>" <?php checked( $pxol_settings['mode'], $pxol_mode ); ?>> <?php echo esc_html( $pxol_mode_info[0] ); ?></label>
 				<?php endforeach; ?>
 			</p>
-			<p><label><input type="checkbox" name="pxol_force" value="1"> <?php esc_html_e( 'Turn blocking on even if the plugin cannot verify the path through Cloudflare (not recommended)', 'pixelated-origin-lock' ); ?></label></p>
 			<?php submit_button( __( 'Apply', 'pixelated-origin-lock' ), 'primary', 'submit', false ); ?>
 		</form>
 	</div>

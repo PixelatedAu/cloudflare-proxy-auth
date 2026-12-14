@@ -40,6 +40,28 @@ final class Notifier {
 	}
 
 	/**
+	 * Tell the managers that a visitor to the WordPress dashboard saw the
+	 * site as not properly protected. Sent at most once every six hours.
+	 *
+	 * @param string   $message  Summary.
+	 * @param string[] $problems Problems found.
+	 * @return bool Whether the managers have been told (now or within the last six hours).
+	 */
+	public static function protection_problem( string $message, array $problems ): bool {
+		$sent = (array) Scheduler::state( 'alerts_sent' );
+		if ( isset( $sent['protection_problem'] ) && time() - (int) $sent['protection_problem'] < self::THROTTLE ) {
+			return true;
+		}
+		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		/* translators: %s: site name */
+		$subject = sprintf( __( '[%s] Origin Lock: the site is not properly protected', 'pixelated-origin-lock' ), $site );
+		$body    = $message . "\n\n" . implode( "\n", array_map( static fn( $p ) => '- ' . $p, $problems ) ) . "\n\n";
+		/* translators: %s: URL */
+		$body .= sprintf( __( 'See what to do: %s', 'pixelated-origin-lock' ), admin_url( 'admin.php?page=pxol' ) );
+		return self::send( 'protection_problem', $subject, $body );
+	}
+
+	/**
 	 * Tell the managers that the .htaccess rules had to be put back.
 	 *
 	 * @param string $what     missing|changed.

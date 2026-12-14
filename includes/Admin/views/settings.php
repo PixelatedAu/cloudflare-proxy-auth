@@ -26,13 +26,34 @@ $pxol_server    = Environment::server();
 <h1><?php esc_html_e( 'Origin Lock settings', 'pixelated-origin-lock' ); ?></h1>
 <p><?php esc_html_e( 'Changes to the method, blocking location or server addresses are tested and re-applied straight away while protection is on. If a change would block visitors, it is undone and you will see why.', 'pixelated-origin-lock' ); ?></p>
 
+<?php
+$pxol_tabs = array(
+	'method'       => __( 'Method', 'pixelated-origin-lock' ),
+	'key'          => Settings::METHOD_IP === $pxol_settings['method'] ? __( 'Cloudflare IPs', 'pixelated-origin-lock' ) : __( 'Key and Cloudflare', 'pixelated-origin-lock' ),
+	'server'       => __( 'Server addresses', 'pixelated-origin-lock' ),
+	'access'       => __( 'Access', 'pixelated-origin-lock' ),
+	'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
+	'logging'      => __( 'Logging', 'pixelated-origin-lock' ),
+	'deactivation' => __( 'Deactivation', 'pixelated-origin-lock' ),
+	'htaccess'     => __( '.htaccess', 'pixelated-origin-lock' ),
+);
+$pxol_tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'method'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Navigation only.
+$pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
+?>
+<nav class="nav-tab-wrapper pxol-tabs" aria-label="<?php esc_attr_e( 'Settings sections', 'pixelated-origin-lock' ); ?>">
+	<?php foreach ( $pxol_tabs as $pxol_key => $pxol_label ) : ?>
+		<a href="<?php echo esc_url( Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => $pxol_key ) ) ); ?>" class="nav-tab <?php echo esc_attr( $pxol_key === $pxol_tab ? 'nav-tab-active' : '' ); ?>" <?php echo $pxol_key === $pxol_tab ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $pxol_label ); ?></a>
+	<?php endforeach; ?>
+</nav>
+
+<?php if ( 'method' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'Method and blocking location', 'pixelated-origin-lock' ); ?></h2>
 	<?php View::form_open( 'pxol_save_settings', array( 'method', 'layer' ) ); ?>
 		<h3><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></h3>
 		<?php
 		View::choice( 'method', Settings::METHOD_KEY, $pxol_settings['method'], 'method_key', true );
-		View::choice( 'method', Settings::METHOD_IP, $pxol_settings['method'], 'method_ip', false, $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server replaces Cloudflare\'s address with the visitor\'s.', 'pixelated-origin-lock' ) );
+		View::choice( 'method', Settings::METHOD_IP, $pxol_settings['method'], 'method_ip', false, $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server has not been configured to support this method.', 'pixelated-origin-lock' ) );
 		?>
 		<p class="pxol-reason"><?php echo esc_html( $pxol_recommend['reasons']['method'] ); ?></p>
 		<h3><?php esc_html_e( 'Where to block', 'pixelated-origin-lock' ); ?></h3>
@@ -44,12 +65,16 @@ $pxol_server    = Environment::server();
 		<?php submit_button( __( 'Save', 'pixelated-origin-lock' ) ); ?>
 	</form>
 </div>
+<?php endif; ?>
 
+<?php if ( 'key' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php echo esc_html( Settings::METHOD_IP === $pxol_settings['method'] ? __( 'Cloudflare IP addresses', 'pixelated-origin-lock' ) : __( 'Key and Cloudflare', 'pixelated-origin-lock' ) ); ?></h2>
 	<?php Settings::METHOD_IP === $pxol_settings['method'] ? View::ip_section() : View::key_section(); ?>
 </div>
+<?php endif; ?>
 
+<?php if ( 'server' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'Server addresses', 'pixelated-origin-lock' ); ?></h2>
 	<?php View::form_open( 'pxol_save_settings', array( 'server_ips' ) ); ?>
@@ -58,7 +83,35 @@ $pxol_server    = Environment::server();
 	</form>
 	<?php View::button( 'pxol_detect', __( 'Detect again', 'pixelated-origin-lock' ) ); ?>
 </div>
+<?php endif; ?>
 
+<?php if ( 'access' === $pxol_tab ) : ?>
+<div class="pxol-card">
+	<h2><?php esc_html_e( 'Who can manage this plugin', 'pixelated-origin-lock' ); ?></h2>
+	<?php View::form_open( 'pxol_save_settings', array( 'access_roles', 'access_users' ) ); ?>
+		<?php View::access_fields(); ?>
+		<?php submit_button( __( 'Save access settings', 'pixelated-origin-lock' ) ); ?>
+	</form>
+</div>
+<?php endif; ?>
+
+<?php if ( 'alerts' === $pxol_tab ) : ?>
+<div class="pxol-card">
+	<h2><?php esc_html_e( 'Email alerts', 'pixelated-origin-lock' ); ?></h2>
+	<p><?php esc_html_e( 'Alerts go to everyone who can manage this plugin (the users and roles above, or all administrators if none are chosen), at most once every six hours for the same problem. Today that is:', 'pixelated-origin-lock' ); ?>
+		<?php
+		$pxol_recipients = array_map( static fn( $user ) => $user->display_name, Access::managers() );
+		echo '<strong>' . esc_html( $pxol_recipients ? implode( ', ', $pxol_recipients ) : __( 'nobody', 'pixelated-origin-lock' ) ) . '</strong>';
+		?>
+	</p>
+	<?php View::form_open( 'pxol_save_settings', array( 'email_alerts' ) ); ?>
+		<p><label><input type="checkbox" name="pxol[email_alerts]" value="1" <?php checked( $pxol_settings['email_alerts'] ); ?>> <?php esc_html_e( 'Email me if the .htaccess rules are removed or changed and the plugin has to put them back', 'pixelated-origin-lock' ); ?></label></p>
+		<?php submit_button( __( 'Save alert settings', 'pixelated-origin-lock' ), 'secondary' ); ?>
+	</form>
+</div>
+<?php endif; ?>
+
+<?php if ( 'logging' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'Logging', 'pixelated-origin-lock' ); ?></h2>
 	<?php View::form_open( 'pxol_save_settings', array( 'log_level', 'log_retention_days', 'log_blocked' ) ); ?>
@@ -94,67 +147,9 @@ $pxol_server    = Environment::server();
 		<?php submit_button( __( 'Save logging settings', 'pixelated-origin-lock' ) ); ?>
 	</form>
 </div>
+<?php endif; ?>
 
-<div class="pxol-card">
-	<h2><?php esc_html_e( 'Who can manage this plugin', 'pixelated-origin-lock' ); ?></h2>
-	<p><?php esc_html_e( 'Leave both empty to allow all administrators. If you choose users or roles, only they can see and change these settings. You cannot remove yourself.', 'pixelated-origin-lock' ); ?></p>
-	<?php View::form_open( 'pxol_save_settings', array( 'access_roles', 'access_users' ) ); ?>
-		<table class="form-table" role="presentation"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Roles', 'pixelated-origin-lock' ); ?></th>
-				<td>
-					<?php foreach ( wp_roles()->get_names() as $pxol_role => $pxol_name ) : ?>
-						<label><input type="checkbox" name="pxol[access_roles][]" value="<?php echo esc_attr( $pxol_role ); ?>" <?php checked( in_array( $pxol_role, $pxol_settings['access_roles'], true ) ); ?>> <?php echo esc_html( translate_user_role( $pxol_name ) ); ?></label><br>
-					<?php endforeach; ?>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Users', 'pixelated-origin-lock' ); ?></th>
-				<td>
-					<?php
-					$pxol_users = get_users(
-						array(
-							'capability__in' => array( 'manage_options' ),
-							'fields'         => array( 'ID', 'display_name', 'user_login' ),
-							'number'         => 200,
-						)
-					);
-					foreach ( array_unique( array_merge( wp_list_pluck( $pxol_users, 'ID' ), $pxol_settings['access_users'] ) ) as $pxol_user_id ) {
-						$pxol_user = get_userdata( (int) $pxol_user_id );
-						if ( ! $pxol_user ) {
-							continue;
-						}
-						printf(
-							'<label><input type="checkbox" name="pxol[access_users][]" value="%1$d" %2$s> %3$s <span class="description">(%4$s)</span></label><br>',
-							(int) $pxol_user->ID,
-							checked( in_array( (int) $pxol_user->ID, $pxol_settings['access_users'], true ), true, false ),
-							esc_html( $pxol_user->display_name ),
-							esc_html( $pxol_user->user_login )
-						);
-					}
-					?>
-					<p class="description"><?php esc_html_e( 'Administrators are listed. Users of other roles can be given access through the Roles list.', 'pixelated-origin-lock' ); ?></p>
-				</td>
-			</tr>
-		</tbody></table>
-		<?php submit_button( __( 'Save access settings', 'pixelated-origin-lock' ) ); ?>
-	</form>
-</div>
-
-<div class="pxol-card">
-	<h2><?php esc_html_e( 'Email alerts', 'pixelated-origin-lock' ); ?></h2>
-	<p><?php esc_html_e( 'Alerts go to everyone who can manage this plugin (the users and roles above, or all administrators if none are chosen), at most once every six hours for the same problem. Today that is:', 'pixelated-origin-lock' ); ?>
-		<?php
-		$pxol_recipients = array_map( static fn( $user ) => $user->display_name, Access::managers() );
-		echo '<strong>' . esc_html( $pxol_recipients ? implode( ', ', $pxol_recipients ) : __( 'nobody', 'pixelated-origin-lock' ) ) . '</strong>';
-		?>
-	</p>
-	<?php View::form_open( 'pxol_save_settings', array( 'email_alerts' ) ); ?>
-		<p><label><input type="checkbox" name="pxol[email_alerts]" value="1" <?php checked( $pxol_settings['email_alerts'] ); ?>> <?php esc_html_e( 'Email me if the .htaccess rules are removed or changed and the plugin has to put them back', 'pixelated-origin-lock' ); ?></label></p>
-		<?php submit_button( __( 'Save alert settings', 'pixelated-origin-lock' ), 'secondary' ); ?>
-	</form>
-</div>
-
+<?php if ( 'deactivation' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'When the plugin is deactivated', 'pixelated-origin-lock' ); ?></h2>
 	<p><?php esc_html_e( 'Clicking Deactivate on the Plugins screen asks what to do (and offers to pause blocking instead). This choice is the default, and is used for bulk deactivation and WP-CLI. It only applies when blocking is done in .htaccess; blocking inside WordPress always stops when the plugin is off.', 'pixelated-origin-lock' ); ?></p>
@@ -164,7 +159,9 @@ $pxol_server    = Environment::server();
 		<?php submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary' ); ?>
 	</form>
 </div>
+<?php endif; ?>
 
+<?php if ( 'htaccess' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( '.htaccess', 'pixelated-origin-lock' ); ?></h2>
 	<?php $pxol_ht = Htaccess::status(); ?>
@@ -199,3 +196,4 @@ $pxol_server    = Environment::server();
 		?>
 	<?php endif; ?>
 </div>
+<?php endif; ?>
