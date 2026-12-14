@@ -19,7 +19,7 @@ final class ErrorCatalog {
 	 *
 	 * @param string               $code    Error code.
 	 * @param array<string, mixed> $context Placeholder values.
-	 * @return array{code: string, title: string, explanation: string, fix: string[], severity: string}
+	 * @return array{code: string, title: string, explanation: string, fix: string[], severity: string, link: string}
 	 */
 	public static function get( string $code, array $context = array() ): array {
 		$all   = self::entries();
@@ -45,6 +45,7 @@ final class ErrorCatalog {
 				$entry['fix']
 			),
 			'severity'    => $entry['severity'],
+			'link'        => (string) ( $entry['link'] ?? '' ),
 		);
 	}
 
@@ -149,6 +150,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_token_invalid'             => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare did not accept the API token', 'pixelated-origin-lock' ),
 				'explanation' => __( 'Cloudflare says the API token is not valid. It may have been mistyped, deleted, or have expired.', 'pixelated-origin-lock' ),
@@ -159,6 +161,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_token_ip_restricted'       => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare refused the token from this server\'s IP address', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The API token has an IP address restriction, and this server\'s outgoing address ({ip}) is not on the allowed list.', 'pixelated-origin-lock' ),
@@ -167,6 +170,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_permission_denied'         => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'The API token does not have the permissions it needs', 'pixelated-origin-lock' ),
 				'explanation' => __( 'Cloudflare accepted the token but refused this action ({action}). The token is missing a permission or is not allowed to manage this domain.', 'pixelated-origin-lock' ),
@@ -220,6 +224,7 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_rule_sync_failed'          => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::TRANSFORM_RULES,
 				'severity'    => 'error',
 				'title'       => __( 'The key could not be updated in Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin created a new key but could not save it to your Cloudflare header rule. To keep your site online, it kept the old key. Nothing needs to be done straight away; it will try again within the hour.', 'pixelated-origin-lock' ),
@@ -267,6 +272,7 @@ final class ErrorCatalog {
 
 			// Detection.
 			'not_behind_cloudflare'        => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS,
 				'severity'    => 'warning',
 				'title'       => __( 'This site does not appear to be behind Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'None of the checks found Cloudflare in front of this site: requests have no Cloudflare headers and the domain does not resolve to Cloudflare. If you turn blocking on now, everyone (including you) will be blocked.', 'pixelated-origin-lock' ),
@@ -427,6 +433,7 @@ final class ErrorCatalog {
 				),
 			),
 			'key_not_received'             => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::TRANSFORM_RULES,
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare is not sending the key yet', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin checked a request that came through Cloudflare, and the {header} header was {state}. If blocking were turned on now, every visitor would be blocked.', 'pixelated-origin-lock' ),
@@ -467,6 +474,14 @@ final class ErrorCatalog {
 				'explanation' => __( 'This version protects single WordPress sites. Multisite networks share one .htaccess file and need network-wide settings, which are planned for a future version.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Activate the plugin on a single site instead of network-wide.', 'pixelated-origin-lock' ),
+				),
+			),
+			'wizard_choice_required'       => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Please choose one of the options to continue', 'pixelated-origin-lock' ),
+				'explanation' => __( 'This choice changes how the protection works, so the plugin does not pick one for you. Read the explanation under each option; the one marked "Recommended" suits this server.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Select an option, then press Continue.', 'pixelated-origin-lock' ),
 				),
 			),
 			'invalid_request'              => array(

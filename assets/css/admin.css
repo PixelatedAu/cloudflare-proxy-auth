@@ -42,3 +42,8 @@
 .pxol-filters{margin:12px 0}
 .pxol-ips label{display:inline-block;margin:4px 0}
 @media (max-width:782px){.pxol-proscons{grid-template-columns:1fr}}
+.pxol-next-note{margin:-4px 0 14px;padding:8px 12px;background:#f6f7f7;border-left:4px solid #c3c4c7;color:#3c434a}
+.pxol-next-note .dashicons{color:#2271b1;margin-right:2px}
+.pxol-next-note-api{background:#f0f6fc;border-left-color:#2271b1;font-weight:600}
+.pxol-cf-link{white-space:nowrap;text-decoration:none}
+.pxol-cf-link .dashicons{font-size:16px;width:16px;height:16px;vertical-align:text-bottom}

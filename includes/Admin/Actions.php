@@ -279,7 +279,7 @@ final class Actions {
 		$mode  = isset( $_POST['pxol_mode'] ) ? sanitize_key( wp_unslash( $_POST['pxol_mode'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		$force = ! empty( $_POST['pxol_force'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		if ( ! in_array( $mode, array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ), true ) ) {
-			throw new OriginLockException( 'invalid_request' );
+			throw new OriginLockException( empty( $_POST['pxol_from_wizard'] ) ? 'invalid_request' : 'wizard_choice_required' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		}
 		$warnings = Configurator::apply( $mode, self::server(), $force );
 		foreach ( $warnings as $warning ) {
@@ -389,16 +389,30 @@ final class Actions {
 	 * @throws OriginLockException When the choice is unavailable.
 	 */
 	private static function wizard(): string {
-		$step    = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		$changes = self::posted_settings();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$step = isset( $_POST['pxol_step'] ) ? sanitize_key( wp_unslash( $_POST['pxol_step'] ) ) : '';
+		$back = isset( $_POST['pxol_direction'] ) && 'back' === sanitize_key( wp_unslash( $_POST['pxol_direction'] ) );
+		// phpcs:enable
+		$changes  = array_filter( self::posted_settings(), static fn( $value ) => null !== $value );
+		$required = Wizard::required_field( $step );
+
+		// Going forward needs the step's choice; going back keeps whatever was picked.
+		if ( ! $back && '' !== $required && ! isset( $changes[ $required ] ) ) {
+			throw new OriginLockException( 'wizard_choice_required' );
+		}
 		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
 		if ( $changes ) {
 			Settings::update( $changes );
 		}
-		$next = Wizard::next_step( $step );
-		return Admin::url( Admin::PAGE_WIZARD, array( 'step' => $next ) );
+		$chosen = array_intersect( array_keys( $changes ), array_values( Wizard::CHOICES ) );
+		if ( $chosen ) {
+			Wizard::mark_chosen( $chosen );
+		}
+
+		$target = $back ? Wizard::previous_step( $step ) : Wizard::next_step( $step );
+		return Admin::url( Admin::PAGE_WIZARD, array( 'step' => '' !== $target ? $target : 'check' ) );
 	}
 
 	/**

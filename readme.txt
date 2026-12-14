@@ -64,3 +64,5 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * Pause blocking for a set time instead of deactivating; choose whether deactivation keeps the .htaccess rules.
 * Deleting the plugin lists anything you must remove by hand (Cloudflare rule or API token, wp-config.php lines) before it goes ahead.
 * .htaccess rules record when they were last updated.
+* Setup wizard: big choices start unselected (unless only one is available) and must be chosen to continue; choices are kept when going Back; key management has its own step with no separate Save button.
+* Instructions and error messages link straight to the right Cloudflare dashboard page.
