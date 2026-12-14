@@ -1,0 +1,217 @@
+<?php
+/**
+ * Admin screens.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock\Admin;
+
+use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\Guard;
+use Pixelated\OriginLock\Pause;
+use Pixelated\OriginLock\Notices;
+use Pixelated\OriginLock\Settings;
+use const Pixelated\OriginLock\PLUGIN_FILE;
+use const Pixelated\OriginLock\VERSION;
+
+/**
+ * Registers the menu, pages, assets and admin notices.
+ */
+final class Admin {
+
+	public const PAGE_DASHBOARD = 'pxol';
+	public const PAGE_WIZARD    = 'pxol-wizard';
+	public const PAGE_SETTINGS  = 'pxol-settings';
+	public const PAGE_LOGS      = 'pxol-logs';
+	public const PAGE_HELP      = 'pxol-help';
+
+	/**
+	 * Hook everything up.
+	 */
+	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
+		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
+		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
+		Actions::register();
+	}
+
+	/**
+	 * Admin menu.
+	 */
+	public static function menu(): void {
+		add_menu_page(
+			__( 'Origin Lock', 'pixelated-origin-lock' ),
+			__( 'Origin Lock', 'pixelated-origin-lock' ),
+			Access::CAP,
+			self::PAGE_DASHBOARD,
+			array( self::class, 'render_dashboard' ),
+			'dashicons-shield-alt',
+			81
+		);
+		$pages = array(
+			self::PAGE_DASHBOARD => array( __( 'Dashboard', 'pixelated-origin-lock' ), 'render_dashboard' ),
+			self::PAGE_WIZARD    => array( __( 'Setup Wizard', 'pixelated-origin-lock' ), 'render_wizard' ),
+			self::PAGE_SETTINGS  => array( __( 'Settings', 'pixelated-origin-lock' ), 'render_settings' ),
+			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
+			self::PAGE_HELP      => array( __( 'Options Explained', 'pixelated-origin-lock' ), 'render_help' ),
+		);
+		foreach ( $pages as $slug => $page ) {
+			add_submenu_page( self::PAGE_DASHBOARD, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
+		}
+	}
+
+	/**
+	 * Styles and scripts on the plugin's pages only.
+	 *
+	 * @param string $hook Page hook.
+	 */
+	public static function assets( $hook ): void {
+		if ( false === strpos( (string) $hook, 'pxol' ) ) {
+			return;
+		}
+		$base = plugin_dir_url( PLUGIN_FILE );
+		wp_enqueue_style( 'pxol-admin', $base . 'assets/css/admin.css', array(), VERSION );
+		wp_enqueue_script( 'pxol-admin', $base . 'assets/js/admin.js', array(), VERSION, true );
+		wp_localize_script(
+			'pxol-admin',
+			'pxolAdmin',
+			array(
+				'copied'  => __( 'Copied', 'pixelated-origin-lock' ),
+				'show'    => __( 'Show', 'pixelated-origin-lock' ),
+				'hide'    => __( 'Hide', 'pixelated-origin-lock' ),
+				'confirm' => __( 'Are you sure?', 'pixelated-origin-lock' ),
+			)
+		);
+	}
+
+	/**
+	 * A short notice on other admin pages when something needs attention.
+	 */
+	public static function global_notice(): void {
+		if ( ! Access::current_user_can() ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && false !== strpos( (string) $screen->id, 'pxol' ) ) {
+			return;
+		}
+		if ( Pause::active() ) {
+			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Origin Lock blocking is paused', 'pixelated-origin-lock' ) . '</strong> ' . esc_html( Pause::until_label() ) . '. ';
+			echo '<a href="' . esc_url( self::url( self::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Resume blocking', 'pixelated-origin-lock' ) . '</a></p></div>';
+		}
+		if ( Guard::bypassed() ) {
+			printf(
+				'<div class="notice notice-warning"><p><strong>%s</strong> %s</p></div>',
+				esc_html__( 'Origin Lock is switched off by PXOL_EMERGENCY_DISABLE in wp-config.php.', 'pixelated-origin-lock' ),
+				esc_html__( 'Your site is not protected. Remove that line when you have finished.', 'pixelated-origin-lock' )
+			);
+		}
+		$serious = array_filter( Notices::rendered(), static fn( $n ) => in_array( $n['severity'], array( 'critical', 'error' ), true ) );
+		if ( ! $serious ) {
+			return;
+		}
+		$first = reset( $serious );
+		printf(
+			'<div class="notice notice-error"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
+			esc_html__( 'Origin Lock:', 'pixelated-origin-lock' ),
+			esc_html( $first['title'] ),
+			esc_url( admin_url( 'admin.php?page=' . self::PAGE_DASHBOARD ) ),
+			esc_html__( 'See what to do', 'pixelated-origin-lock' )
+		);
+	}
+
+	/**
+	 * Links on the Plugins screen.
+	 *
+	 * @param string[] $links Links.
+	 * @return string[]
+	 */
+	public static function action_links( $links ) {
+		if ( ! Access::current_user_can() ) {
+			// People who cannot manage the plugin cannot deactivate it either (see Lifecycle).
+			unset( $links['deactivate'] );
+			return $links;
+		}
+		$label = Settings::get( 'wizard_completed' ) ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
+		$page  = Settings::get( 'wizard_completed' ) ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;
+		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=' . $page ) ) . '">' . esc_html( $label ) . '</a>' );
+		return $links;
+	}
+
+	/**
+	 * Dashboard page.
+	 */
+	public static function render_dashboard(): void {
+		self::render( 'dashboard' );
+	}
+
+	/**
+	 * Wizard page.
+	 */
+	public static function render_wizard(): void {
+		self::render( 'wizard' );
+	}
+
+	/**
+	 * Settings page.
+	 */
+	public static function render_settings(): void {
+		self::render( 'settings' );
+	}
+
+	/**
+	 * Logs page.
+	 */
+	public static function render_logs(): void {
+		self::render( 'logs' );
+	}
+
+	/**
+	 * Help page.
+	 */
+	public static function render_help(): void {
+		self::render( 'help' );
+	}
+
+	/**
+	 * Include a view inside the common page frame. Any unexpected error is
+	 * logged and explained rather than breaking the screen.
+	 *
+	 * @param string $view View name.
+	 */
+	private static function render( string $view ): void {
+		if ( ! Access::current_user_can() ) {
+			wp_die( esc_html__( 'You are not allowed to manage Origin Lock.', 'pixelated-origin-lock' ), 403 );
+		}
+		echo '<div class="wrap pxol-wrap">';
+		View::flash_messages();
+		try {
+			include __DIR__ . '/views/' . $view . '.php';
+		} catch ( \Throwable $e ) {
+			$id = \Pixelated\OriginLock\Logger::exception( $e, \Pixelated\OriginLock\Logger::CH_SYSTEM, array( 'view' => $view ) );
+			View::error_entry(
+				\Pixelated\OriginLock\Errors\ErrorCatalog::get(
+					'unknown',
+					array(
+						'detail' => $e->getMessage(),
+						'log_id' => $id ? $id : '?',
+					)
+				)
+			);
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * URL of a plugin page.
+	 *
+	 * @param string               $page Page slug.
+	 * @param array<string, mixed> $args Extra query args.
+	 */
+	public static function url( string $page, array $args = array() ): string {
+		return add_query_arg( array_merge( array( 'page' => $page ), $args ), admin_url( 'admin.php' ) );
+	}
+}

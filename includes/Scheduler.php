@@ -1,0 +1,184 @@
+<?php
+/**
+ * Background tasks.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock;
+
+use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\IpRanges;
+use Pixelated\OriginLock\Errors\OriginLockException;
+use Pixelated\OriginLock\Support\Store;
+
+/**
+ * One hourly task that runs whatever is due: key rotation and expiry,
+ * IP list refresh, log purging and .htaccess drift repair.
+ */
+final class Scheduler {
+
+	public const HOOK         = 'pxol_hourly';
+	public const STATE_OPTION = 'pxol_state';
+
+	/**
+	 * Schedule the hourly task if missing.
+	 */
+	public static function schedule(): void {
+		if ( ! wp_next_scheduled( self::HOOK ) ) {
+			wp_schedule_event( time() + 60, 'hourly', self::HOOK );
+		}
+	}
+
+	/**
+	 * Remove the hourly task.
+	 */
+	public static function unschedule(): void {
+		wp_clear_scheduled_hook( self::HOOK );
+	}
+
+	/**
+	 * Run due tasks. Each task is isolated so one failure does not stop the rest.
+	 */
+	public static function tick(): void {
+		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'repair_htaccess' ) as $task ) {
+			try {
+				self::$task();
+			} catch ( OriginLockException $e ) {
+				Logger::log( Logger::WARNING, Logger::CH_SYSTEM, sprintf( 'Scheduled task "%s" failed: %s', $task, $e->getMessage() ), $e->context() );
+			} catch ( \Throwable $e ) {
+				Logger::exception( $e, Logger::CH_SYSTEM, array( 'task' => $task ) );
+			}
+		}
+	}
+
+	/**
+	 * Stop accepting the previous key after its grace period.
+	 */
+	public static function expire_keys(): void {
+		KeyManager::expire_previous();
+	}
+
+	/**
+	 * Rotate the key daily through the Cloudflare API, when enabled.
+	 *
+	 * @throws OriginLockException When rotation fails (after recording it).
+	 */
+	public static function rotate_key(): void {
+		$settings = Settings::all();
+		if ( Settings::KEY_SOURCE_API !== $settings['key_source'] || ! $settings['rotate_daily'] || Settings::METHOD_KEY !== $settings['method'] ) {
+			return;
+		}
+		$keys = KeyManager::state();
+		if ( '' === $keys['current'] || ! ApiClient::has_token() ) {
+			return;
+		}
+		$age = time() - (int) $keys['rotated_at'];
+		if ( $age < DAY_IN_SECONDS - 5 * MINUTE_IN_SECONDS ) {
+			return;
+		}
+
+		try {
+			KeyManager::rotate_via_api();
+			Notices::remove( 'cf_rule_sync_failed' );
+			Notices::remove( 'rotation_failing' );
+			self::set_state( 'rotation_failures', 0 );
+			Logger::log( Logger::INFO, Logger::CH_KEYS, 'Daily key rotation completed.' );
+		} catch ( OriginLockException $e ) {
+			$failures = (int) self::state( 'rotation_failures' ) + 1;
+			self::set_state( 'rotation_failures', $failures );
+			Notices::add( 'cf_rule_sync_failed', $e->context() );
+			if ( $age > 2 * DAY_IN_SECONDS ) {
+				Notices::add( 'rotation_failing', array( 'hours' => (int) floor( $age / HOUR_IN_SECONDS ) ) );
+			}
+			throw $e;
+		}
+	}
+
+	/**
+	 * Refresh Cloudflare's IP list weekly.
+	 */
+	public static function refresh_ips(): void {
+		if ( Settings::get( 'ip_auto_refresh' ) && IpRanges::is_stale() && time() - (int) self::state( 'ip_refresh_attempt' ) > 6 * HOUR_IN_SECONDS ) {
+			self::set_state( 'ip_refresh_attempt', time() );
+			IpRanges::refresh();
+		}
+	}
+
+	/**
+	 * Purge old log entries once a day.
+	 */
+	public static function purge_logs(): void {
+		if ( time() - (int) self::state( 'last_purge' ) < DAY_IN_SECONDS ) {
+			return;
+		}
+		self::set_state( 'last_purge', time() );
+		$deleted = Logger::purge();
+		if ( $deleted ) {
+			Logger::log( Logger::DEBUG, Logger::CH_SYSTEM, sprintf( 'Purged %d old log entries.', $deleted ) );
+		}
+	}
+
+	/**
+	 * Put the .htaccess block back if something removed or changed it.
+	 */
+	public static function repair_htaccess(): void {
+		$settings = Settings::all();
+		if ( Settings::MODE_ENFORCE !== $settings['mode'] || Settings::LAYER_HTACCESS !== $settings['layer'] || Guard::bypassed() || Pause::active() ) {
+			return;
+		}
+		$path     = Htaccess::path();
+		$contents = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$expected = Configurator::block( $settings );
+		if ( Htaccess::contains_rules( $contents, $expected ) ) {
+			return;
+		}
+		$what = Htaccess::has_block( $contents ) ? 'changed' : 'missing';
+		Logger::log(
+			Logger::WARNING,
+			Logger::CH_HTACCESS,
+			'missing' === $what
+				? 'The protection rules were missing from .htaccess; restoring them.'
+				: 'The protection rules in .htaccess were changed by something else; restoring them.',
+			array( 'file' => $path )
+		);
+		Configurator::refresh_htaccess();
+
+		$after    = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		$restored = Htaccess::contains_rules( $after, $expected );
+		if ( $restored ) {
+			Notices::add(
+				'htaccess_repaired',
+				array(
+					'file' => $path,
+					'time' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ),
+				)
+			);
+		}
+		Notifier::htaccess_repaired( $what, $restored, $path );
+	}
+
+	/**
+	 * Read a state value.
+	 *
+	 * @param string $key Key.
+	 * @return mixed
+	 */
+	public static function state( string $key ) {
+		$state = Store::get( self::STATE_OPTION, array() );
+		return is_array( $state ) ? ( $state[ $key ] ?? null ) : null;
+	}
+
+	/**
+	 * Write a state value.
+	 *
+	 * @param string $key   Key.
+	 * @param mixed  $value Value.
+	 */
+	public static function set_state( string $key, $value ): void {
+		$state         = Store::get( self::STATE_OPTION, array() );
+		$state         = is_array( $state ) ? $state : array();
+		$state[ $key ] = $value;
+		Store::set( self::STATE_OPTION, $state );
+	}
+}
