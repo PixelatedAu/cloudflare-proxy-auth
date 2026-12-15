@@ -11,6 +11,7 @@ use Pixelated\OriginLock\Admin\DashboardWidget;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Health;
 use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Server\ServerIpDetector;
 use Pixelated\OriginLock\Settings;
 
 /**
@@ -98,6 +99,45 @@ class HealthCertificateTest extends TestCase {
 		$this->assertSame( 'error', OriginCertificate::level( $old ) );
 
 		$this->assertFalse( OriginCertificate::covers( self::cert( array(), 'DNS:*.example.org' ), 'a.b.example.org' ), 'Wildcards cover one level only' );
+	}
+
+	/**
+	 * The address used in the "confirm it from outside" command.
+	 */
+	public function test_public_address_for_outside_check() {
+		$candidates = array(
+			array(
+				'ip'   => '10.0.0.5',
+				'kind' => 'server',
+			),
+			array(
+				'ip'   => '45.76.10.9',
+				'kind' => 'outgoing',
+			),
+			array(
+				'ip'   => '139.99.20.7',
+				'kind' => 'server',
+			),
+		);
+		$this->assertSame(
+			array(
+				'ip'   => '139.99.20.7',
+				'kind' => 'server',
+			),
+			ServerIpDetector::public_address( $candidates, null ),
+			'Public web server address beats outgoing; private ones are skipped'
+		);
+
+		$cert = array(
+			'covers'   => true,
+			'mismatch' => false,
+			'address'  => '103.42.1.44',
+		);
+		$this->assertSame( '103.42.1.44', ServerIpDetector::public_address( $candidates, $cert )['ip'], 'The address serving the site\'s certificate wins' );
+		$this->assertSame( '139.99.20.7', ServerIpDetector::public_address( $candidates, array_merge( $cert, array( 'mismatch' => true ) ) )['ip'] );
+		$this->assertSame( '139.99.20.7', ServerIpDetector::public_address( $candidates, array_merge( $cert, array( 'address' => '127.0.0.1' ) ) )['ip'] );
+
+		$this->assertNull( ServerIpDetector::public_address( array( array( 'ip' => '192.168.1.2' ) ), null ) );
 	}
 
 	/**
