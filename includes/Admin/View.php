@@ -27,6 +27,22 @@ use Pixelated\OriginLock\Settings;
 final class View {
 
 	/**
+	 * Tags allowed in text that carries Cloudflare dashboard links.
+	 */
+	private const LINK_TAGS = array(
+		'a'    => array(
+			'class'  => true,
+			'href'   => true,
+			'target' => true,
+			'rel'    => true,
+		),
+		'span' => array(
+			'class'       => true,
+			'aria-hidden' => true,
+		),
+	);
+
+	/**
 	 * Messages from the last action.
 	 */
 	public static function flash_messages(): void {
@@ -369,7 +385,9 @@ final class View {
 		echo '<div class="pxol-card pxol-connection is-' . esc_attr( $level ) . '">';
 		echo '<h2>' . esc_html__( 'Connection from Cloudflare to this server', 'pixelated-origin-lock' ) . '</h2>';
 		echo '<p class="pxol-connection-status"><span class="dashicons dashicons-' . esc_attr( $icons[ $level ] ) . '" aria-hidden="true"></span> <strong>' . esc_html( $headline ) . '</strong></p>';
-		echo '<p>' . esc_html( $advice ) . '</p>';
+		// Link the Cloudflare pages named in the "switch to Full (strict)" steps.
+		$advice_html = str_replace( esc_html( SslMode::switch_steps() ), SslMode::switch_steps_html(), esc_html( $advice ) );
+		echo '<p>' . wp_kses( $advice_html, self::LINK_TAGS ) . '</p>';
 
 		if ( $mode && 'no_permission' === ( $mode['error'] ?? '' ) ) {
 			self::ssl_permission_hint( (int) $mode['time'] );
@@ -442,7 +460,7 @@ final class View {
 				array( __( 'Open API Tokens in Cloudflare (log in first if asked).', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
 				/* translators: %s: site hostname */
 				sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
-				__( 'Under Permissions, choose "+ Add more" and set the new row to Zone, Zone Settings, Read.', 'pixelated-origin-lock' ),
+				__( 'Use the "Search for permission groups..." field and type in "Zone Settings", which will show you the row for Zone Settings. Check the "Read" checkbox.', 'pixelated-origin-lock' ),
 				__( 'Choose "Continue to summary", then "Update token". The token itself does not change, so there is nothing to update here.', 'pixelated-origin-lock' ),
 				__( 'Come back here and press "Check now". The SSL/TLS mode is then shown above.', 'pixelated-origin-lock' ),
 			)

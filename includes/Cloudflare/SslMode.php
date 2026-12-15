@@ -101,6 +101,26 @@ final class SslMode {
 	}
 
 	/**
+	 * How to switch to "Full (strict)", as plain text.
+	 */
+	public static function switch_steps(): string {
+		/* translators: 1: "SSL/TLS", 2: "Configure" (Cloudflare dashboard names) */
+		return sprintf( __( 'In Cloudflare, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ), 'SSL/TLS', '"Configure"' );
+	}
+
+	/**
+	 * The same steps with links to the Cloudflare dashboard pages they name.
+	 */
+	public static function switch_steps_html(): string {
+		return sprintf(
+			/* translators: 1: "SSL/TLS", 2: "Configure" (Cloudflare dashboard names) */
+			esc_html__( 'In Cloudflare, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ),
+			DashboardLinks::html( DashboardLinks::SSL_TLS, 'SSL/TLS' ),
+			DashboardLinks::html( DashboardLinks::SSL_TLS_CONFIG, '"Configure"' )
+		);
+	}
+
+	/**
 	 * Level and plain-language advice for the mode, taking the certificate
 	 * into account. Null when the mode is unknown.
 	 *
@@ -114,7 +134,7 @@ final class SslMode {
 			return null;
 		}
 		$ready  = self::certificate_ready( $certificate );
-		$switch = __( 'In Cloudflare, open SSL/TLS, choose "Configure" next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' );
+		$switch = self::switch_steps();
 		$label  = self::label( $value );
 		/* translators: %s: mode name */
 		$summary = static fn( string $state ) => sprintf( $state, $label );

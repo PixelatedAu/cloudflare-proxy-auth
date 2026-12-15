@@ -191,4 +191,26 @@ class SslModeTest extends TestCase {
 		$this->assertStringNotContainsString( 'pxol-hint', $render(), 'Ignored, even after another check' );
 		$this->assertFalse( \Pixelated\OriginLock\Admin\Hints::dismiss( 'unknown', 'close', 1 ) );
 	}
+
+	/**
+	 * The "switch to Full (strict)" steps link to the Cloudflare pages they name.
+	 */
+	public function test_switch_steps_are_linked() {
+		\Pixelated\OriginLock\Scheduler::set_state( 'origin_certificate', self::certificate( OriginCertificate::CLOUDFLARE ) );
+		\Pixelated\OriginLock\Scheduler::set_state(
+			'ssl_mode',
+			array(
+				'time'  => time(),
+				'value' => 'full',
+				'error' => '',
+			)
+		);
+		ob_start();
+		\Pixelated\OriginLock\Admin\View::connection_card();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'ssl-tls/configuration', $html );
+		$this->assertStringContainsString( '>SSL/TLS <span', $html );
+		$this->assertStringContainsString( 'switch now', $html );
+		$this->assertStringNotContainsString( '<a', SslMode::switch_steps(), 'Plain text stays plain' );
+	}
 }
