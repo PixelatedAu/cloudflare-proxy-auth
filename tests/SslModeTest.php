@@ -180,6 +180,9 @@ class SslModeTest extends TestCase {
 		$this->assertStringContainsString( 'pxol-hint', $html );
 		$this->assertStringContainsString( 'How to update the token', $html );
 		$this->assertStringContainsString( 'Zone Settings Read permission', $html, 'The details table shows why the mode was not read' );
+		$this->assertStringContainsString( 'Validate your changes', $html );
+		$this->assertStringContainsString( 'form="pxol-hint-ssl_permission"', $html, 'Ignore submits the hint form from outside it' );
+		$this->assertSame( substr_count( $html, '<form' ), substr_count( $html, '</form>' ), 'No nested forms' );
 
 		\Pixelated\OriginLock\Admin\Hints::dismiss( \Pixelated\OriginLock\Admin\Hints::SSL_PERMISSION, 'close', 1000 );
 		$this->assertStringNotContainsString( 'pxol-hint', $render(), 'Closed until the next check' );
@@ -209,8 +212,20 @@ class SslModeTest extends TestCase {
 		\Pixelated\OriginLock\Admin\View::connection_card();
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'ssl-tls/configuration', $html );
-		$this->assertStringContainsString( '>SSL/TLS <span', $html );
+		$this->assertStringNotContainsString( '>SSL/TLS <span', $html, 'Only "Configure" is linked' );
 		$this->assertStringContainsString( 'switch now', $html );
 		$this->assertStringNotContainsString( '<a', SslMode::switch_steps(), 'Plain text stays plain' );
+	}
+
+	/**
+	 * Notices that ask for a change offer "Validate your changes".
+	 */
+	public function test_recheck_notices_offer_validate() {
+		ob_start();
+		\Pixelated\OriginLock\Admin\View::error_entry( \Pixelated\OriginLock\Errors\ErrorCatalog::get( 'not_behind_cloudflare' ) );
+		$this->assertStringContainsString( 'Validate your changes', (string) ob_get_clean() );
+		ob_start();
+		\Pixelated\OriginLock\Admin\View::error_entry( \Pixelated\OriginLock\Errors\ErrorCatalog::get( 'pause_not_enforcing' ) );
+		$this->assertStringNotContainsString( 'Validate your changes', (string) ob_get_clean() );
 	}
 }

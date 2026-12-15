@@ -46,6 +46,7 @@ final class ErrorCatalog {
 			),
 			'severity'    => $entry['severity'],
 			'link'        => (string) ( $entry['link'] ?? '' ),
+			'recheck'     => ! empty( $entry['recheck'] ),
 			'technical'   => self::technical( $context ),
 		);
 	}
@@ -312,20 +313,22 @@ final class ErrorCatalog {
 			// Detection.
 			'not_behind_cloudflare'        => array(
 				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS,
+				'recheck'     => true,
 				'severity'    => 'warning',
 				'title'       => __( 'This site does not appear to be behind Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'None of the checks found Cloudflare in front of this site: requests have no Cloudflare headers and the domain does not resolve to Cloudflare. If you turn blocking on now, everyone (including you) will be blocked.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'In the Cloudflare dashboard, open DNS and make sure the records for this site show an orange cloud ("Proxied").', 'pixelated-origin-lock' ),
-					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours) and run detection again.', 'pixelated-origin-lock' ),
+					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours), then press "Validate your changes".', 'pixelated-origin-lock' ),
 				),
 			),
 			'detection_inconclusive'       => array(
+				'recheck'     => true,
 				'severity'    => 'info',
 				'title'       => __( 'Some checks could not be completed', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin could not run every automatic check ({detail}). It will rely on the checks that did work, plus what you confirm in setup.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Open this page through your normal domain (through Cloudflare), then run detection again.', 'pixelated-origin-lock' ),
+					__( 'Open this page through your normal domain (through Cloudflare), then press "Validate your changes".', 'pixelated-origin-lock' ),
 				),
 			),
 			'server_ip_not_found'          => array(

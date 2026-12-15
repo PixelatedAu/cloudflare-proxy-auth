@@ -109,13 +109,13 @@ final class SslMode {
 	}
 
 	/**
-	 * The same steps with links to the Cloudflare dashboard pages they name.
+	 * The same steps with "Configure" linked to the encryption mode page.
 	 */
 	public static function switch_steps_html(): string {
 		return sprintf(
 			/* translators: 1: "SSL/TLS", 2: "Configure" (Cloudflare dashboard names) */
 			esc_html__( 'In Cloudflare, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ),
-			DashboardLinks::html( DashboardLinks::SSL_TLS, 'SSL/TLS' ),
+			'SSL/TLS',
 			DashboardLinks::html( DashboardLinks::SSL_TLS_CONFIG, '"Configure"' )
 		);
 	}

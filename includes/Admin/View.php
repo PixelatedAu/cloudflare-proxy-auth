@@ -92,6 +92,9 @@ final class View {
 			}
 			echo '</tbody></table></details>';
 		}
+		if ( ! empty( $entry['recheck'] ) ) {
+			self::validate_button();
+		}
 		if ( '' !== $dismiss_code ) {
 			self::form_open( 'pxol_dismiss', array(), 'pxol-inline' );
 			echo '<input type="hidden" name="pxol_code" value="' . esc_attr( $dismiss_code ) . '">';
@@ -132,9 +135,10 @@ final class View {
 	 * @param string   $action Action.
 	 * @param string[] $fields Settings fields the form contains.
 	 * @param string   $css    CSS class.
+	 * @param string   $id     Form id, so buttons elsewhere can submit it.
 	 */
-	public static function form_open( string $action, array $fields = array(), string $css = '' ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="' . esc_attr( $css ) . '">';
+	public static function form_open( string $action, array $fields = array(), string $css = '', string $id = '' ): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="' . esc_attr( $css ) . '"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
 		Actions::fields( $action );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Navigation values only.
 		$args = array();
@@ -160,14 +164,34 @@ final class View {
 	 * @param string                $type   primary|secondary|link-delete.
 	 * @param array<string, string> $hidden Extra hidden inputs.
 	 * @param bool                  $confirm Ask for confirmation first.
+	 * @param string                $icon    Dashicon name (without "dashicons-") shown before the label.
 	 */
-	public static function button( string $action, string $label, string $type = 'secondary', array $hidden = array(), bool $confirm = false ): void {
+	public static function button( string $action, string $label, string $type = 'secondary', array $hidden = array(), bool $confirm = false, string $icon = '' ): void {
 		self::form_open( $action, array(), 'pxol-inline' . ( $confirm ? ' pxol-confirm' : '' ) );
 		foreach ( $hidden as $name => $value ) {
 			echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
 		}
-		submit_button( $label, $type, 'submit', false );
+		if ( '' !== $icon ) {
+			echo '<button type="submit" name="submit" class="button button-' . esc_attr( $type ) . ' pxol-icon-button"><span class="dashicons dashicons-' . esc_attr( $icon ) . '" aria-hidden="true"></span> ' . esc_html( $label ) . '</button>';
+		} else {
+			submit_button( $label, $type, 'submit', false );
+		}
 		echo '</form> ';
+	}
+
+	/**
+	 * "Check now": runs every check again.
+	 */
+	public static function check_now_button(): void {
+		self::button( 'pxol_detect', __( 'Check now', 'pixelated-origin-lock' ), 'secondary', array(), false, 'update' );
+	}
+
+	/**
+	 * Runs the checks again from a box that asked the person to change
+	 * something, so they can see straight away whether it worked.
+	 */
+	public static function validate_button(): void {
+		self::button( 'pxol_detect', __( 'Validate your changes', 'pixelated-origin-lock' ), 'primary', array(), false, 'yes-alt' );
 	}
 
 	/**
@@ -450,7 +474,7 @@ final class View {
 		}
 		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		echo '<div class="notice notice-warning inline pxol-hint">';
-		self::form_open( 'pxol_hint', array(), 'pxol-hint-form' );
+		self::form_open( 'pxol_hint', array(), 'pxol-hint-form', 'pxol-hint-' . Hints::SSL_PERMISSION );
 		echo '<input type="hidden" name="pxol_hint" value="' . esc_attr( Hints::SSL_PERMISSION ) . '"><input type="hidden" name="pxol_check_time" value="' . esc_attr( (string) $check_time ) . '">';
 		echo '<button type="submit" name="pxol_how" value="close" class="notice-dismiss"><span class="screen-reader-text">' . esc_html__( 'Close until the next check', 'pixelated-origin-lock' ) . '</span></button>';
 		echo '<p><strong>' . esc_html__( 'Update the API token\'s permissions to check the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The token works for blocking, but Cloudflare did not let it read the SSL/TLS mode, so the plugin cannot tell whether Cloudflare verifies this server\'s certificate.', 'pixelated-origin-lock' ) . '</p>';
@@ -462,12 +486,16 @@ final class View {
 				sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
 				__( 'Use the "Search for permission groups..." field and type in "Zone Settings", which will show you the row for Zone Settings. Check the "Read" checkbox.', 'pixelated-origin-lock' ),
 				__( 'Choose "Continue to summary", then "Update token". The token itself does not change, so there is nothing to update here.', 'pixelated-origin-lock' ),
-				__( 'Come back here and press "Check now". The SSL/TLS mode is then shown above.', 'pixelated-origin-lock' ),
+				__( 'Come back here and press "Validate your changes". The SSL/TLS mode is then shown above.', 'pixelated-origin-lock' ),
 			)
 		);
-		echo '</ol></details>';
-		echo '<p><button type="submit" name="pxol_how" value="ignore" class="button">' . esc_html__( 'Ignore', 'pixelated-origin-lock' ) . '</button></p>';
-		echo '</form></div>';
+		echo '</ol></details></form>';
+		// A form cannot sit inside another, so the buttons follow the hint's
+		// form; "Ignore" still submits it through the form attribute.
+		echo '<div class="pxol-hint-actions">';
+		self::validate_button();
+		echo '<button type="submit" form="pxol-hint-' . esc_attr( Hints::SSL_PERMISSION ) . '" name="pxol_how" value="ignore" class="button">' . esc_html__( 'Ignore', 'pixelated-origin-lock' ) . '</button></div>';
+		echo '</div>';
 	}
 
 	/**
