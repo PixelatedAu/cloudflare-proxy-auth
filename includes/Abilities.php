@@ -1,0 +1,500 @@
+<?php
+/**
+ * WordPress Abilities API (WordPress 6.9+): lets AI assistants and other
+ * clients (through the WordPress MCP Adapter or the REST API) read the
+ * plugin's status and logs, run its checks, pause or resume blocking, and
+ * rotate the key. Only people allowed to manage the plugin can use them.
+ *
+ * @package Pixelated\OriginLock
+ */
+
+namespace Pixelated\OriginLock;
+
+use Pixelated\OriginLock\Cloudflare\Connector;
+use Pixelated\OriginLock\Cloudflare\IpRanges;
+use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Cloudflare\SslMode;
+use Pixelated\OriginLock\Errors\ErrorCatalog;
+use Pixelated\OriginLock\Errors\OriginLockException;
+
+/**
+ * Registers the plugin's abilities.
+ */
+final class Abilities {
+
+	public const CATEGORY = 'pixelated-origin-lock';
+
+	public const GET_STATUS = 'pixelated-origin-lock/get-status';
+	public const RUN_CHECKS = 'pixelated-origin-lock/run-checks';
+	public const GET_LOG    = 'pixelated-origin-lock/get-log';
+	public const PAUSE      = 'pixelated-origin-lock/pause';
+	public const RESUME     = 'pixelated-origin-lock/resume';
+	public const ROTATE_KEY = 'pixelated-origin-lock/rotate-key';
+
+	/**
+	 * Hook in, only where WordPress has the Abilities API.
+	 */
+	public static function register(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
+		/**
+		 * Filters whether the plugin registers its abilities (for AI assistants
+		 * and the REST API). Return false to keep them off.
+		 *
+		 * @param bool $enabled Default true.
+		 */
+		if ( ! apply_filters( 'pxol_abilities_enabled', true ) ) {
+			return;
+		}
+		add_action( 'wp_abilities_api_categories_init', array( self::class, 'register_category' ) );
+		add_action( 'wp_abilities_api_init', array( self::class, 'register_abilities' ) );
+	}
+
+	/**
+	 * The category the abilities are listed under.
+	 */
+	public static function register_category(): void {
+		wp_register_ability_category(
+			self::CATEGORY,
+			array(
+				'label'       => __( 'Origin Lock for Cloudflare', 'pixelated-origin-lock' ),
+				'description' => __( 'Check and manage the protection that blocks visitors who do not come through Cloudflare.', 'pixelated-origin-lock' ),
+			)
+		);
+	}
+
+	/**
+	 * Register every ability.
+	 */
+	public static function register_abilities(): void {
+		$status_schema = self::status_schema();
+
+		self::add(
+			self::GET_STATUS,
+			array(
+				'label'            => __( 'Get Origin Lock status', 'pixelated-origin-lock' ),
+				'description'      => __( 'Whether the site only accepts traffic that comes through Cloudflare: the protection mode, any problems that need attention, whether blocking is paused, the key, how many requests were blocked in the last 24 hours, and the encryption between Cloudflare and the server (SSL/TLS mode and origin certificate). Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'status' ),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::RUN_CHECKS,
+			array(
+				'label'            => __( 'Run Origin Lock checks', 'pixelated-origin-lock' ),
+				'description'      => __( 'Checks the certificate this server presents and reads Cloudflare\'s SSL/TLS mode again (as "Check now" does), then returns the same status as get-status. Changes nothing but the stored check results.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'run_checks' ),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::GET_LOG,
+			array(
+				'label'            => __( 'Get Origin Lock log entries', 'pixelated-origin-lock' ),
+				'description'      => __( 'Recent entries from the plugin\'s log, newest first: blocked requests (channel "enforcement"), key changes, Cloudflare API calls, .htaccess repairs and errors. Filter by level, channel or text. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'log' ),
+				'input_schema'     => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'level'   => array(
+							'type'        => 'string',
+							'enum'        => Logger::levels(),
+							'description' => __( 'Only entries at this level.', 'pixelated-origin-lock' ),
+						),
+						'channel' => array(
+							'type'        => 'string',
+							'enum'        => array_keys( Logger::channels() ),
+							'description' => __( 'Only entries from this part of the plugin. "enforcement" lists blocked requests.', 'pixelated-origin-lock' ),
+						),
+						'search'  => array(
+							'type'        => 'string',
+							'maxLength'   => 200,
+							'description' => __( 'Only entries whose message, details, IP address or URL contain this text.', 'pixelated-origin-lock' ),
+						),
+						'limit'   => array(
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'maximum'     => 100,
+							'default'     => 20,
+							'description' => __( 'How many entries to return (1 to 100).', 'pixelated-origin-lock' ),
+						),
+					),
+					'additionalProperties' => false,
+					'default'              => array(),
+				),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'total'   => array(
+							'type'        => 'integer',
+							'description' => __( 'How many entries match, in all.', 'pixelated-origin-lock' ),
+						),
+						'entries' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'id'          => array( 'type' => 'integer' ),
+									'time'        => array(
+										'type'   => 'string',
+										'format' => 'date-time',
+									),
+									'level'       => array( 'type' => 'string' ),
+									'channel'     => array( 'type' => 'string' ),
+									'message'     => array( 'type' => 'string' ),
+									'details'     => array( 'type' => array( 'object', 'null' ) ),
+									'ip'          => array( 'type' => 'string' ),
+									'request_uri' => array( 'type' => 'string' ),
+								),
+							),
+						),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::PAUSE,
+			array(
+				'label'            => __( 'Pause Origin Lock blocking', 'pixelated-origin-lock' ),
+				'description'      => __( 'Stops blocking for a while, for troubleshooting: requests that do not come through Cloudflare are allowed and logged until the time is up, then blocking turns back on by itself. 0 minutes pauses until resumed. Only works while blocking is on. This lowers the site\'s protection, so confirm with the person first.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'pause' ),
+				'input_schema'     => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'minutes' => array(
+							'type'        => 'integer',
+							'enum'        => Pause::DURATIONS,
+							'description' => __( 'How long to pause, in minutes. 0 pauses until resumed.', 'pixelated-origin-lock' ),
+						),
+					),
+					'required'             => array( 'minutes' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => true,
+					'idempotent'  => false,
+				),
+			)
+		);
+
+		self::add(
+			self::RESUME,
+			array(
+				'label'            => __( 'Resume Origin Lock blocking', 'pixelated-origin-lock' ),
+				'description'      => __( 'Ends a pause and turns blocking back on. Does nothing when blocking is not paused.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'resume' ),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::ROTATE_KEY,
+			array(
+				'label'            => __( 'Rotate the Origin Lock key', 'pixelated-origin-lock' ),
+				'description'      => __( 'Creates a new secret key and updates Cloudflare\'s header rule through the API. The old key keeps working for one more hour, so nothing is blocked during the change. Only for sites whose key is managed automatically through the Cloudflare API.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'rotate_key' ),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => false,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Register one ability with the shared settings.
+	 *
+	 * @param string               $name Ability name.
+	 * @param array<string, mixed> $args Label, description, callback, schemas, annotations.
+	 */
+	private static function add( string $name, array $args ): void {
+		$annotations = $args['annotations'];
+		unset( $args['annotations'] );
+		wp_register_ability(
+			$name,
+			array_merge(
+				$args,
+				array(
+					'category'            => self::CATEGORY,
+					'permission_callback' => array( self::class, 'can_manage' ),
+					'meta'                => array(
+						'annotations'  => $annotations,
+						'public'       => true,
+						'show_in_rest' => true,
+						'mcp'          => array(
+							'public' => true,
+							'type'   => 'tool',
+						),
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Only people allowed to manage the plugin (see "Who can manage").
+	 */
+	public static function can_manage(): bool {
+		return Access::current_user_can();
+	}
+
+	/**
+	 * Current status.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function status(): array {
+		$settings = Settings::all();
+		$health   = Health::check();
+		$keys     = KeyManager::state();
+		$until    = Pause::until();
+		$mode     = SslMode::last();
+		$cert     = OriginCertificate::last();
+		$assess   = SslMode::assess( $mode, $cert );
+
+		return array(
+			'protected'            => (bool) $health['ok'],
+			'message'              => (string) $health['message'],
+			'problems'             => array_map( 'strval', (array) $health['problems'] ),
+			'mode'                 => (string) $settings['mode'],
+			'method'               => (string) $settings['method'],
+			'blocking_in'          => (string) $settings['layer'],
+			'paused'               => Pause::active(),
+			'paused_until'         => 0 === $until ? null : ( Pause::INDEFINITE === $until ? 'until resumed' : gmdate( 'c', $until ) ),
+			'emergency_switch'     => Guard::bypassed(),
+			'key'                  => array(
+				'source'       => (string) $settings['key_source'],
+				'set'          => KeyManager::has_key(),
+				'last_rotated' => $keys['rotated_at'] ? gmdate( 'c', (int) $keys['rotated_at'] ) : null,
+			),
+			'cloudflare_connected' => Connector::connected(),
+			'zone'                 => (string) $settings['cf_zone_name'],
+			'blocked_last_24h'     => Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ),
+			'htaccess_rules'       => (bool) Htaccess::status()['has_block'],
+			'ip_list_date'         => (string) IpRanges::current()['date'],
+			'connection'           => array(
+				'summary'        => $assess ? $assess['summary'] : ( $cert ? OriginCertificate::summary( $cert ) : null ),
+				'advice'         => $assess ? $assess['advice'] : ( $cert ? OriginCertificate::advice( $cert ) : null ),
+				'ssl_mode'       => $mode && '' !== (string) ( $mode['value'] ?? '' ) ? (string) $mode['value'] : null,
+				'ssl_mode_error' => $mode && '' !== (string) ( $mode['error'] ?? '' ) ? (string) $mode['error'] : null,
+				'certificate'    => $cert ? OriginCertificate::summary( $cert ) : null,
+				'checked'        => $cert ? gmdate( 'c', (int) $cert['time'] ) : null,
+			),
+		);
+	}
+
+	/**
+	 * Run the connection checks again, then report the status.
+	 *
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function run_checks() {
+		return self::guard(
+			static function () {
+				OriginCertificate::check();
+				SslMode::check();
+				return self::status();
+			}
+		);
+	}
+
+	/**
+	 * Recent log entries.
+	 *
+	 * @param array<string, mixed>|null $input level, channel, search, limit.
+	 * @return array<string, mixed>
+	 */
+	public static function log( $input = null ): array {
+		$input   = is_array( $input ) ? $input : array();
+		$result  = Logger::query(
+			array(
+				'level'    => (string) ( $input['level'] ?? '' ),
+				'channel'  => (string) ( $input['channel'] ?? '' ),
+				'search'   => (string) ( $input['search'] ?? '' ),
+				'per_page' => max( 1, min( 100, (int) ( $input['limit'] ?? 20 ) ) ),
+			)
+		);
+		$entries = array();
+		foreach ( $result['items'] as $row ) {
+			$details   = json_decode( (string) $row->context, true );
+			$entries[] = array(
+				'id'          => (int) $row->id,
+				'time'        => gmdate( 'c', (int) strtotime( $row->created_at . ' UTC' ) ),
+				'level'       => (string) $row->level,
+				'channel'     => (string) $row->channel,
+				'message'     => (string) $row->message,
+				'details'     => is_array( $details ) && $details ? $details : null,
+				'ip'          => (string) $row->ip,
+				'request_uri' => (string) $row->request_uri,
+			);
+		}
+		return array(
+			'total'   => (int) $result['total'],
+			'entries' => $entries,
+		);
+	}
+
+	/**
+	 * Pause blocking.
+	 *
+	 * @param array<string, mixed>|null $input minutes.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function pause( $input = null ) {
+		$minutes = (int) ( is_array( $input ) ? ( $input['minutes'] ?? -1 ) : -1 );
+		return self::guard(
+			static function () use ( $minutes ) {
+				if ( ! in_array( $minutes, Pause::DURATIONS, true ) ) {
+					throw new OriginLockException( 'invalid_request' );
+				}
+				Pause::start( $minutes );
+				return self::status();
+			}
+		);
+	}
+
+	/**
+	 * Resume blocking.
+	 *
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function resume() {
+		return self::guard(
+			static function () {
+				Pause::resume( 'resumed through the Abilities API by ' . wp_get_current_user()->user_login );
+				return self::status();
+			}
+		);
+	}
+
+	/**
+	 * Rotate the key through the Cloudflare API.
+	 *
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function rotate_key() {
+		return self::guard(
+			static function () {
+				if ( Settings::METHOD_KEY !== Settings::get( 'method' ) || Settings::KEY_SOURCE_API !== Settings::get( 'key_source' ) || ! Connector::connected() ) {
+					throw new OriginLockException( 'rotate_needs_api' );
+				}
+				KeyManager::rotate_via_api();
+				return self::status();
+			}
+		);
+	}
+
+	/**
+	 * Run an action, turning plugin errors into WP_Error with the fix steps.
+	 *
+	 * @param callable $action Returns the result.
+	 * @return mixed|\WP_Error
+	 */
+	private static function guard( callable $action ) {
+		try {
+			return $action();
+		} catch ( OriginLockException $e ) {
+			$entry = ErrorCatalog::get( $e->error_code(), $e->context() );
+			return new \WP_Error(
+				'pxol_' . $entry['code'],
+				trim( $entry['title'] . '. ' . $entry['explanation'] ),
+				array(
+					'status' => 400,
+					'fix'    => $entry['fix'],
+				)
+			);
+		} catch ( \Throwable $e ) {
+			$id = Logger::exception( $e );
+			return new \WP_Error(
+				'pxol_unexpected',
+				/* translators: %d: log entry number */
+				sprintf( __( 'Something went wrong. The details are in the Origin Lock log (entry %d).', 'pixelated-origin-lock' ), $id ),
+				array( 'status' => 500 )
+			);
+		}
+	}
+
+	/**
+	 * Output schema shared by the status and action abilities.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function status_schema(): array {
+		$nullable_string = array( 'type' => array( 'string', 'null' ) );
+		return array(
+			'type'       => 'object',
+			'properties' => array(
+				'protected'            => array(
+					'type'        => 'boolean',
+					'description' => __( 'True when traffic that does not come through Cloudflare is blocked and nothing needs attention.', 'pixelated-origin-lock' ),
+				),
+				'message'              => array( 'type' => 'string' ),
+				'problems'             => array(
+					'type'  => 'array',
+					'items' => array( 'type' => 'string' ),
+				),
+				'mode'                 => array(
+					'type' => 'string',
+					'enum' => array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ),
+				),
+				'method'               => array( 'type' => 'string' ),
+				'blocking_in'          => array( 'type' => 'string' ),
+				'paused'               => array( 'type' => 'boolean' ),
+				'paused_until'         => $nullable_string,
+				'emergency_switch'     => array( 'type' => 'boolean' ),
+				'key'                  => array(
+					'type'       => 'object',
+					'properties' => array(
+						'source'       => array( 'type' => 'string' ),
+						'set'          => array( 'type' => 'boolean' ),
+						'last_rotated' => $nullable_string,
+					),
+				),
+				'cloudflare_connected' => array( 'type' => 'boolean' ),
+				'zone'                 => array( 'type' => 'string' ),
+				'blocked_last_24h'     => array( 'type' => 'integer' ),
+				'htaccess_rules'       => array( 'type' => 'boolean' ),
+				'ip_list_date'         => array( 'type' => 'string' ),
+				'connection'           => array(
+					'type'       => 'object',
+					'properties' => array(
+						'summary'        => $nullable_string,
+						'advice'         => $nullable_string,
+						'ssl_mode'       => $nullable_string,
+						'ssl_mode_error' => $nullable_string,
+						'certificate'    => $nullable_string,
+						'checked'        => $nullable_string,
+					),
+				),
+			),
+		);
+	}
+}
