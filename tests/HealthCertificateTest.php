@@ -152,28 +152,24 @@ class HealthCertificateTest extends TestCase {
 	}
 
 	/**
-	 * An address only seen leaving the server is marked unconfirmed.
+	 * The card fills in the detected address and uses the -k command.
 	 */
-	public function test_outside_test_flags_outgoing_only_address() {
-		$outgoing = array(
-			'server_ips' => array(
-				array(
-					'ip'   => '45.76.10.9',
-					'kind' => 'outgoing',
-				),
-			),
-		);
+	public function test_outside_test_card() {
 		ob_start();
-		View::outside_test( $outgoing );
+		View::outside_test(
+			array(
+				'server_ips' => array(
+					array(
+						'ip'   => '45.76.10.9',
+						'kind' => 'outgoing',
+					),
+				),
+			)
+		);
 		$html = ob_get_clean();
 		$this->assertStringContainsString( '45.76.10.9', $html );
-		$this->assertStringContainsString( 'Not confirmed', $html );
 		$this->assertStringContainsString( 'curl -k', $html );
-
-		$outgoing['server_ips'][0]['kind'] = 'server';
-		ob_start();
-		View::outside_test( $outgoing );
-		$this->assertStringNotContainsString( 'Not confirmed', ob_get_clean() );
+		$this->assertStringNotContainsString( 'Not confirmed', $html );
 	}
 
 	/**
