@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,6 +54,9 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.2.3 =
+* Code boxes: the Copy button is now light on the dark background, for readable contrast.
 
 = 0.2.2 =
 * "Confirm it from outside": the test command now has your server's public IP address filled in, picked from the addresses found during the checks (the address answering with your site's certificate first). It falls back to ORIGIN_IP only if no public address was found.
