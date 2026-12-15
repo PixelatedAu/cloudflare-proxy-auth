@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -50,6 +50,10 @@ Deactivate the plugin, then delete it from the Plugins screen. Deleting removes 
 
 No. Pause blocking from the Origin Lock dashboard (or from the dialog that appears when you click Deactivate) for 10 minutes up to 24 hours, or until you resume it. Blocking turns itself back on when the time is up.
 
+= Can another administrator switch it off? =
+
+If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages, and the plugin refuses deactivation and deletion by them. For extra safety, turn on "Keep Origin Lock running" on the same tab: a small must-use loader then starts the plugin even if it is switched off some other way, such as by another plugin or a database change. The people who manage it can still deactivate it normally, which removes the loader.
+
 = Can an AI assistant check or manage it? =
 
 Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, and rotate the key. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
@@ -59,6 +63,12 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.5.0 =
+* New: "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.
+* New: boxes that ask you to change something (the token permission notice, "not behind Cloudflare" and "checks could not be completed") have a "Validate your changes" button that runs the checks again.
+* "Check now" and "Validate your changes" have icons.
+* The "Full (strict)" steps link only to Cloudflare's encryption mode page ("Configure").
 
 = 0.4.0 =
 * New: WordPress Abilities API support (WordPress 6.9+), so AI assistants connected through MCP and REST API clients can get the status, run the checks, read the log, pause or resume blocking, and rotate the key. Only people allowed to manage the plugin can use them. Turn them off with the pxol_abilities_enabled filter.

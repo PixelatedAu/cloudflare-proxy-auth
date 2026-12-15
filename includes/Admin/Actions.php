@@ -19,6 +19,7 @@ use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\MuLoader;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Scheduler;
@@ -56,6 +57,7 @@ final class Actions {
 		'pxol_wizard'           => 'wizard',
 		'pxol_pause'            => 'pause',
 		'pxol_resume'           => 'resume',
+		'pxol_mu_loader'        => 'mu_loader',
 	);
 
 	/**
@@ -428,6 +430,20 @@ final class Actions {
 	}
 
 	/**
+	 * Turn the must-use loader on or off.
+	 */
+	private static function mu_loader(): void {
+		$on = ! empty( $_POST['pxol_on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		MuLoader::set( $on );
+		Notices::flash(
+			'success',
+			$on
+				? __( 'Origin Lock will keep running even if it is deactivated without its own deactivation step.', 'pixelated-origin-lock' )
+				: __( 'The must-use loader was removed. Deactivating Origin Lock now switches it off, as usual.', 'pixelated-origin-lock' )
+		);
+	}
+
+	/**
 	 * Dismiss an active problem.
 	 */
 	private static function dismiss(): void {
@@ -514,7 +530,7 @@ final class Actions {
 		$allowed = array_keys( Settings::defaults() );
 		$out     = array();
 		foreach ( $declared as $field ) {
-			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until' ), true ) ) {
+			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until', 'mu_loader' ), true ) ) {
 				continue;
 			}
 			$value = $posted[ $field ] ?? null;
