@@ -8,6 +8,7 @@
 namespace Pixelated\OriginLock\Tests;
 
 use Pixelated\OriginLock\Admin\DashboardWidget;
+use Pixelated\OriginLock\Admin\View;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Health;
 use Pixelated\OriginLock\KeyManager;
@@ -138,6 +139,41 @@ class HealthCertificateTest extends TestCase {
 		$this->assertSame( '139.99.20.7', ServerIpDetector::public_address( $candidates, array_merge( $cert, array( 'address' => '127.0.0.1' ) ) )['ip'] );
 
 		$this->assertNull( ServerIpDetector::public_address( array( array( 'ip' => '192.168.1.2' ) ), null ) );
+	}
+
+	/**
+	 * The outside test command skips the certificate check (Origin
+	 * Certificates are only trusted by Cloudflare) and brackets IPv6.
+	 */
+	public function test_outside_test_command() {
+		$this->assertSame( 'curl -k -s --max-time 10 -o /dev/null -w "%{http_code}\n" --resolve example.org:443:139.99.20.7 https://example.org/', View::outside_test_command( 'example.org', '139.99.20.7' ) );
+		$this->assertStringContainsString( ':443:[2001:4860::8]', View::outside_test_command( 'example.org', '2001:4860::8' ) );
+		$this->assertStringContainsString( ':443:ORIGIN_IP ', View::outside_test_command( 'example.org', null ) );
+	}
+
+	/**
+	 * An address only seen leaving the server is marked unconfirmed.
+	 */
+	public function test_outside_test_flags_outgoing_only_address() {
+		$outgoing = array(
+			'server_ips' => array(
+				array(
+					'ip'   => '45.76.10.9',
+					'kind' => 'outgoing',
+				),
+			),
+		);
+		ob_start();
+		View::outside_test( $outgoing );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( '45.76.10.9', $html );
+		$this->assertStringContainsString( 'Not confirmed', $html );
+		$this->assertStringContainsString( 'curl -k', $html );
+
+		$outgoing['server_ips'][0]['kind'] = 'server';
+		ob_start();
+		View::outside_test( $outgoing );
+		$this->assertStringNotContainsString( 'Not confirmed', ob_get_clean() );
 	}
 
 	/**

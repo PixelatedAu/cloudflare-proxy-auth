@@ -375,6 +375,61 @@ final class View {
 	}
 
 	/**
+	 * The curl command for the "Confirm it from outside" test.
+	 *
+	 * -k is needed because a server with a Cloudflare Origin Certificate is
+	 * only trusted by Cloudflare: without it curl stops at the certificate
+	 * and prints 000. Only the status code is read, so skipping the check is
+	 * safe here. --max-time stops a firewall that drops traffic from hanging.
+	 *
+	 * @param string      $host Site hostname.
+	 * @param string|null $ip   Server address, or null for a placeholder.
+	 */
+	public static function outside_test_command( string $host, ?string $ip ): string {
+		$target = null === $ip ? 'ORIGIN_IP' : ( str_contains( $ip, ':' ) ? '[' . $ip . ']' : $ip );
+		return sprintf( 'curl -k -s --max-time 10 -o /dev/null -w "%%{http_code}\n" --resolve %1$s:443:%2$s https://%1$s/', $host, $target );
+	}
+
+	/**
+	 * The "Confirm it from outside" card body.
+	 *
+	 * @param array<string, mixed>|null $detection Detector results.
+	 */
+	public static function outside_test( ?array $detection ): void {
+		$host   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$origin = \Pixelated\OriginLock\Server\ServerIpDetector::public_address( (array) ( $detection['server_ips'] ?? array() ), OriginCertificate::last() );
+		if ( $origin ) {
+			$why = array(
+				'certificate' => __( 'it answers for your site with your site\'s certificate', 'pixelated-origin-lock' ),
+				'server'      => __( 'your web server receives requests on it', 'pixelated-origin-lock' ),
+				'dns'         => __( 'your domain\'s DNS points straight at it', 'pixelated-origin-lock' ),
+				'outgoing'    => __( 'it is your server\'s public outgoing address', 'pixelated-origin-lock' ),
+				'self'        => __( 'your server\'s requests to itself come from it', 'pixelated-origin-lock' ),
+				'hostname'    => __( 'your server\'s own name points to it', 'pixelated-origin-lock' ),
+			);
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: 1: IP address, 2: reason */
+					__( 'To prove direct access is blocked, run this from any computer (not the server). It connects straight to %1$s, the address the plugin found for your server (%2$s).', 'pixelated-origin-lock' ),
+					$origin['ip'],
+					$why[ $origin['kind'] ] ?? __( 'found during the checks; press "Check now" to see how', 'pixelated-origin-lock' )
+				)
+			) . '</p>';
+			if ( in_array( $origin['kind'], array( 'outgoing', 'self', 'hostname' ), true ) ) {
+				echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Not confirmed: this address belongs to your server, but the plugin has not seen visitors\' traffic arrive on it. On some hosting (for example behind a load balancer or a NAT gateway) visitors reach the server on a different address. If the result is 000, ask your host for the site\'s incoming IP address and use that instead.', 'pixelated-origin-lock' ) . '</p></div>';
+			}
+		} else {
+			echo '<p>' . esc_html__( 'To prove direct access is blocked, run this from any computer (not the server), replacing ORIGIN_IP with your server\'s public IP address (your host can tell you what it is).', 'pixelated-origin-lock' ) . '</p>';
+		}
+		self::code_block( self::outside_test_command( $host, $origin['ip'] ?? null ) );
+		echo '<p><strong>' . esc_html__( 'Reading the result:', 'pixelated-origin-lock' ) . '</strong></p><ul class="pxol-steps">';
+		echo '<li><code>403</code> ' . esc_html__( 'Blocked by this plugin. This is the result you want.', 'pixelated-origin-lock' ) . '</li>';
+		echo '<li><code>000</code> ' . esc_html__( 'No answer. Either a firewall in front of the server already drops traffic that is not from Cloudflare (also fine), or the address is not the one your site is served on. To see which, run the command again with -v in place of -s: "timed out" points to a firewall, "refused" or a certificate for another site means a wrong address.', 'pixelated-origin-lock' ) . '</li>';
+		echo '<li><code>200</code>, <code>301</code>, <code>302</code> ' . esc_html__( 'The site answered directly, so direct access is not blocked. Press "Check now" above and fix any problems it lists.', 'pixelated-origin-lock' ) . '</li>';
+		echo '</ul><p class="description">' . esc_html__( 'The -k option tells curl not to check the certificate. It is needed when your server uses a Cloudflare Origin Certificate, which only Cloudflare trusts, and it is safe here because the command only reads the status code.', 'pixelated-origin-lock' ) . '</p>';
+	}
+
+	/**
 	 * Server IP checkboxes plus a box for extra addresses.
 	 */
 	public static function server_ips_field(): void {
