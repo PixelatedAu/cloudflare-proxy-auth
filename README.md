@@ -59,6 +59,21 @@ wp origin-lock refresh-ips
 wp origin-lock purge [--days=<days>]
 ```
 
+## Abilities API (AI assistants and MCP)
+
+On WordPress 6.9 and later the plugin registers abilities in the `pixelated-origin-lock` category. AI assistants connected through the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter), and REST API clients (`/wp-json/wp-abilities/v1/`), can then use them. Only people allowed to manage the plugin ("Who can manage") can run them. On WordPress 6.5–6.8 nothing is registered.
+
+| Ability | What it does | Annotations |
+|---|---|---|
+| `pixelated-origin-lock/get-status` | Protection mode, problems, pause, key, blocked requests in the last 24 hours, SSL/TLS mode and origin certificate | read-only |
+| `pixelated-origin-lock/run-checks` | Checks the origin certificate and reads the SSL/TLS mode again, then returns the status | idempotent |
+| `pixelated-origin-lock/get-log` | Recent log entries, newest first; filter by `level`, `channel`, `search`, `limit` (1–100) | read-only |
+| `pixelated-origin-lock/pause` | Pauses blocking for `minutes` (10, 30, 60, 120, 240, 360, 720, 1440, or 0 until resumed) | destructive |
+| `pixelated-origin-lock/resume` | Ends a pause | idempotent |
+| `pixelated-origin-lock/rotate-key` | Rotates the key through the Cloudflare API (automatic key only) | |
+
+Errors come back as `WP_Error` with a `pxol_<code>` code, a plain-language message and the fix steps in `data.fix`. To turn the abilities off: `add_filter( 'pxol_abilities_enabled', '__return_false' );`.
+
 ## Development
 
 Requires PHP 8.1+, Composer and MySQL/MariaDB.
@@ -76,5 +91,4 @@ The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisi
 
 - Opt-in reporting of unexpected errors to Pixelated. The `pxol_unexpected_error` action already fires with the log entry ID and exception.
 - Multisite support.
-- AI/MCP support through the WordPress Abilities API (WordPress 6.9+). Register abilities under a `pixelated-origin-lock/` namespace on `wp_abilities_api_init` (status, run checks, recent log entries, pause/resume, rotate key), each with input/output schemas, `readonly`/`destructive` annotations and a permission check that uses the plugin's own access rules. Mark them `public` so MCP clients (through the WordPress MCP Adapter) and the REST API can use them. Register only when `wp_register_ability()` exists, so WordPress 6.5–6.8 keeps working.
 - Optional must-use (mu-plugins) loader when access to the plugin is restricted to chosen users or roles, so other administrators cannot deactivate or delete it from the Plugins screen. Today the plugin already hides "Deactivate" from them and refuses deactivation and deletion by anyone who cannot manage it, but a plugin cannot stop someone deleting its files; an mu-plugin loader would also keep the guard running if the normal plugin were removed.

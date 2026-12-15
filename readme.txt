@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -20,6 +20,7 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Optional automatic key management and daily rotation through the Cloudflare API.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
+* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking and rotate the key, for people allowed to manage the plugin.
 
 == External services ==
 
@@ -49,11 +50,20 @@ Deactivate the plugin, then delete it from the Plugins screen. Deleting removes 
 
 No. Pause blocking from the Origin Lock dashboard (or from the dialog that appears when you click Deactivate) for 10 minutes up to 24 hours, or until you resume it. Blocking turns itself back on when the time is up.
 
+= Can an AI assistant check or manage it? =
+
+Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, and rotate the key. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
+
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.4.0 =
+* New: WordPress Abilities API support (WordPress 6.9+), so AI assistants connected through MCP and REST API clients can get the status, run the checks, read the log, pause or resume blocking, and rotate the key. Only people allowed to manage the plugin can use them. Turn them off with the pxol_abilities_enabled filter.
+* Token instructions: adding the Zone Settings Read permission now uses Cloudflare's "Search for permission groups..." field.
+* The steps for switching to "Full (strict)" link straight to the SSL/TLS pages in Cloudflare.
 
 = 0.3.1 =
 * The "Connection from Cloudflare to this server" box is now a card on the dashboard, with its details always shown.

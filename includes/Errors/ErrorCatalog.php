@@ -426,6 +426,15 @@ final class ErrorCatalog {
 					__( 'Press "Resume blocking" on the Origin Lock dashboard when you have finished.', 'pixelated-origin-lock' ),
 				),
 			),
+			'rotate_needs_api'             => array(
+				'severity'    => 'info',
+				'title'       => __( 'The key can only be rotated here when Cloudflare is connected', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Rotating the key also has to update the header rule in Cloudflare. That only happens automatically when the plugin uses the secret header method with an automatic key and is connected to the Cloudflare API.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'To change a key you manage by hand, use "Generate a new key" in the Origin Lock settings and paste the new key into your Cloudflare rule.', 'pixelated-origin-lock' ),
+					__( 'Or connect the Cloudflare API in the Origin Lock settings so the key is rotated automatically.', 'pixelated-origin-lock' ),
+				),
+			),
 			'pause_not_enforcing'          => array(
 				'severity'    => 'info',
 				'title'       => __( 'Blocking is not on, so there is nothing to pause', 'pixelated-origin-lock' ),

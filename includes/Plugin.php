@@ -38,6 +38,7 @@ final class Plugin {
 		add_action( 'pxol_ip_ranges_changed', array( Configurator::class, 'refresh_htaccess' ) );
 		add_action( 'admin_init', array( self::class, 'admin_init' ) );
 
+		Abilities::register();
 		if ( is_admin() ) {
 			Admin\Admin::register();
 		}
