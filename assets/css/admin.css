@@ -1,6 +1,17 @@
 .pxol-wrap .pxol-card{background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:16px 20px;margin:16px 0;max-width:1100px}
-.pxol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;max-width:1140px}
-.pxol-grid .pxol-card{margin:0}
+.pxol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.pxol-grid .pxol-card{margin:0;min-width:0;max-width:none}
+.pxol-wrap .pxol-card.pxol-wide{max-width:none}
+.pxol-wrap .pxol-table td,.pxol-wrap .pxol-table th{overflow-wrap:anywhere}
+.pxol-connection{border-left-width:4px}
+.pxol-connection.is-good{border-left-color:#00a32a}.pxol-connection.is-warning{border-left-color:#dba617}.pxol-connection.is-error{border-left-color:#d63638}.pxol-connection.is-info{border-left-color:#72aee6}
+.pxol-connection-status .dashicons{vertical-align:text-bottom}
+.pxol-connection.is-good .pxol-connection-status .dashicons{color:#00a32a}.pxol-connection.is-warning .pxol-connection-status .dashicons{color:#dba617}.pxol-connection.is-error .pxol-connection-status .dashicons{color:#d63638}.pxol-connection.is-info .pxol-connection-status .dashicons{color:#2271b1}
+.pxol-connection .pxol-table{margin:12px 0}
+.pxol-links{display:flex;flex-wrap:wrap;gap:8px 16px}
+.pxol-hint{position:relative;padding-right:38px;margin:12px 0}
+.pxol-hint form{margin:0}
+.pxol-hint .notice-dismiss{top:0;right:0}
 .pxol-table th{width:40%;font-weight:600}
 .pxol-badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;background:#dcdcde;color:#1d2327}
 .pxol-badge-good{background:#d1f2d9;color:#0a5c1f}

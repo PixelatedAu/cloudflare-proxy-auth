@@ -138,4 +138,21 @@
 			}
 		} );
 	} );
+
+	// Hints: close or ignore without reloading the page (the form still works without JavaScript).
+	document.addEventListener( 'submit', function ( event ) {
+		var form = event.target;
+		if ( ! form.classList.contains( 'pxol-hint-form' ) || ! window.fetch || ! strings.ajaxUrl ) {
+			return;
+		}
+		event.preventDefault();
+		var data = new FormData( form );
+		data.set( 'action', 'pxol_hint' );
+		data.set( 'pxol_how', event.submitter && event.submitter.value ? event.submitter.value : 'close' );
+		window.fetch( strings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' } );
+		var hint = form.closest( '.pxol-hint' );
+		if ( hint ) {
+			hint.remove();
+		}
+	} );
 }() );
