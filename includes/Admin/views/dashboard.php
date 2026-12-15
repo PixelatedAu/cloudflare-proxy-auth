@@ -8,12 +8,14 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Cloudflare\Detector;
+use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Probe;
+use Pixelated\OriginLock\Server\ServerIpDetector;
 use Pixelated\OriginLock\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -132,10 +134,29 @@ $pxol_modes     = array(
 <?php if ( Settings::MODE_ENFORCE === $pxol_settings['mode'] ) : ?>
 	<div class="pxol-card">
 		<h2><?php esc_html_e( 'Confirm it from outside', 'pixelated-origin-lock' ); ?></h2>
-		<p><?php esc_html_e( 'To prove direct access is blocked, run this from any computer (not the server), replacing ORIGIN_IP with your server\'s public IP address. It should print "403".', 'pixelated-origin-lock' ); ?></p>
 		<?php
-		$pxol_host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		View::code_block( sprintf( 'curl -s -o /dev/null -w "%%{http_code}\n" --resolve %1$s:443:ORIGIN_IP https://%1$s/', $pxol_host ) );
+		$pxol_host   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$pxol_origin = ServerIpDetector::public_address( (array) ( $pxol_detection['server_ips'] ?? array() ), OriginCertificate::last() );
+		if ( $pxol_origin ) {
+			$pxol_why = array(
+				'certificate' => __( 'it answers for your site on port 443', 'pixelated-origin-lock' ),
+				'server'      => __( 'your web server receives requests on it', 'pixelated-origin-lock' ),
+				'dns'         => __( 'your domain\'s DNS points straight at it', 'pixelated-origin-lock' ),
+				'outgoing'    => __( 'your server\'s public outgoing address, which on most hosting is also the incoming one', 'pixelated-origin-lock' ),
+			);
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: 1: IP address, 2: reason */
+					__( 'To prove direct access is blocked, run this from any computer (not the server). It should print "403". It connects straight to %1$s, the address the plugin found for your server (%2$s). If your host lists a different public IP address for your site, use that instead.', 'pixelated-origin-lock' ),
+					$pxol_origin['ip'],
+					$pxol_why[ $pxol_origin['kind'] ] ?? __( 'detected during the checks', 'pixelated-origin-lock' )
+				)
+			) . '</p>';
+		} else {
+			echo '<p>' . esc_html__( 'To prove direct access is blocked, run this from any computer (not the server), replacing ORIGIN_IP with your server\'s public IP address (your host can tell you what it is). It should print "403".', 'pixelated-origin-lock' ) . '</p>';
+		}
+		$pxol_target = $pxol_origin ? ( str_contains( $pxol_origin['ip'], ':' ) ? '[' . $pxol_origin['ip'] . ']' : $pxol_origin['ip'] ) : 'ORIGIN_IP';
+		View::code_block( sprintf( 'curl -s -o /dev/null -w "%%{http_code}\n" --resolve %1$s:443:%2$s https://%1$s/', $pxol_host, $pxol_target ) );
 		?>
 	</div>
 <?php endif; ?>
