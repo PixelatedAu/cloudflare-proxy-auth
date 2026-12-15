@@ -75,4 +75,5 @@ The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisi
 
 - Opt-in reporting of unexpected errors to Pixelated. The `pxol_unexpected_error` action already fires with the log entry ID and exception.
 - Multisite support.
+- Check Cloudflare's SSL/TLS encryption mode and guide the user to "Full (strict)" when the origin certificate supports it. Needs an extra read-only token permission (Zone Settings Read) to call `GET /zones/{zone_id}/settings/ssl`; the token template link and the connection check would add it as optional, and the certificate notice would then state the real mode instead of hedging.
 - Optional must-use (mu-plugins) loader when access to the plugin is restricted to chosen users or roles, so other administrators cannot deactivate or delete it from the Plugins screen. Today the plugin already hides "Deactivate" from them and refuses deactivation and deletion by anyone who cannot manage it, but a plugin cannot stop someone deleting its files; an mu-plugin loader would also keep the guard running if the normal plugin were removed.

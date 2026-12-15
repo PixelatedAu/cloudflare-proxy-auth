@@ -82,12 +82,17 @@ class HealthCertificateTest extends TestCase {
 	}
 
 	/**
-	 * Wrong name or expiry is an error.
+	 * Expiry is an error; a certificate for another name (the server's
+	 * default) is reported as "could not be checked", not as a fault.
 	 */
 	public function test_certificate_problems() {
-		$other = OriginCertificate::classify( self::read( self::cert( array( 'O' => 'X' ), 'DNS:other.net' ), true ), 'example.org', time() );
+		$other = OriginCertificate::classify( self::read( self::cert( array( 'O' => 'X' ), 'DNS:server1.host.net' ) ), 'example.org', time() );
 		$this->assertFalse( $other['covers'] );
-		$this->assertSame( 'error', OriginCertificate::level( $other ) );
+		$this->assertTrue( $other['mismatch'] );
+		$this->assertSame( 'info', OriginCertificate::level( $other ) );
+		$this->assertStringStartsWith( 'Could not be checked', OriginCertificate::summary( $other ) );
+		$this->assertStringContainsString( 'server1.host.net', OriginCertificate::advice( $other ) );
+		$this->assertStringNotContainsString( 'not from a trusted authority', OriginCertificate::summary( $other ) );
 
 		$old = OriginCertificate::classify( self::read( self::cert( array( 'O' => 'X' ), 'DNS:example.org', time() - DAY_IN_SECONDS ), true ), 'example.org', time() );
 		$this->assertSame( 'error', OriginCertificate::level( $old ) );

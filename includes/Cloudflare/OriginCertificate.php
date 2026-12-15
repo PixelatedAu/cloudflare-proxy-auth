@@ -70,13 +70,16 @@ final class OriginCertificate {
 	 */
 	public static function classify( array $read, string $host, int $now ): array {
 		$result = array(
-			'time'    => $now,
-			'type'    => self::NONE,
-			'issuer'  => '',
-			'expires' => 0,
-			'covers'  => false,
-			'address' => (string) ( $read['address'] ?? '' ),
-			'error'   => (string) ( $read['error'] ?? '' ),
+			'time'     => $now,
+			'type'     => self::NONE,
+			'issuer'   => '',
+			'expires'  => 0,
+			'covers'   => false,
+			'address'  => (string) ( $read['address'] ?? '' ),
+			'error'    => (string) ( $read['error'] ?? '' ),
+			'names'    => array(),
+			'mismatch' => false,
+			'attempts' => array_values( (array) ( $read['attempts'] ?? array() ) ),
 		);
 		$cert   = $read['cert'] ?? null;
 		if ( empty( $read['connected'] ) || ! is_array( $cert ) ) {
@@ -90,6 +93,10 @@ final class OriginCertificate {
 		$result['issuer']  = (string) ( $issuer['O'] ?? $issuer['CN'] ?? '' );
 		$result['expires'] = (int) ( $cert['validTo_time_t'] ?? 0 );
 		$result['covers']  = self::covers( $cert, $host );
+		$result['names']   = array_slice( self::names( $cert ), 0, 5 );
+		// No address answered with a certificate for this site: what was read is
+		// most likely the server's default certificate, not the one Cloudflare gets.
+		$result['mismatch'] = ! $result['covers'];
 
 		if ( str_contains( $flat, 'cloudflare' ) && str_contains( $flat, 'origin' ) ) {
 			$result['type'] = self::CLOUDFLARE;
@@ -110,18 +117,8 @@ final class OriginCertificate {
 	 * @param string               $host Hostname.
 	 */
 	public static function covers( array $cert, string $host ): bool {
-		$names = array();
-		foreach ( explode( ',', (string) ( $cert['extensions']['subjectAltName'] ?? '' ) ) as $entry ) {
-			$entry = trim( $entry );
-			if ( str_starts_with( $entry, 'DNS:' ) ) {
-				$names[] = strtolower( substr( $entry, 4 ) );
-			}
-		}
-		if ( ! $names && isset( $cert['subject']['CN'] ) ) {
-			$names[] = strtolower( (string) $cert['subject']['CN'] );
-		}
 		$host = strtolower( $host );
-		foreach ( $names as $name ) {
+		foreach ( self::names( $cert ) as $name ) {
 			if ( $name === $host ) {
 				return true;
 			}
@@ -133,15 +130,35 @@ final class OriginCertificate {
 	}
 
 	/**
+	 * Hostnames a certificate is for.
+	 *
+	 * @param array<string, mixed> $cert Parsed certificate.
+	 * @return string[]
+	 */
+	public static function names( array $cert ): array {
+		$names = array();
+		foreach ( explode( ',', (string) ( $cert['extensions']['subjectAltName'] ?? '' ) ) as $entry ) {
+			$entry = trim( $entry );
+			if ( str_starts_with( $entry, 'DNS:' ) ) {
+				$names[] = strtolower( substr( $entry, 4 ) );
+			}
+		}
+		if ( ! $names && isset( $cert['subject']['CN'] ) ) {
+			$names[] = strtolower( (string) $cert['subject']['CN'] );
+		}
+		return $names;
+	}
+
+	/**
 	 * How serious the result is: good, warning, error or info.
 	 *
 	 * @param array<string, mixed> $result Result.
 	 */
 	public static function level( array $result ): string {
-		if ( self::NONE === $result['type'] ) {
+		if ( self::NONE === $result['type'] || ! empty( $result['mismatch'] ) ) {
 			return 'info';
 		}
-		if ( ! $result['covers'] || ( $result['expires'] && $result['expires'] < time() ) ) {
+		if ( $result['expires'] && $result['expires'] < time() ) {
 			return 'error';
 		}
 		if ( in_array( $result['type'], array( self::CLOUDFLARE, self::PUBLIC ), true ) ) {
@@ -163,7 +180,10 @@ final class OriginCertificate {
 			self::UNTRUSTED   => __( 'Certificate not from a trusted authority', 'pixelated-origin-lock' ),
 			self::NONE        => __( 'Could not be checked', 'pixelated-origin-lock' ),
 		);
-		$text   = $labels[ $result['type'] ] ?? $labels[ self::NONE ];
+		if ( ! empty( $result['mismatch'] ) ) {
+			return __( 'Could not be checked (the server answered with a certificate for a different name)', 'pixelated-origin-lock' );
+		}
+		$text = $labels[ $result['type'] ] ?? $labels[ self::NONE ];
 		if ( self::NONE !== $result['type'] && $result['expires'] ) {
 			$text .= $result['expires'] < time()
 				/* translators: %s: date */
@@ -184,12 +204,16 @@ final class OriginCertificate {
 		if ( self::NONE === $result['type'] ) {
 			return __( 'The plugin could not connect to this server on port 443 to read its certificate. Either the server has no HTTPS certificate (then Cloudflare can only reach it over plain HTTP, the "Flexible" mode, and the last step is not encrypted), or the host does not allow the server to connect to itself. Your host can tell you which.', 'pixelated-origin-lock' );
 		}
-		if ( $result['expires'] && $result['expires'] < time() ) {
-			return __( 'The certificate has expired. With Cloudflare\'s "Full (strict)" mode, visitors will see an error page. Renew it, or replace it with a Cloudflare Origin Certificate.', 'pixelated-origin-lock' );
+		if ( ! empty( $result['mismatch'] ) ) {
+			return sprintf(
+				/* translators: 1: hostname, 2: names on the certificate that was found */
+				__( 'When the plugin connected to this server directly, it was given a certificate for %2$s rather than %1$s. That is usually the server\'s default certificate, not the one your site uses: many servers only hand out a site\'s certificate on the address Cloudflare connects to. So this is not a problem with your site. If your site loads normally with Cloudflare\'s SSL/TLS encryption set to "Full (strict)", Cloudflare is receiving a valid certificate.', 'pixelated-origin-lock' ),
+				$host,
+				$result['names'] ? implode( ', ', (array) $result['names'] ) : __( 'another name', 'pixelated-origin-lock' )
+			);
 		}
-		if ( ! $result['covers'] ) {
-			/* translators: %s: hostname */
-			return sprintf( __( 'The certificate does not include %s. With Cloudflare\'s "Full (strict)" mode, visitors will see an error page. Ask your host to issue one for this domain, or install a Cloudflare Origin Certificate.', 'pixelated-origin-lock' ), $host );
+		if ( $result['expires'] && $result['expires'] < time() ) {
+			return __( 'The certificate has expired. If Cloudflare\'s SSL/TLS encryption is set to "Full (strict)", Cloudflare will refuse it and visitors will see an error page (error 526). Renew it, or replace it with a Cloudflare Origin Certificate.', 'pixelated-origin-lock' );
 		}
 		switch ( $result['type'] ) {
 			case self::CLOUDFLARE:
@@ -205,11 +229,13 @@ final class OriginCertificate {
 	}
 
 	/**
-	 * Read the certificate from this server, trying the loopback address and
-	 * then the server's own public addresses.
+	 * Read the certificate from this server. Tries the server's own public
+	 * addresses first (where hosts usually serve each site's certificate),
+	 * then the loopback address, and keeps the first certificate that names
+	 * the site.
 	 *
 	 * @param string $host Hostname to ask for (SNI).
-	 * @return array{connected: bool, cert: ?array, trusted: bool, address: string, error: string}
+	 * @return array{connected: bool, cert: ?array, trusted: bool, address: string, error: string, attempts: array}
 	 */
 	private static function read( string $host ): array {
 		$out = array(
@@ -218,25 +244,63 @@ final class OriginCertificate {
 			'trusted'   => false,
 			'address'   => '',
 			'error'     => '',
+			'attempts'  => array(),
 		);
 		if ( ! function_exists( 'stream_socket_client' ) || ! function_exists( 'openssl_x509_parse' ) ) {
 			$out['error'] = 'openssl unavailable';
 			return $out;
 		}
-		$addresses = array_unique( array_merge( array( '127.0.0.1' ), (array) Settings::get( 'server_ips' ) ) );
-		foreach ( $addresses as $address ) {
-			$cert = self::connect( $address, $host, false );
-			if ( null === $cert ) {
+		$found = null;
+		foreach ( self::addresses() as $address ) {
+			$raw  = self::connect( $address, $host, false );
+			$cert = null !== $raw ? openssl_x509_parse( $raw ) : false;
+			if ( ! is_array( $cert ) ) {
+				$out['attempts'][] = array(
+					'address' => $address,
+					'result'  => 'no connection',
+				);
 				continue;
 			}
-			$out['connected'] = true;
-			$out['cert']      = openssl_x509_parse( $cert ) ? openssl_x509_parse( $cert ) : null;
-			$out['address']   = $address;
-			$out['trusted']   = null !== self::connect( $address, $host, true );
+			$covers            = self::covers( $cert, $host );
+			$out['attempts'][] = array(
+				'address' => $address,
+				'result'  => implode( ', ', array_slice( self::names( $cert ), 0, 3 ) ),
+				'covers'  => $covers,
+			);
+			if ( null === $found || $covers ) {
+				$found = array(
+					'address' => $address,
+					'cert'    => $cert,
+				);
+			}
+			if ( $covers ) {
+				break;
+			}
+		}
+		if ( null === $found ) {
+			$out['error'] = 'no connection on port 443';
 			return $out;
 		}
-		$out['error'] = 'no connection on port 443';
+		$out['connected'] = true;
+		$out['cert']      = $found['cert'];
+		$out['address']   = $found['address'];
+		$out['trusted']   = null !== self::connect( $found['address'], $host, true );
 		return $out;
+	}
+
+	/**
+	 * Addresses to try, public ones first.
+	 *
+	 * @return string[]
+	 */
+	private static function addresses(): array {
+		$addresses = (array) Settings::get( 'server_ips' );
+		$own       = isset( $_SERVER['SERVER_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_ADDR'] ) ) : '';
+		if ( '' !== $own && filter_var( $own, FILTER_VALIDATE_IP ) ) {
+			$addresses[] = $own;
+		}
+		$addresses[] = '127.0.0.1';
+		return array_slice( array_values( array_unique( array_filter( $addresses, static fn( $ip ) => (bool) filter_var( $ip, FILTER_VALIDATE_IP ) ) ) ), 0, 6 );
 	}
 
 	/**
@@ -244,7 +308,7 @@ final class OriginCertificate {
 	 *
 	 * @param string $address IP address.
 	 * @param string $host    SNI hostname.
-	 * @param bool   $verify  Verify against public certificate authorities.
+	 * @param bool   $verify  Verify the chain against public certificate authorities (the name is checked separately).
 	 * @return mixed OpenSSL certificate, or null.
 	 */
 	private static function connect( string $address, string $host, bool $verify ) {
@@ -256,7 +320,7 @@ final class OriginCertificate {
 					'SNI_enabled'       => true,
 					'capture_peer_cert' => true,
 					'verify_peer'       => $verify,
-					'verify_peer_name'  => $verify,
+					'verify_peer_name'  => false,
 					'allow_self_signed' => ! $verify,
 					'cafile'            => ABSPATH . WPINC . '/certificates/ca-bundle.crt',
 				),
