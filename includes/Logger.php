@@ -208,6 +208,18 @@ final class Logger {
 	}
 
 	/**
+	 * Number of entries in a channel since a time.
+	 *
+	 * @param string $channel Channel.
+	 * @param int    $since   Unix time.
+	 */
+	public static function count_since( string $channel, int $since ): int {
+		global $wpdb;
+		$table = self::table();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE channel = %s AND created_at >= %s", $channel, gmdate( 'Y-m-d H:i:s', $since ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+	}
+
+	/**
 	 * Query entries for the log viewer.
 	 *
 	 * @param array<string, mixed> $args level, channel, search, per_page, page.

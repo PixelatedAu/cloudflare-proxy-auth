@@ -8,9 +8,11 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
+use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\KeyManager;
@@ -119,7 +121,7 @@ final class View {
 		Actions::fields( $action );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Navigation values only.
 		$args = array();
-		foreach ( array( 'step', 'level', 'channel', 's', 'paged' ) as $arg ) {
+		foreach ( array( 'step', 'tab', 'level', 'channel', 's', 'paged' ) as $arg ) {
 			if ( isset( $_GET[ $arg ] ) ) {
 				$args[ $arg ] = sanitize_text_field( wp_unslash( $_GET[ $arg ] ) );
 			}
@@ -248,13 +250,13 @@ final class View {
 			__( 'Web server', 'pixelated-origin-lock' ) => \Pixelated\OriginLock\Server\Environment::label( (string) $detection['server'] ),
 			__( 'Behind Cloudflare', 'pixelated-origin-lock' ) => self::yes_no( $detection['behind_cf'] ),
 			__( 'Outgoing connections', 'pixelated-origin-lock' ) => self::yes_no( $detection['egress'] ),
-			__( 'Server rewrites visitor IPs', 'pixelated-origin-lock' ) => $detection['ip_rewrite'] ? __( 'Yes', 'pixelated-origin-lock' ) . ' (' . $detection['rewrite_via'] . ')' : __( 'No', 'pixelated-origin-lock' ),
+			__( 'Server rewrites visitor IPs', 'pixelated-origin-lock' ) => self::rewrite_label( $detection ),
 			__( '.htaccess', 'pixelated-origin-lock' )  => self::htaccess_label( (array) $detection['htaccess'] ),
 			__( 'Checked', 'pixelated-origin-lock' )    => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $detection['time'] ),
 		);
 		echo '<table class="widefat striped pxol-table"><tbody>';
 		foreach ( $rows as $label => $value ) {
-			echo '<tr><th>' . esc_html( $label ) . '</th><td>' . esc_html( (string) $value ) . '</td></tr>';
+			echo '<tr><th>' . esc_html( $label ) . '</th><td>' . ( $value instanceof \Stringable ? (string) $value : esc_html( (string) $value ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stringable values are built from escaped parts.
 		}
 		echo '</tbody></table>';
 		if ( ! empty( $detection['evidence'] ) ) {
@@ -264,6 +266,98 @@ final class View {
 			}
 			echo '</ul>';
 		}
+	}
+
+	/**
+	 * "Server rewrites visitor IPs" value, with an explanation of who can change
+	 * the server setting.
+	 *
+	 * @param array<string, mixed> $detection Detection results.
+	 */
+	private static function rewrite_label( array $detection ): \Stringable {
+		if ( empty( $detection['ip_rewrite'] ) ) {
+			return new Html( esc_html__( 'No', 'pixelated-origin-lock' ) );
+		}
+		$help = self::help_popover(
+			'pxol-rewrite-help',
+			__( 'This is a web server setting. It is normally set by your hosting company, and can only be changed by someone with administrator access to the web server, such as your host or a systems administrator.', 'pixelated-origin-lock' )
+		);
+		if ( 'litespeed' === ( $detection['rewrite_by'] ?? '' ) ) {
+			/* translators: %s: help icon */
+			return new Html( sprintf( esc_html__( 'Yes, by LiteSpeed\'s "Use Client IP in Header" %s setting', 'pixelated-origin-lock' ), $help ) );
+		}
+		/* translators: 1: what rewrites the address, 2: help icon */
+		return new Html( sprintf( esc_html__( 'Yes, by %1$s %2$s', 'pixelated-origin-lock' ), esc_html( (string) $detection['rewrite_via'] ), $help ) );
+	}
+
+	/**
+	 * A "?" button that opens a short explanation (HTML popover, no script needed).
+	 *
+	 * @param string $id   Unique element ID.
+	 * @param string $text Explanation.
+	 */
+	public static function help_popover( string $id, string $text ): string {
+		return '<button type="button" class="pxol-help" popovertarget="' . esc_attr( $id ) . '" aria-label="' . esc_attr__( 'More information', 'pixelated-origin-lock' ) . '"><span class="dashicons dashicons-editor-help" aria-hidden="true"></span></button>'
+			. '<span id="' . esc_attr( $id ) . '" popover class="pxol-popover">' . esc_html( $text ) . '</span>';
+	}
+
+	/**
+	 * Roles and users who may manage the plugin (inside an open form).
+	 */
+	public static function access_fields(): void {
+		$settings = Settings::all();
+		echo '<p>' . esc_html__( 'Leave both lists empty to allow all administrators. If you choose roles or users, only they can see and change Origin Lock, and they receive its email alerts. You cannot remove yourself.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">' . esc_html__( 'Roles', 'pixelated-origin-lock' ) . '</th><td>';
+		foreach ( wp_roles()->get_names() as $role => $name ) {
+			echo '<label><input type="checkbox" name="pxol[access_roles][]" value="' . esc_attr( $role ) . '" ' . checked( in_array( $role, $settings['access_roles'], true ), true, false ) . '> ' . esc_html( translate_user_role( $name ) ) . '</label><br>';
+		}
+		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Users', 'pixelated-origin-lock' ) . '</th><td>';
+		$admins = get_users(
+			array(
+				'capability__in' => array( 'manage_options' ),
+				'fields'         => array( 'ID' ),
+				'number'         => 200,
+			)
+		);
+		foreach ( array_unique( array_merge( array_map( 'intval', wp_list_pluck( $admins, 'ID' ) ), $settings['access_users'] ) ) as $user_id ) {
+			$user = get_userdata( (int) $user_id );
+			if ( ! $user ) {
+				continue;
+			}
+			printf(
+				'<label><input type="checkbox" name="pxol[access_users][]" value="%1$d" %2$s> %3$s <span class="description">(%4$s)</span></label><br>',
+				(int) $user->ID,
+				checked( in_array( (int) $user->ID, $settings['access_users'], true ), true, false ),
+				esc_html( $user->display_name ),
+				esc_html( $user->user_login )
+			);
+		}
+		echo '<p class="description">' . esc_html__( 'Administrators are listed here. To include people with other roles, tick their role above.', 'pixelated-origin-lock' ) . '</p></td></tr></tbody></table>';
+	}
+
+	/**
+	 * Status of the certificate between Cloudflare and this server.
+	 */
+	public static function certificate_notice(): void {
+		$result = OriginCertificate::last();
+		if ( ! $result ) {
+			return;
+		}
+		$classes = array(
+			'good'    => 'notice-success',
+			'warning' => 'notice-warning',
+			'error'   => 'notice-error',
+			'info'    => 'notice-info',
+		);
+		$level   = OriginCertificate::level( $result );
+		echo '<div class="notice inline ' . esc_attr( $classes[ $level ] ) . ' pxol-cert-notice"><p><strong>' . esc_html__( 'Connection from Cloudflare to this server:', 'pixelated-origin-lock' ) . '</strong> ' . esc_html( OriginCertificate::summary( $result ) ) . '</p>';
+		echo '<p>' . esc_html( OriginCertificate::advice( $result ) ) . '</p><p>';
+		echo DashboardLinks::html( DashboardLinks::SSL_TLS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		if ( ! in_array( $result['type'], array( OriginCertificate::CLOUDFLARE, OriginCertificate::PUBLIC ), true ) || 'good' !== $level ) {
+			echo ' &nbsp; ' . DashboardLinks::html( DashboardLinks::ORIGIN_CERTS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+		/* translators: %s: date and time */
+		echo '</p><p class="description">' . esc_html( sprintf( __( 'Checked %s. Checked again daily and whenever you press "Check now".', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $result['time'] ) ) ) . '</p></div>';
 	}
 
 	/**
@@ -286,7 +380,7 @@ final class View {
 			);
 		}
 		$extra = array_diff( $current, $listed );
-		echo '</fieldset><p><label for="pxol-ips-extra">' . esc_html__( 'Other addresses to allow (one per line), for example a separate cron server or uptime monitor. This typically isn\'t needed:', 'pixelated-origin-lock' ) . '</label><br>';
+		echo '</fieldset><p><label for="pxol-ips-extra">' . esc_html__( 'Other addresses to allow (one per line), for example a separate cron server or uptime monitor (this typically isn\'t needed):', 'pixelated-origin-lock' ) . '</label><br>';
 		echo '<textarea id="pxol-ips-extra" name="pxol[server_ips_extra]" rows="3" class="large-text code">' . esc_textarea( implode( "\n", $extra ) ) . '</textarea></p>';
 		if ( ! $listed ) {
 			echo '<p class="description">' . esc_html__( 'Run the checks to detect addresses automatically.', 'pixelated-origin-lock' ) . '</p>';
@@ -432,8 +526,10 @@ final class View {
 
 	/**
 	 * Results of the last connection check, step by step.
+	 *
+	 * @param bool $with_button Add a "Run the check again" button.
 	 */
-	public static function diagnosis(): void {
+	public static function diagnosis( bool $with_button = true ): void {
 		$diagnosis = Scheduler::state( 'cf_diagnosis' );
 		if ( ! is_array( $diagnosis ) || empty( $diagnosis['checks'] ) ) {
 			return;
@@ -445,7 +541,7 @@ final class View {
 			'skip' => array( 'minus', __( 'Not checked', 'pixelated-origin-lock' ) ),
 		);
 		/* translators: %s: date and time */
-		echo '<h4>' . esc_html__( 'Connection check', 'pixelated-origin-lock' ) . '</h4><p class="description">' . esc_html( sprintf( __( 'Run %s.', 'pixelated-origin-lock' ), wp_date( 'c', (int) $diagnosis['time'] ) ) ) . '</p>';
+		echo '<h4>' . esc_html__( 'Connection check', 'pixelated-origin-lock' ) . '</h4><p class="description">' . esc_html( sprintf( __( 'Last run %s.', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $diagnosis['time'] ) ) ) . '</p>';
 		echo '<table class="widefat striped pxol-diagnosis"><tbody>';
 		foreach ( $diagnosis['checks'] as $check ) {
 			$icon = $icons[ $check['status'] ] ?? $icons['skip'];
@@ -457,7 +553,7 @@ final class View {
 			echo '</td></tr>';
 		}
 		echo '</tbody></table>';
-		if ( ApiClient::has_token() ) {
+		if ( $with_button && ApiClient::has_token() ) {
 			echo '<p>';
 			self::button( 'pxol_cf_test', __( 'Run the check again', 'pixelated-origin-lock' ) );
 			echo '</p>';
@@ -465,50 +561,95 @@ final class View {
 	}
 
 	/**
-	 * API token setup and rule management.
+	 * Token entry that checks the token, finds the domain and creates the
+	 * header rule without leaving the page (see assets/js/admin.js). The
+	 * result appears directly above the button.
+	 *
+	 * @param bool $in_wizard Whether this is the wizard (no reload on success).
+	 */
+	public static function connect_form( bool $in_wizard ): void {
+		$connected = Connector::connected();
+		$constant  = ApiClient::token_from_constant();
+		$host      = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+
+		echo '<div class="pxol-connect" data-pxol-reload="' . ( $in_wizard ? '0' : '1' ) . '">';
+		if ( $connected ) {
+			self::connect_success( (string) Settings::get( 'cf_zone_name' ), (array) ( Settings::get( 'cf_rule_hosts' ) ? Settings::get( 'cf_rule_hosts' ) : TransformRule::default_hosts() ), false );
+			echo '<details class="pxol-details"><summary>' . esc_html( $constant ? __( 'Connect again', 'pixelated-origin-lock' ) : __( 'Use a different token', 'pixelated-origin-lock' ) ) . '</summary>';
+		}
+
+		echo '<div class="pxol-connect-setup">';
+		if ( $constant ) {
+			echo '<p>' . esc_html__( 'The token is set in wp-config.php (PXOL_CLOUDFLARE_API_TOKEN).', 'pixelated-origin-lock' ) . '</p>';
+		} else {
+			echo '<p><a class="button button-primary" href="' . esc_url( DashboardLinks::token_template( $host ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Create the token in Cloudflare', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span></a></p>';
+			echo '<ol class="pxol-steps">';
+			self::step_items(
+				array(
+					__( 'The button opens Cloudflare\'s token form with the name and both permissions already filled in (log in first if asked).', 'pixelated-origin-lock' ),
+					__( 'Under Zone Resources, choose "Include", "Specific zone" and this site\'s domain.', 'pixelated-origin-lock' ),
+					__( 'Optional, but safer: under Client IP Address Filtering, allow only your server\'s outgoing address.', 'pixelated-origin-lock' ),
+					__( 'Press "Continue to summary", then "Create Token", and copy the token. Cloudflare shows it only once.', 'pixelated-origin-lock' ),
+					__( 'Paste it below and press "Verify and connect".', 'pixelated-origin-lock' ),
+				)
+			);
+			echo '</ol>';
+			echo '<details class="pxol-details"><summary>' . esc_html__( 'If the permissions are not filled in', 'pixelated-origin-lock' ) . '</summary><ol class="pxol-steps">';
+			self::step_items(
+				array(
+					array( __( 'Open API Tokens in Cloudflare, choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
+					__( 'Permissions: add two rows, "Zone / Zone / Read" and "Zone / Transform Rules / Edit".', 'pixelated-origin-lock' ),
+					__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
+				)
+			);
+			echo '</ol><p class="description">' . esc_html__( 'Safer still: instead of saving the token here, add define( \'PXOL_CLOUDFLARE_API_TOKEN\', \'your-token\' ); to wp-config.php.', 'pixelated-origin-lock' ) . '</p></details>';
+		}
+		echo '</div>';
+
+		self::form_open( 'pxol_save_token', array(), 'pxol-connect-form' );
+		if ( ! $constant ) {
+			echo '<p class="pxol-connect-setup"><label for="pxol-token"><strong>' . esc_html__( 'API token', 'pixelated-origin-lock' ) . '</strong></label><br><input type="password" id="pxol-token" name="pxol_token" class="regular-text code" autocomplete="off" required></p>';
+		}
+		echo '<p class="description pxol-connect-setup">' . esc_html__( 'The plugin checks the token, finds this domain, then creates a new key and puts it in a Cloudflare rule. If an Origin Lock rule already exists, its key is replaced.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<div class="pxol-connect-result" aria-live="polite"></div>';
+		echo '<p class="pxol-connect-actions">';
+		submit_button( __( 'Verify and connect', 'pixelated-origin-lock' ), 'primary', 'submit', false );
+		echo ' <span class="spinner"></span><span class="pxol-connect-working" hidden>' . esc_html__( 'Checking with Cloudflare…', 'pixelated-origin-lock' ) . '</span></p></form>';
+
+		if ( $connected ) {
+			echo '</details>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * "Connected" message.
+	 *
+	 * @param string   $zone  Domain.
+	 * @param string[] $hosts Hostnames the rule covers.
+	 * @param bool     $fresh Just connected (rather than connected earlier).
+	 */
+	public static function connect_success( string $zone, array $hosts, bool $fresh = true ): void {
+		echo '<div class="notice notice-success inline pxol-connected"><p><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <strong>';
+		/* translators: %s: domain */
+		echo esc_html( sprintf( $fresh ? __( 'Connected to %s.', 'pixelated-origin-lock' ) : __( 'Connected to Cloudflare for %s.', 'pixelated-origin-lock' ), $zone ) ) . '</strong> ';
+		/* translators: %s: hostnames */
+		echo esc_html( sprintf( $fresh ? __( 'A new key was created, and Cloudflare now adds it to requests for %s.', 'pixelated-origin-lock' ) : __( 'Cloudflare adds the key to requests for %s.', 'pixelated-origin-lock' ), implode( ', ', $hosts ) ) );
+		echo '</p></div>';
+	}
+
+	/**
+	 * API token and rule management on the settings page.
 	 *
 	 * @param array<string, mixed> $keys Key slots.
 	 */
 	private static function api_section( array $keys ): void {
 		$settings = Settings::all();
-		echo '<h4>' . esc_html__( 'Cloudflare API token', 'pixelated-origin-lock' ) . '</h4>';
-
-		if ( ApiClient::token_from_constant() ) {
-			echo '<p>' . esc_html__( 'The token is set in wp-config.php (PXOL_CLOUDFLARE_API_TOKEN).', 'pixelated-origin-lock' ) . '</p>';
-		} elseif ( ApiClient::has_token() ) {
-			/* translators: %s: Cloudflare zone name */
-			echo '<p>' . esc_html( sprintf( __( 'A token is saved (encrypted) for %s.', 'pixelated-origin-lock' ), $settings['cf_zone_name'] ? $settings['cf_zone_name'] : __( 'this site', 'pixelated-origin-lock' ) ) ) . '</p>';
-			self::button( 'pxol_forget_token', __( 'Delete token', 'pixelated-origin-lock' ), 'link-delete', array(), true );
+		echo '<h4>' . esc_html__( 'Cloudflare connection', 'pixelated-origin-lock' ) . '</h4>';
+		self::connect_form( false );
+		if ( ApiClient::has_token() && ! Connector::connected() ) {
+			self::diagnosis();
 		}
-
-		if ( ! ApiClient::token_from_constant() ) {
-			echo '<details class="pxol-details"' . ( ApiClient::has_token() ? '' : ' open' ) . '><summary>' . esc_html__( 'How to create a token', 'pixelated-origin-lock' ) . '</summary><ol class="pxol-steps">';
-			$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-			echo '</ol><p><a class="button button-primary" href="' . esc_url( DashboardLinks::token_template( $host ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Create the token in Cloudflare (permissions filled in)', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span></a></p>';
-			echo '<p class="description">' . esc_html__( 'This opens Cloudflare\'s token form with the name and both permissions already filled in. You still need to choose your domain under Zone Resources. If the permissions are not filled in, add them by hand as in the steps below.', 'pixelated-origin-lock' ) . '</p><ol class="pxol-steps">';
-			$steps = array(
-				array( __( 'Open API Tokens in Cloudflare (My Profile > API Tokens), choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
-				__( 'Permissions: add two rows, "Zone / Zone / Read" and "Zone / Transform Rules / Edit".', 'pixelated-origin-lock' ),
-				__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
-				__( 'Recommended: under Client IP Address Filtering, allow only your server\'s outgoing address (shown under Server addresses).', 'pixelated-origin-lock' ),
-				__( 'Create the token, copy it and paste it below. Cloudflare shows it only once.', 'pixelated-origin-lock' ),
-			);
-			self::step_items( $steps );
-			echo '</ol><p class="description">' . esc_html__( 'Safer still: instead of saving the token here, add define( \'PXOL_CLOUDFLARE_API_TOKEN\', \'your-token\' ); to wp-config.php.', 'pixelated-origin-lock' ) . '</p></details>';
-
-		}
-
-		self::form_open( 'pxol_save_token' );
-		if ( ! ApiClient::token_from_constant() ) {
-			echo '<p><label for="pxol-token">' . esc_html__( 'API token', 'pixelated-origin-lock' ) . '</label><br><input type="password" id="pxol-token" name="pxol_token" class="regular-text code" autocomplete="off" ' . ( ApiClient::has_token() ? 'placeholder="' . esc_attr__( 'Leave empty to keep the saved token', 'pixelated-origin-lock' ) . '"' : 'required' ) . '></p>';
-		}
-		echo '<details class="pxol-details"' . ( '' === $settings['cf_zone_id'] && Scheduler::state( 'cf_diagnosis' ) ? ' open' : '' ) . '><summary>' . esc_html__( 'Zone ID (only if the domain is not found automatically)', 'pixelated-origin-lock' ) . '</summary>';
-		echo '<p><label for="pxol-zone-id">' . esc_html__( 'Zone ID', 'pixelated-origin-lock' ) . '</label><br><input type="text" id="pxol-zone-id" name="pxol_zone_id" value="' . esc_attr( (string) $settings['cf_zone_id'] ) . '" class="regular-text code" pattern="[a-fA-F0-9]{32}" autocomplete="off"></p>';
-		echo '<p class="description">' . esc_html__( 'On the domain\'s Overview page in Cloudflare, in the right-hand column under API.', 'pixelated-origin-lock' ) . ' ' . DashboardLinks::html( DashboardLinks::OVERVIEW ) . '</p></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		submit_button( ApiClient::has_token() ? __( 'Verify and save', 'pixelated-origin-lock' ) : __( 'Verify and save token', 'pixelated-origin-lock' ), 'primary', 'submit', false );
-		echo '</form>';
-
-		self::diagnosis();
 
 		if ( ! ApiClient::has_token() ) {
 			return;
@@ -523,7 +664,7 @@ final class View {
 		echo '</details></form>';
 
 		self::button( 'pxol_cf_deploy', '' === $keys['current'] ? __( 'Create key in Cloudflare', 'pixelated-origin-lock' ) : __( 'Update rule in Cloudflare', 'pixelated-origin-lock' ), '' === $keys['current'] ? 'primary' : 'secondary' );
-		self::button( 'pxol_cf_test', __( 'Test connection', 'pixelated-origin-lock' ) );
+		self::button( 'pxol_cf_test', __( 'Run connection check', 'pixelated-origin-lock' ) );
 		if ( '' !== $keys['current'] ) {
 			self::button( 'pxol_rotate_now', __( 'Rotate key now', 'pixelated-origin-lock' ), 'secondary', array(), true );
 		}
@@ -535,6 +676,14 @@ final class View {
 		if ( $keys['rotated_at'] ) {
 			/* translators: %s: date and time */
 			echo '<p class="description">' . esc_html( sprintf( __( 'Key last changed: %s', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $keys['rotated_at'] ) ) ) . '</p>';
+		}
+		if ( Connector::connected() ) {
+			self::diagnosis( false );
+		}
+		if ( ! ApiClient::token_from_constant() ) {
+			echo '<p>';
+			self::button( 'pxol_forget_token', __( 'Delete the saved token', 'pixelated-origin-lock' ), 'link-delete', array(), true );
+			echo '</p>';
 		}
 	}
 

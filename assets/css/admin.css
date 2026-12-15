@@ -60,3 +60,11 @@
 .pxol-technical{margin-top:8px}
 .pxol-technical table{margin-top:6px}
 .pxol-technical th{text-align:left;padding-right:12px;vertical-align:top;white-space:nowrap}
+.pxol-help{background:none;border:0;padding:0;margin:0 2px;cursor:pointer;color:#2271b1;vertical-align:middle;line-height:1}
+.pxol-help:hover,.pxol-help:focus{color:#135e96}
+.pxol-popover{inset:auto;max-width:320px;padding:10px 12px;border:1px solid #c3c4c7;border-radius:4px;background:#fff;color:#1d2327;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:13px;line-height:1.5}
+.pxol-connect-result:empty{display:none}
+.pxol-connect-result{margin:12px 0}
+.pxol-connect-result .notice{margin:0 0 10px}
+.pxol-connect-actions .spinner{float:none;margin:0 6px}
+.pxol-connected .dashicons{color:#008a20}

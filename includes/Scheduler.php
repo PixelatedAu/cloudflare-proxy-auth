@@ -41,7 +41,7 @@ final class Scheduler {
 	 * Run due tasks. Each task is isolated so one failure does not stop the rest.
 	 */
 	public static function tick(): void {
-		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'repair_htaccess' ) as $task ) {
+		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'repair_htaccess', 'check_certificate' ) as $task ) {
 			try {
 				self::$task();
 			} catch ( OriginLockException $e ) {
@@ -49,6 +49,16 @@ final class Scheduler {
 			} catch ( \Throwable $e ) {
 				Logger::exception( $e, Logger::CH_SYSTEM, array( 'task' => $task ) );
 			}
+		}
+	}
+
+	/**
+	 * Re-check the origin certificate once a day (it may be renewed or expire).
+	 */
+	public static function check_certificate(): void {
+		$last = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
+		if ( ! $last || time() - (int) $last['time'] > DAY_IN_SECONDS - HOUR_IN_SECONDS ) {
+			\Pixelated\OriginLock\Cloudflare\OriginCertificate::check();
 		}
 	}
 

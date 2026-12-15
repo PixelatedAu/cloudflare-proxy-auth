@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.2
+Stable tag: 0.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,6 +54,17 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.2.0 =
+* Setup wizard: connecting Cloudflare now happens on one page. The token is checked without leaving the page, the result shows above the button, and the key and header rule are created (or the key replaced) in the same step. Continue unlocks once it works.
+* Setup wizard: new "Who can manage" step.
+* Removed the Zone ID field: with the pre-filled token permissions the domain is always found automatically.
+* Removed the option to turn on blocking without verifying the path through Cloudflare.
+* WordPress dashboard widget: full status for people who manage the plugin; a simple protected / not protected for other users, and the managers are emailed when there is a fault.
+* Checks the certificate this server presents to Cloudflare (Cloudflare Origin Certificate, public, self-signed or missing) and shows its status and advice on the dashboard.
+* Settings are split into tabs.
+* Removed the "Options Explained" page (each option is explained where it is chosen).
+* The "server rewrites visitor IPs" notice is replaced by a "?" explanation in the checks table.
 
 = 0.1.2 =
 * Fix: the "Create the token in Cloudflare" link now pre-fills Zone > Transform Rules > Edit. It filled in the account-level permission before, which cannot edit the domain's rules.

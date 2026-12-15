@@ -216,7 +216,6 @@ final class ErrorCatalog {
 				'fix'         => array(
 					__( 'If this site\'s domain is not in that list, edit the token in Cloudflare and add it under Zone Resources (Include > Specific zone > your domain).', 'pixelated-origin-lock' ),
 					__( 'Check that the domain is added to this Cloudflare account and its nameservers point to Cloudflare.', 'pixelated-origin-lock' ),
-					__( 'Or enter the Zone ID by hand in the "Zone ID" box below the token: it is on the domain\'s Overview page in Cloudflare, in the right-hand column under API.', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_token_sees_no_zones'       => array(
@@ -228,16 +227,6 @@ final class ErrorCatalog {
 					__( 'Edit the token in Cloudflare (API Tokens > the token > Edit).', 'pixelated-origin-lock' ),
 					__( 'Under Permissions, make sure there are two rows: Zone > Zone > Read, and Zone > Transform Rules > Edit.', 'pixelated-origin-lock' ),
 					__( 'Under Zone Resources, choose Include > Specific zone > this domain, then save. The token value does not change, so try again here.', 'pixelated-origin-lock' ),
-					__( 'If you would rather not add Zone > Zone > Read, enter the Zone ID by hand in the "Zone ID" box below the token instead.', 'pixelated-origin-lock' ),
-				),
-			),
-			'cf_zone_id_invalid'           => array(
-				'severity'    => 'error',
-				'title'       => __( 'That does not look like a Zone ID', 'pixelated-origin-lock' ),
-				'explanation' => __( 'A Zone ID is 32 characters of 0-9 and a-f. "{zone_id}" is not.', 'pixelated-origin-lock' ),
-				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::OVERVIEW,
-				'fix'         => array(
-					__( 'Copy the Zone ID from the domain\'s Overview page in Cloudflare (right-hand column, under API).', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_rate_limited'              => array(
@@ -329,15 +318,6 @@ final class ErrorCatalog {
 				'fix'         => array(
 					__( 'In the Cloudflare dashboard, open DNS and make sure the records for this site show an orange cloud ("Proxied").', 'pixelated-origin-lock' ),
 					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours) and run detection again.', 'pixelated-origin-lock' ),
-				),
-			),
-			'ip_rewrite_detected'          => array(
-				'severity'    => 'info',
-				'title'       => __( 'Your server replaces Cloudflare\'s address with the visitor\'s', 'pixelated-origin-lock' ),
-				'explanation' => __( 'Requests arrive from Cloudflare, but your web server reports the visitor\'s own IP address instead of Cloudflare\'s ({source}). On LiteSpeed this is the "Use Client IP in Header" setting; on Apache it is usually mod_remoteip or mod_cloudflare. This is helpful for logs, but it means the server can no longer see that a request came from Cloudflare. The IP address option would block every visitor, so it has been turned off. The secret header option works normally.', 'pixelated-origin-lock' ),
-				'fix'         => array(
-					__( 'Use the secret header (key) option. It is the recommended option anyway.', 'pixelated-origin-lock' ),
-					__( 'If you really need the IP option, turn off "Use Client IP in Header" in LiteSpeed WebAdmin (Configuration, Server, General) or disable mod_remoteip, then run detection again. This changes the IPs your other plugins see.', 'pixelated-origin-lock' ),
 				),
 			),
 			'detection_inconclusive'       => array(

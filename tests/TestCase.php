@@ -45,8 +45,15 @@ abstract class TestCase extends WP_UnitTestCase {
 			return new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' );
 		};
 		add_filter( 'pre_http_request', array( $this, 'intercept_http' ), 10, 3 );
-		Htaccess::$path_override    = sys_get_temp_dir() . '/pxol-test-' . wp_generate_password( 8, false ) . '.htaccess';
-		$_SERVER['SERVER_SOFTWARE'] = 'Apache/2.4.58 (Ubuntu)';
+		\Pixelated\OriginLock\Cloudflare\OriginCertificate::$reader = static fn() => array(
+			'connected' => false,
+			'cert'      => null,
+			'trusted'   => false,
+			'address'   => '',
+			'error'     => 'not in tests',
+		);
+		Htaccess::$path_override                                    = sys_get_temp_dir() . '/pxol-test-' . wp_generate_password( 8, false ) . '.htaccess';
+		$_SERVER['SERVER_SOFTWARE']                                 = 'Apache/2.4.58 (Ubuntu)';
 		unset( $_SERVER['LSWS_EDITION'] );
 	}
 
@@ -55,6 +62,7 @@ abstract class TestCase extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		remove_filter( 'pre_http_request', array( $this, 'intercept_http' ), 10 );
+		\Pixelated\OriginLock\Cloudflare\OriginCertificate::$reader = null;
 		if ( Htaccess::$path_override && file_exists( Htaccess::$path_override ) ) {
 			chmod( Htaccess::$path_override, 0644 );
 			unlink( Htaccess::$path_override );

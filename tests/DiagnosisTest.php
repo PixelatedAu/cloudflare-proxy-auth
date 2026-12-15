@@ -8,9 +8,13 @@
 namespace Pixelated\OriginLock\Tests;
 
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
+use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Scheduler;
+use Pixelated\OriginLock\Settings;
 
 /**
  * Tests for telling network, token and permission problems apart.
@@ -93,23 +97,54 @@ class DiagnosisTest extends TestCase {
 	}
 
 	/**
-	 * Zone IDs are validated before any request.
+	 * Connecting saves the token and zone, creates a key and puts it in the rule.
 	 */
-	public function test_zone_id_validation() {
-		$e = $this->exception( fn() => $this->api()->zone_by_id( 'not-an-id', 'example.com' ) );
-		$this->assertSame( 'cf_zone_id_invalid', $e->error_code() );
-		$this->assertSame( array(), $this->requests );
-
-		$id = str_repeat( 'c', 32 );
+	public function test_connect_creates_rule() {
+		$zone = str_repeat( 'c', 32 );
 		$this->mock_http(
-			fn() => self::cf_ok(
-				array(
-					'id'   => $id,
-					'name' => 'example.com',
-				)
-			)
+			static function ( $url, $args ) use ( $zone ) {
+				if ( str_contains( $url, '/user/tokens/verify' ) ) {
+					return self::cf_ok( array( 'status' => 'active' ) );
+				}
+				if ( str_contains( $url, '/rulesets/phases/' ) ) {
+					return 'PUT' === $args['method'] ? self::cf_ok( array( 'id' => 'r1' ) ) : self::cf_error( 404, 10003, 'not found' );
+				}
+				return self::cf_ok(
+					array(
+						array(
+							'id'   => $zone,
+							'name' => 'example.org',
+						),
+					)
+				);
+			}
 		);
-		$this->assertSame( 'example.com', $this->api()->zone_by_id( $id, 'example.com' )['name'] );
+		$result = Connector::connect( 'cfut_' . str_repeat( 'a', 40 ) );
+		$this->assertSame( 'example.org', $result['zone'] );
+		$this->assertTrue( ApiClient::has_token() );
+		$this->assertTrue( KeyManager::has_key() );
+		$this->assertTrue( Connector::connected() );
+		$this->assertSame( $zone, Settings::get( 'cf_zone_id' ) );
+		$puts = array_filter( $this->requests, static fn( $r ) => 'PUT' === $r['args']['method'] );
+		$this->assertCount( 1, $puts, 'The rule was created' );
+		$this->assertStringContainsString( KeyManager::active(), (string) reset( $puts )['args']['body'] );
+	}
+
+	/**
+	 * A failed connection keeps nothing, and records which step failed.
+	 */
+	public function test_connect_failure_saves_nothing() {
+		$this->mock_http(
+			static function ( $url ) {
+				return str_contains( $url, '/user/tokens/verify' ) ? self::cf_ok( array( 'status' => 'active' ) ) : self::cf_ok( array() );
+			}
+		);
+		$e = $this->exception( fn() => Connector::connect( 'cfut_' . str_repeat( 'a', 40 ) ) );
+		$this->assertSame( 'cf_token_sees_no_zones', $e->error_code() );
+		$this->assertFalse( ApiClient::has_token() );
+		$this->assertFalse( KeyManager::has_key() );
+		$checks = Scheduler::state( 'cf_diagnosis' )['checks'];
+		$this->assertSame( array( 'pass', 'pass', 'fail' ), array_slice( array_column( $checks, 'status' ), 0, 3 ) );
 	}
 
 	/**

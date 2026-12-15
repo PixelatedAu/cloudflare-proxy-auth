@@ -24,7 +24,6 @@ final class Admin {
 	public const PAGE_WIZARD    = 'pxol-wizard';
 	public const PAGE_SETTINGS  = 'pxol-settings';
 	public const PAGE_LOGS      = 'pxol-logs';
-	public const PAGE_HELP      = 'pxol-help';
 
 	/**
 	 * Hook everything up.
@@ -36,6 +35,7 @@ final class Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
 		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
 		Actions::register();
+		DashboardWidget::register();
 	}
 
 	/**
@@ -56,7 +56,6 @@ final class Admin {
 			self::PAGE_WIZARD    => array( __( 'Setup Wizard', 'pixelated-origin-lock' ), 'render_wizard' ),
 			self::PAGE_SETTINGS  => array( __( 'Settings', 'pixelated-origin-lock' ), 'render_settings' ),
 			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
-			self::PAGE_HELP      => array( __( 'Options Explained', 'pixelated-origin-lock' ), 'render_help' ),
 		);
 		foreach ( $pages as $slug => $page ) {
 			add_submenu_page( self::PAGE_DASHBOARD, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
@@ -79,10 +78,13 @@ final class Admin {
 			'pxol-admin',
 			'pxolAdmin',
 			array(
-				'copied'  => __( 'Copied', 'pixelated-origin-lock' ),
-				'show'    => __( 'Show', 'pixelated-origin-lock' ),
-				'hide'    => __( 'Hide', 'pixelated-origin-lock' ),
-				'confirm' => __( 'Are you sure?', 'pixelated-origin-lock' ),
+				'copied'        => __( 'Copied', 'pixelated-origin-lock' ),
+				'show'          => __( 'Show', 'pixelated-origin-lock' ),
+				'hide'          => __( 'Hide', 'pixelated-origin-lock' ),
+				'confirm'       => __( 'Are you sure?', 'pixelated-origin-lock' ),
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'connectFailed' => __( 'The request failed. Check your connection and try again; if it keeps failing, the plugin log has details.', 'pixelated-origin-lock' ),
+				'refresh'       => __( 'Show the rule settings', 'pixelated-origin-lock' ),
 			)
 		);
 	}
@@ -167,13 +169,6 @@ final class Admin {
 	 */
 	public static function render_logs(): void {
 		self::render( 'logs' );
-	}
-
-	/**
-	 * Help page.
-	 */
-	public static function render_help(): void {
-		self::render( 'help' );
 	}
 
 	/**

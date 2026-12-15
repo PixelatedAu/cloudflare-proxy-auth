@@ -19,6 +19,8 @@ final class DashboardLinks {
 	public const API_TOKENS      = 'api_tokens';
 	public const DNS             = 'dns';
 	public const OVERVIEW        = 'overview';
+	public const SSL_TLS         = 'ssl_tls';
+	public const ORIGIN_CERTS    = 'origin_certs';
 
 	/**
 	 * All links.
@@ -31,6 +33,8 @@ final class DashboardLinks {
 			self::API_TOKENS      => 'https://dash.cloudflare.com/profile/api-tokens',
 			self::DNS             => 'https://dash.cloudflare.com/?to=/:account/:zone/dns',
 			self::OVERVIEW        => 'https://dash.cloudflare.com/?to=/:account/:zone',
+			self::SSL_TLS         => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls',
+			self::ORIGIN_CERTS    => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/origin',
 		);
 		/**
 		 * Filters the Cloudflare dashboard links used in instructions.
@@ -99,6 +103,8 @@ final class DashboardLinks {
 			self::API_TOKENS      => __( 'Open API Tokens in Cloudflare', 'pixelated-origin-lock' ),
 			self::DNS             => __( 'Open DNS in Cloudflare', 'pixelated-origin-lock' ),
 			self::OVERVIEW        => __( 'Open the domain in Cloudflare', 'pixelated-origin-lock' ),
+			self::SSL_TLS         => __( 'Open SSL/TLS settings in Cloudflare', 'pixelated-origin-lock' ),
+			self::ORIGIN_CERTS    => __( 'Create an Origin Certificate in Cloudflare', 'pixelated-origin-lock' ),
 		);
 		return $labels[ $key ] ?? __( 'Open in Cloudflare', 'pixelated-origin-lock' );
 	}

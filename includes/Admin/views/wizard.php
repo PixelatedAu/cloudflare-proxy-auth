@@ -7,6 +7,7 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Probe;
@@ -69,7 +70,7 @@ switch ( $pxol_step ) {
 
 	case 'method':
 		$pxol_heading( 'method', __( 'How should Cloudflare traffic be recognised?', 'pixelated-origin-lock' ) );
-		$pxol_ip_blocked = $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server replaces Cloudflare\'s address with the visitor\'s, so every visitor would look like they came from outside Cloudflare and be blocked.', 'pixelated-origin-lock' );
+		$pxol_ip_blocked = $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server has not been configured to support this method.', 'pixelated-origin-lock' );
 		$pxol_selected   = Wizard::selected( 'method', '' === $pxol_ip_blocked ? array( Settings::METHOD_KEY, Settings::METHOD_IP ) : array( Settings::METHOD_KEY ) );
 		$pxol_nav( 'method', array( 'method' ) );
 		View::choice( 'method', Settings::METHOD_KEY, $pxol_selected, 'method_key', true, '', true );
@@ -118,21 +119,28 @@ switch ( $pxol_step ) {
 			View::ip_section();
 		} elseif ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ) {
 			$pxol_heading( 'connect', __( 'Connect Cloudflare', 'pixelated-origin-lock' ) );
-			echo '<p>' . esc_html__( 'Create an API token in Cloudflare using the steps below, paste it here, then let the plugin create the header rule for you.', 'pixelated-origin-lock' ) . '</p>';
-			View::key_setup();
+			echo '<p>' . esc_html__( 'Create an API token in Cloudflare and paste it here. The plugin checks it and sets up Cloudflare for you, without leaving this page.', 'pixelated-origin-lock' ) . '</p>';
+			View::connect_form( true );
 		} else {
 			$pxol_heading( 'connect', __( 'Add your key in Cloudflare', 'pixelated-origin-lock' ) );
 			View::key_setup();
 		}
-		$pxol_ready = Settings::METHOD_IP === $pxol_settings['method'] || KeyManager::has_key();
+		$pxol_ready = Settings::METHOD_IP === $pxol_settings['method'] || ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ? Connector::connected() : KeyManager::has_key() );
 		$pxol_nav( 'connect', array() );
-		if ( $pxol_ready ) {
-			$pxol_buttons();
-		} else {
-			echo '<p class="pxol-wizard-nav">';
-			echo '<button type="submit" class="button" name="pxol_direction" value="back">' . esc_html__( 'Back', 'pixelated-origin-lock' ) . '</button> ';
-			echo '<span class="description">' . esc_html__( 'Continue appears once a key exists.', 'pixelated-origin-lock' ) . '</span></p></form>';
+		echo '<p class="pxol-wizard-nav">';
+		echo '<button type="submit" class="button" name="pxol_direction" value="back" formnovalidate>' . esc_html__( 'Back', 'pixelated-origin-lock' ) . '</button> ';
+		echo '<button type="submit" class="button button-primary" data-pxol-continue ' . disabled( $pxol_ready, false, false ) . '>' . esc_html__( 'Continue', 'pixelated-origin-lock' ) . '</button>';
+		if ( ! $pxol_ready ) {
+			echo ' <span class="description" data-pxol-continue-hint>' . esc_html( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ? __( 'Continue is available once the token is verified.', 'pixelated-origin-lock' ) : __( 'Continue is available once a key exists.', 'pixelated-origin-lock' ) ) . '</span>';
 		}
+		echo '</p></form>';
+		break;
+
+	case 'access':
+		$pxol_heading( 'access', __( 'Who can manage this plugin?', 'pixelated-origin-lock' ) );
+		$pxol_nav( 'access', array( 'access_roles', 'access_users' ) );
+		View::access_fields();
+		$pxol_buttons();
 		break;
 
 	case 'activate':

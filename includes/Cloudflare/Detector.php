@@ -40,6 +40,7 @@ final class Detector {
 			'evidence'    => array(),
 			'ip_rewrite'  => false,
 			'rewrite_via' => '',
+			'rewrite_by'  => '',
 			'browser'     => Probe::observe( $browser_request ),
 			'self_probe'  => null,
 			'dns_cf'      => null,
@@ -109,6 +110,7 @@ final class Detector {
 		) as $source => $observed ) {
 			if ( is_array( $observed ) && ! empty( $observed['ip_rewritten'] ) ) {
 				$result['ip_rewrite']  = true;
+				$result['rewrite_by']  = ! empty( $observed['rewrite_confirmed'] ) && in_array( $result['server'], array( Environment::LITESPEED, Environment::OPENLITE ), true ) ? 'litespeed' : '';
 				$result['rewrite_via'] = ! empty( $observed['rewrite_confirmed'] )
 					? self::rewrite_source( $result['server'] )
 					: __( 'a proxy or load balancer between Cloudflare and your web server, or a server setting that trusts Cloudflare\'s visitor-IP header', 'pixelated-origin-lock' );
@@ -119,9 +121,16 @@ final class Detector {
 		// Server addresses.
 		$result['server_ips'] = ServerIpDetector::detect();
 
+		// The certificate this server presents to Cloudflare.
+		try {
+			OriginCertificate::check();
+		} catch ( \Throwable $e ) {
+			Logger::exception( $e, Logger::CH_DETECTION );
+		}
+
 		// Notices.
 		$result['behind_cf'] ? Notices::remove( 'not_behind_cloudflare' ) : Notices::add( 'not_behind_cloudflare' );
-		$result['ip_rewrite'] ? Notices::add( 'ip_rewrite_detected', array( 'source' => $result['rewrite_via'] ) ) : Notices::remove( 'ip_rewrite_detected' );
+		Notices::remove( 'ip_rewrite_detected' ); // Shown in the checks table instead (older versions raised a notice).
 		$result['server_ips'] ? Notices::remove( 'server_ip_not_found' ) : Notices::add( 'server_ip_not_found' );
 		if ( $skipped ) {
 			Notices::add( 'detection_inconclusive', array( 'detail' => implode( ', ', $skipped ) ) );
@@ -179,7 +188,7 @@ final class Detector {
 			return __( 'LiteSpeed\'s "Use Client IP in Header" setting', 'pixelated-origin-lock' );
 		}
 		if ( Environment::APACHE === $server ) {
-			return __( 'most likely Apache\'s mod_remoteip or mod_cloudflare', 'pixelated-origin-lock' );
+			return __( 'Apache\'s mod_remoteip or mod_cloudflare (most likely)', 'pixelated-origin-lock' );
 		}
 		return __( 'a server setting that trusts Cloudflare\'s visitor-IP header', 'pixelated-origin-lock' );
 	}

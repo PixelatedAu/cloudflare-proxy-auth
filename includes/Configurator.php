@@ -23,11 +23,10 @@ final class Configurator {
 	 *
 	 * @param string               $mode           off|monitor|enforce.
 	 * @param array<string, mixed> $browser_server $_SERVER of the admin request that asked for this.
-	 * @param bool                 $force          Enforce even if the path through Cloudflare cannot be verified.
 	 * @return string[] Warnings worth showing.
 	 * @throws OriginLockException When it is not safe or not possible.
 	 */
-	public static function apply( string $mode, array $browser_server, bool $force = false ): array {
+	public static function apply( string $mode, array $browser_server ): array {
 		if ( Settings::MODE_OFF === $mode ) {
 			self::disable();
 			return array();
@@ -55,7 +54,7 @@ final class Configurator {
 
 		// Check real traffic gets through before blocking anything.
 		if ( Settings::MODE_ENFORCE === $mode ) {
-			$warnings = array_merge( $warnings, self::verify_path( $settings, $browser_server, $force ) );
+			self::verify_path( $settings, $browser_server );
 		}
 
 		if ( Settings::MODE_ENFORCE === $mode && Settings::LAYER_HTACCESS === $settings['layer'] ) {
@@ -82,7 +81,6 @@ final class Configurator {
 			array(
 				'method' => $settings['method'],
 				'layer'  => $settings['layer'],
-				'forced' => $force,
 			)
 		);
 		return $warnings;
@@ -143,14 +141,14 @@ final class Configurator {
 
 	/**
 	 * Confirm that requests through Cloudflare will pass the check.
+	 * Blocking is never turned on without this confirmation: there is no
+	 * override, because a wrong guess locks every visitor out.
 	 *
 	 * @param array<string, mixed> $settings       Settings.
 	 * @param array<string, mixed> $browser_server Admin request's $_SERVER.
-	 * @param bool                 $force          Accept an unverifiable path.
-	 * @return string[] Warnings.
 	 * @throws OriginLockException When traffic through Cloudflare would be blocked.
 	 */
-	private static function verify_path( array $settings, array $browser_server, bool $force ): array {
+	private static function verify_path( array $settings, array $browser_server ): void {
 		$observations = array( Probe::observe( $browser_server ) );
 		$probe        = Probe::self_request();
 		if ( $probe['ok'] && is_array( $probe['data'] ) ) {
@@ -159,10 +157,6 @@ final class Configurator {
 
 		$via_cf = array_filter( $observations, static fn( $o ) => ! empty( $o['via_cloudflare'] ) );
 		if ( ! $via_cf ) {
-			if ( $force ) {
-				Logger::log( Logger::WARNING, Logger::CH_SETUP, 'Protection was turned on without confirming that requests through Cloudflare pass. The administrator chose to continue.' );
-				return array( __( 'The path through Cloudflare could not be verified. Check your site in a private browser window now.', 'pixelated-origin-lock' ) );
-			}
 			throw new OriginLockException( 'cannot_verify_path' );
 		}
 
@@ -186,7 +180,6 @@ final class Configurator {
 				KeyManager::promote_pending( 'seen during the activation check' );
 			}
 		}
-		return array();
 	}
 
 	/**

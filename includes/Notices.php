@@ -71,6 +71,9 @@ final class Notices {
 		);
 		$out   = array();
 		foreach ( self::all() as $code => $notice ) {
+			if ( ! ErrorCatalog::has( $code ) ) {
+				continue; // Retired notice from an older version.
+			}
 			$entry         = ErrorCatalog::get( $code, $notice['context'] );
 			$entry['time'] = $notice['time'];
 			$out[]         = $entry;
