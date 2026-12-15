@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.4
+Stable tag: 0.2.5
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,6 +54,9 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.2.5 =
+* "Confirm it from outside": removed the "Not confirmed" notice. The card still says where the address came from, and its guide to the 000 result covers a wrong address.
 
 = 0.2.4 =
 * "Confirm it from outside": the curl command now includes -k. Servers with a Cloudflare Origin Certificate (trusted only by Cloudflare) made curl stop at the certificate and print 000 instead of the status code. It also stops after 10 seconds.

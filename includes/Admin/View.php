@@ -415,9 +415,6 @@ final class View {
 					$why[ $origin['kind'] ] ?? __( 'found during the checks; press "Check now" to see how', 'pixelated-origin-lock' )
 				)
 			) . '</p>';
-			if ( in_array( $origin['kind'], array( 'outgoing', 'self', 'hostname' ), true ) ) {
-				echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Not confirmed: this address belongs to your server, but the plugin has not seen visitors\' traffic arrive on it. On some hosting (for example behind a load balancer or a NAT gateway) visitors reach the server on a different address. If the result is 000, ask your host for the site\'s incoming IP address and use that instead.', 'pixelated-origin-lock' ) . '</p></div>';
-			}
 		} else {
 			echo '<p>' . esc_html__( 'To prove direct access is blocked, run this from any computer (not the server), replacing ORIGIN_IP with your server\'s public IP address (your host can tell you what it is).', 'pixelated-origin-lock' ) . '</p>';
 		}
