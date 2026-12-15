@@ -116,7 +116,7 @@ class SslModeTest extends TestCase {
 
 		OriginCertificate::check();
 		ob_start();
-		\Pixelated\OriginLock\Admin\View::certificate_notice();
+		\Pixelated\OriginLock\Admin\View::connection_card();
 		$this->assertStringContainsString( 'Zone Settings', ob_get_clean() );
 	}
 
@@ -154,5 +154,41 @@ class SslModeTest extends TestCase {
 		$this->assertSame( 'error', SslMode::assess( $mode( 'off' ), null )['level'] );
 		$this->assertSame( 'info', SslMode::assess( $mode( 'something_new' ), null )['level'] );
 		$this->assertNull( SslMode::assess( null, null ) );
+	}
+
+	/**
+	 * The permission hint: close hides it until the next check, ignore hides it for months.
+	 */
+	public function test_permission_hint_close_and_ignore() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$render = static function (): string {
+			ob_start();
+			\Pixelated\OriginLock\Admin\View::connection_card();
+			return (string) ob_get_clean();
+		};
+		$mode   = static fn( int $time ) => \Pixelated\OriginLock\Scheduler::set_state(
+			'ssl_mode',
+			array(
+				'time'   => $time,
+				'value'  => '',
+				'error'  => 'no_permission',
+				'detail' => '9109 Unauthorized',
+			)
+		);
+		$mode( 1000 );
+		$html   = $render();
+		$this->assertStringContainsString( 'pxol-hint', $html );
+		$this->assertStringContainsString( 'How to update the token', $html );
+		$this->assertStringContainsString( 'Zone Settings Read permission', $html, 'The details table shows why the mode was not read' );
+
+		\Pixelated\OriginLock\Admin\Hints::dismiss( \Pixelated\OriginLock\Admin\Hints::SSL_PERMISSION, 'close', 1000 );
+		$this->assertStringNotContainsString( 'pxol-hint', $render(), 'Closed until the next check' );
+		$mode( 2000 );
+		$this->assertStringContainsString( 'pxol-hint', $render(), 'Back after the next check' );
+
+		\Pixelated\OriginLock\Admin\Hints::dismiss( \Pixelated\OriginLock\Admin\Hints::SSL_PERMISSION, 'ignore', 2000 );
+		$mode( 3000 );
+		$this->assertStringNotContainsString( 'pxol-hint', $render(), 'Ignored, even after another check' );
+		$this->assertFalse( \Pixelated\OriginLock\Admin\Hints::dismiss( 'unknown', 'close', 1 ) );
 	}
 }

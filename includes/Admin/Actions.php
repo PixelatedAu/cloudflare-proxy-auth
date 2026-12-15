@@ -52,6 +52,7 @@ final class Actions {
 		'pxol_purge_logs'       => 'purge_logs',
 		'pxol_clear_logs'       => 'clear_logs',
 		'pxol_dismiss'          => 'dismiss',
+		'pxol_hint'             => 'hint',
 		'pxol_wizard'           => 'wizard',
 		'pxol_pause'            => 'pause',
 		'pxol_resume'           => 'resume',
@@ -68,6 +69,7 @@ final class Actions {
 	 */
 	public static function register(): void {
 		add_action( 'wp_ajax_pxol_connect', array( self::class, 'connect_ajax' ) );
+		add_action( 'wp_ajax_pxol_hint', array( self::class, 'hint_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
 				'admin_post_' . $action,
@@ -431,6 +433,29 @@ final class Actions {
 	private static function dismiss(): void {
 		$code = isset( $_POST['pxol_code'] ) ? sanitize_key( wp_unslash( $_POST['pxol_code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		Notices::remove( $code );
+	}
+
+	/**
+	 * Close or ignore an in-page hint for the current user.
+	 */
+	private static function hint(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch() / hint_ajax().
+		$key  = isset( $_POST['pxol_hint'] ) ? sanitize_key( wp_unslash( $_POST['pxol_hint'] ) ) : '';
+		$how  = isset( $_POST['pxol_how'] ) ? sanitize_key( wp_unslash( $_POST['pxol_how'] ) ) : '';
+		$time = isset( $_POST['pxol_check_time'] ) ? absint( $_POST['pxol_check_time'] ) : 0;
+		// phpcs:enable
+		Hints::dismiss( $key, $how, $time );
+	}
+
+	/**
+	 * AJAX version of hint(), so the page does not reload.
+	 */
+	public static function hint_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_hint', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		self::hint();
+		wp_send_json_success();
 	}
 
 	/**

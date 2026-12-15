@@ -337,73 +337,119 @@ final class View {
 	}
 
 	/**
-	 * Status of the certificate between Cloudflare and this server.
+	 * "Connection from Cloudflare to this server" card: Cloudflare's SSL/TLS
+	 * mode combined with the certificate this server presents, with the
+	 * details of both checks shown in full.
 	 */
-	public static function certificate_notice(): void {
+	public static function connection_card(): void {
 		$result = OriginCertificate::last();
 		$mode   = SslMode::last();
 		$assess = SslMode::assess( $mode, $result );
-		if ( ! $result && ! $assess ) {
+		if ( ! $result && ! $mode ) {
 			return;
 		}
-		$classes = array(
-			'good'    => 'notice-success',
-			'warning' => 'notice-warning',
-			'error'   => 'notice-error',
-			'info'    => 'notice-info',
+		$level = $assess ? $assess['level'] : ( $result ? OriginCertificate::level( $result ) : 'info' );
+		$icons = array(
+			'good'    => 'yes-alt',
+			'warning' => 'warning',
+			'error'   => 'dismiss',
+			'info'    => 'info-outline',
 		);
-		$level   = $assess ? $assess['level'] : OriginCertificate::level( $result );
-		$heading = '<strong>' . esc_html__( 'Connection from Cloudflare to this server:', 'pixelated-origin-lock' ) . '</strong> ';
-		echo '<div class="notice inline ' . esc_attr( $classes[ $level ] ) . ' pxol-cert-notice">';
 		if ( $assess ) {
-			echo '<p>' . $heading . esc_html( $assess['summary'] ) . '</p><p>' . esc_html( $assess['advice'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $heading is escaped.
-			if ( $result && OriginCertificate::NONE !== $result['type'] && empty( $result['mismatch'] ) ) {
-				/* translators: %s: certificate summary */
-				echo '<p>' . esc_html( sprintf( __( 'Certificate on this server: %s', 'pixelated-origin-lock' ), OriginCertificate::summary( $result ) ) ) . '</p>';
-			}
+			$headline = $assess['summary'];
+			$advice   = $assess['advice'];
+		} elseif ( $result ) {
+			$headline = OriginCertificate::summary( $result );
+			$advice   = OriginCertificate::advice( $result );
 		} else {
-			echo '<p>' . $heading . esc_html( OriginCertificate::summary( $result ) ) . '</p><p>' . esc_html( OriginCertificate::advice( $result ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $heading is escaped.
-			if ( $mode && 'no_permission' === ( $mode['error'] ?? '' ) ) {
-				echo '<p class="description">' . esc_html__( 'The plugin could not read Cloudflare\'s SSL/TLS mode because the API token does not have the optional Zone > Zone Settings > Read permission. Add it to the token to see whether Cloudflare verifies this certificate.', 'pixelated-origin-lock' ) . '</p>';
-			}
+			$headline = __( 'Not checked yet', 'pixelated-origin-lock' );
+			$advice   = __( 'Press "Check now" to check the connection between Cloudflare and this server.', 'pixelated-origin-lock' );
 		}
 
-		echo '<p>' . DashboardLinks::html( DashboardLinks::SSL_TLS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		$verified = $assess && SslMode::verifies( (string) $mode['value'] );
-		if ( ! $verified && $result && empty( $result['mismatch'] ) && ! SslMode::certificate_ready( $result ) ) {
-			echo ' &nbsp; ' . DashboardLinks::html( DashboardLinks::ORIGIN_CERTS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		}
+		echo '<div class="pxol-card pxol-connection is-' . esc_attr( $level ) . '">';
+		echo '<h2>' . esc_html__( 'Connection from Cloudflare to this server', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<p class="pxol-connection-status"><span class="dashicons dashicons-' . esc_attr( $icons[ $level ] ) . '" aria-hidden="true"></span> <strong>' . esc_html( $headline ) . '</strong></p>';
+		echo '<p>' . esc_html( $advice ) . '</p>';
+
 		if ( $mode && 'no_permission' === ( $mode['error'] ?? '' ) ) {
-			echo ' &nbsp; ' . DashboardLinks::html( DashboardLinks::API_TOKENS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			self::ssl_permission_hint( (int) $mode['time'] );
+		}
+
+		// The details of both checks, always shown.
+		$rows = array();
+		if ( $mode ) {
+			if ( '' !== (string) ( $mode['value'] ?? '' ) ) {
+				$value = SslMode::label( (string) $mode['value'] );
+			} elseif ( 'no_permission' === ( $mode['error'] ?? '' ) ) {
+				$value = __( 'Not read: the API token does not have the Zone Settings Read permission', 'pixelated-origin-lock' );
+			} else {
+				/* translators: %s: error from Cloudflare */
+				$value = sprintf( __( 'Not read: %s', 'pixelated-origin-lock' ), (string) ( $mode['detail'] ?? '' ) );
+			}
+			$rows[ __( 'Cloudflare SSL/TLS mode', 'pixelated-origin-lock' ) ] = $value;
+		}
+		if ( $result ) {
+			$rows[ __( 'Certificate on this server', 'pixelated-origin-lock' ) ] = OriginCertificate::summary( $result );
+			if ( ! empty( $result['issuer'] ) && empty( $result['mismatch'] ) ) {
+				$rows[ __( 'Issued by', 'pixelated-origin-lock' ) ] = (string) $result['issuer'];
+			}
+			$tried = array();
+			foreach ( (array) ( $result['attempts'] ?? array() ) as $attempt ) {
+				/* translators: 1: IP address, 2: certificate names or "no connection" */
+				$tried[] = sprintf( __( '%1$s: %2$s', 'pixelated-origin-lock' ), (string) ( $attempt['address'] ?? '' ), (string) ( $attempt['result'] ?? '' ) );
+			}
+			if ( $tried ) {
+				$rows[ __( 'Port 443 answered on', 'pixelated-origin-lock' ) ] = implode( "\n", $tried );
+			}
 		}
 		$time = max( (int) ( $result['time'] ?? 0 ), (int) ( $mode['time'] ?? 0 ) );
-		/* translators: %s: date and time */
-		echo '</p><p class="description">' . esc_html( sprintf( __( 'Checked %s. Checked again daily and whenever you press "Check now".', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time ) ) ) . '</p>';
+		$rows[ __( 'Checked', 'pixelated-origin-lock' ) ] = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time );
 
-		$details = array();
-		foreach ( (array) ( $result['attempts'] ?? array() ) as $attempt ) {
-			/* translators: 1: IP address, 2: certificate names or "no connection" */
-			$details[] = sprintf( __( 'Port 443 on %1$s: %2$s', 'pixelated-origin-lock' ), (string) ( $attempt['address'] ?? '' ), (string) ( $attempt['result'] ?? '' ) );
+		echo '<table class="widefat striped pxol-table"><tbody>';
+		foreach ( $rows as $name => $value ) {
+			echo '<tr><th>' . esc_html( $name ) . '</th><td>' . nl2br( esc_html( $value ) ) . '</td></tr>';
 		}
-		if ( ! empty( $result['issuer'] ) && empty( $result['mismatch'] ) ) {
-			/* translators: %s: certificate issuer */
-			$details[] = sprintf( __( 'Issued by: %s', 'pixelated-origin-lock' ), (string) $result['issuer'] );
+		echo '</tbody></table>';
+
+		echo '<p class="pxol-links">' . DashboardLinks::html( DashboardLinks::SSL_TLS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		$verified = $assess && SslMode::verifies( (string) $mode['value'] );
+		if ( ! $verified && $result && empty( $result['mismatch'] ) && ! SslMode::certificate_ready( $result ) ) {
+			echo ' ' . DashboardLinks::html( DashboardLinks::ORIGIN_CERTS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		}
-		if ( $mode ) {
-			$details[] = '' !== (string) ( $mode['value'] ?? '' )
-				/* translators: %s: raw SSL/TLS mode value */
-				? sprintf( __( 'Cloudflare API SSL/TLS setting: %s', 'pixelated-origin-lock' ), (string) $mode['value'] )
-				/* translators: %s: error from Cloudflare */
-				: sprintf( __( 'Cloudflare API SSL/TLS setting not read: %s', 'pixelated-origin-lock' ), (string) ( $mode['detail'] ?? '' ) );
-		}
-		if ( $details ) {
-			echo '<details class="pxol-tech"><summary>' . esc_html__( 'Technical details', 'pixelated-origin-lock' ) . '</summary><ul>';
-			foreach ( $details as $line ) {
-				echo '<li>' . esc_html( $line ) . '</li>';
-			}
-			echo '</ul></details>';
-		}
+		echo '</p><p class="description">' . esc_html__( 'Checked again daily and whenever you press "Check now".', 'pixelated-origin-lock' ) . '</p>';
 		echo '</div>';
+	}
+
+	/**
+	 * Hint inside the connection card when the token cannot read the SSL/TLS
+	 * mode. "Close" hides it until the next check; "Ignore" hides it for a long time.
+	 *
+	 * @param int $check_time When the SSL/TLS mode was last checked.
+	 */
+	public static function ssl_permission_hint( int $check_time ): void {
+		if ( Hints::hidden( Hints::SSL_PERMISSION, $check_time ) ) {
+			return;
+		}
+		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		echo '<div class="notice notice-warning inline pxol-hint">';
+		self::form_open( 'pxol_hint', array(), 'pxol-hint-form' );
+		echo '<input type="hidden" name="pxol_hint" value="' . esc_attr( Hints::SSL_PERMISSION ) . '"><input type="hidden" name="pxol_check_time" value="' . esc_attr( (string) $check_time ) . '">';
+		echo '<button type="submit" name="pxol_how" value="close" class="notice-dismiss"><span class="screen-reader-text">' . esc_html__( 'Close until the next check', 'pixelated-origin-lock' ) . '</span></button>';
+		echo '<p><strong>' . esc_html__( 'Update the API token\'s permissions to check the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The token works for blocking, but Cloudflare did not let it read the SSL/TLS mode, so the plugin cannot tell whether Cloudflare verifies this server\'s certificate.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<details class="pxol-details"><summary>' . esc_html__( 'How to update the token', 'pixelated-origin-lock' ) . '</summary><ol class="pxol-steps">';
+		self::step_items(
+			array(
+				array( __( 'Open API Tokens in Cloudflare (log in first if asked).', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
+				/* translators: %s: site hostname */
+				sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
+				__( 'Under Permissions, choose "+ Add more" and set the new row to Zone, Zone Settings, Read.', 'pixelated-origin-lock' ),
+				__( 'Choose "Continue to summary", then "Update token". The token itself does not change, so there is nothing to update here.', 'pixelated-origin-lock' ),
+				__( 'Come back here and press "Check now". The SSL/TLS mode is then shown above.', 'pixelated-origin-lock' ),
+			)
+		);
+		echo '</ol></details>';
+		echo '<p><button type="submit" name="pxol_how" value="ignore" class="button">' . esc_html__( 'Ignore', 'pixelated-origin-lock' ) . '</button></p>';
+		echo '</form></div>';
 	}
 
 	/**

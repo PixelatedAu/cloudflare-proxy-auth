@@ -43,8 +43,6 @@ $pxol_modes     = array(
 
 <?php View::problems(); ?>
 
-<?php View::certificate_notice(); ?>
-
 <div class="pxol-grid">
 	<div class="pxol-card">
 		<h2><?php esc_html_e( 'Status', 'pixelated-origin-lock' ); ?></h2>
@@ -104,6 +102,8 @@ $pxol_modes     = array(
 		</form>
 	</div>
 
+	<?php View::connection_card(); ?>
+
 	<div class="pxol-card">
 		<h2><?php esc_html_e( 'Your request right now', 'pixelated-origin-lock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'This is how your own visit to this page reached the server.', 'pixelated-origin-lock' ); ?></p>
@@ -130,13 +130,13 @@ $pxol_modes     = array(
 </div>
 
 <?php if ( Settings::MODE_ENFORCE === $pxol_settings['mode'] ) : ?>
-	<div class="pxol-card">
+	<div class="pxol-card pxol-wide">
 		<h2><?php esc_html_e( 'Confirm it from outside', 'pixelated-origin-lock' ); ?></h2>
 		<?php View::outside_test( $pxol_detection ); ?>
 	</div>
 <?php endif; ?>
 
-<div class="pxol-card">
+<div class="pxol-card pxol-wide">
 	<h2><?php esc_html_e( 'Recent activity', 'pixelated-origin-lock' ); ?></h2>
 	<?php
 	$pxol_recent = Logger::query( array( 'per_page' => 8 ) );
@@ -159,7 +159,7 @@ $pxol_modes     = array(
 	<p><a href="<?php echo esc_url( Admin::url( Admin::PAGE_LOGS ) ); ?>"><?php esc_html_e( 'View all logs', 'pixelated-origin-lock' ); ?></a></p>
 </div>
 
-<div class="pxol-card">
+<div class="pxol-card pxol-wide">
 	<h2><?php esc_html_e( 'If you ever get locked out', 'pixelated-origin-lock' ); ?></h2>
 	<ol>
 		<li><?php esc_html_e( 'Add this line to wp-config.php (above "That\'s all, stop editing"):', 'pixelated-origin-lock' ); ?> <code>define( 'PXOL_EMERGENCY_DISABLE', true );</code></li>
