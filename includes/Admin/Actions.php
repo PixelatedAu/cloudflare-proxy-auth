@@ -278,6 +278,7 @@ final class Actions {
 				'checks' => $checks,
 			)
 		);
+		\Pixelated\OriginLock\Cloudflare\SslMode::check();
 		if ( array_filter( $checks, static fn( $check ) => 'fail' === $check['status'] ) ) {
 			Notices::flash( 'warning', __( 'The connection check found a problem. The results are shown under "Connection check".', 'pixelated-origin-lock' ) );
 			return;

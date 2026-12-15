@@ -18,7 +18,8 @@ use Pixelated\OriginLock\Support\Store;
  * Talks to the Cloudflare API with a scoped API token.
  *
  * Only API tokens are accepted (never the account-wide Global API Key).
- * The token needs Zone > Transform Rules > Edit and Zone > Zone > Read.
+ * The token needs Zone > Transform Rules > Edit and Zone > Zone > Read;
+ * Zone > Zone Settings > Read is optional (SSL/TLS mode).
  */
 final class ApiClient {
 
@@ -206,7 +207,8 @@ final class ApiClient {
 		$l_net   = __( 'Reach the Cloudflare API', 'pixelated-origin-lock' );
 		$l_token = __( 'Token is valid and active', 'pixelated-origin-lock' );
 		$l_zone  = __( 'Token can see this domain', 'pixelated-origin-lock' );
-		$l_rules = __( 'Token can manage Transform Rules', 'pixelated-origin-lock' );
+		$l_rules = self::rules_label();
+		$l_ssl   = __( 'Token can read the SSL/TLS mode (optional)', 'pixelated-origin-lock' );
 
 		// 1 and 2: network and token.
 		try {
@@ -214,7 +216,7 @@ final class ApiClient {
 		} catch ( OriginLockException $e ) {
 			$entry = \Pixelated\OriginLock\Errors\ErrorCatalog::get( $e->error_code(), $e->context() );
 			$add( $l_net, 'fail', $entry['title'] . ' ' . $entry['explanation'], (string) ( $e->context()['detail'] ?? '' ) );
-			$skip( array( $l_token, $l_zone, $l_rules ) );
+			$skip( array( $l_token, $l_zone, $l_rules, $l_ssl ) );
 			return $checks;
 		}
 		$add( $l_net, 'pass', __( 'This server can connect to api.cloudflare.com.', 'pixelated-origin-lock' ) );
@@ -226,7 +228,7 @@ final class ApiClient {
 			if ( 'active' !== $status ) {
 				/* translators: %s: token status from Cloudflare */
 				$add( $l_token, 'fail', sprintf( __( 'Cloudflare says the token is "%s", not active.', 'pixelated-origin-lock' ), $status ), $verify['detail'] );
-				$skip( array( $l_zone, $l_rules ) );
+				$skip( array( $l_zone, $l_rules, $l_ssl ) );
 				return $checks;
 			}
 			/* translators: %s: expiry date */
@@ -237,7 +239,7 @@ final class ApiClient {
 			if ( ! $zones['ok'] ) {
 				/* translators: %d: HTTP status */
 				$add( $l_token, 'fail', sprintf( __( 'Cloudflare did not accept the token (HTTP %d).', 'pixelated-origin-lock' ), $verify['status'] ), $verify['detail'] );
-				$skip( array( $l_zone, $l_rules ) );
+				$skip( array( $l_zone, $l_rules, $l_ssl ) );
 				return $checks;
 			}
 			$add( $l_token, 'pass', __( 'Accepted (account-owned token).', 'pixelated-origin-lock' ) );
@@ -253,7 +255,7 @@ final class ApiClient {
 			} catch ( OriginLockException $e ) {
 				$entry = \Pixelated\OriginLock\Errors\ErrorCatalog::get( $e->error_code(), $e->context() );
 				$add( $l_zone, 'fail', $entry['explanation'], (string) ( $e->context()['detail'] ?? '' ) );
-				$add( $l_rules, 'skip', __( 'Not checked, because the step above failed.', 'pixelated-origin-lock' ) );
+				$skip( array( $l_rules, $l_ssl ) );
 				return $checks;
 			}
 		} else {
@@ -271,7 +273,51 @@ final class ApiClient {
 			/* translators: %d: HTTP status */
 			$add( $l_rules, 'fail', sprintf( __( 'Cloudflare answered with HTTP %d.', 'pixelated-origin-lock' ), $rules['status'] ), $rules['detail'] );
 		}
+
+		// 5 (optional): the SSL/TLS mode.
+		$ssl = $this->ssl_mode( $zone_id );
+		if ( '' !== $ssl['value'] ) {
+			/* translators: %s: SSL/TLS mode */
+			$add( $l_ssl, 'pass', sprintf( __( 'Yes. Cloudflare\'s SSL/TLS mode for this domain is %s.', 'pixelated-origin-lock' ), SslMode::label( $ssl['value'] ) ) );
+		} elseif ( 'no_permission' === $ssl['error'] ) {
+			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: add the permission Zone > Zone Settings > Read to the token so the plugin can check that Cloudflare verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
+		} else {
+			$add( $l_ssl, 'warn', __( 'Cloudflare did not return the SSL/TLS mode. This is optional and does not affect blocking.', 'pixelated-origin-lock' ), $ssl['detail'] );
+		}
 		return $checks;
+	}
+
+	/**
+	 * Read the zone's SSL/TLS encryption mode (needs Zone Settings Read).
+	 *
+	 * Never throws for a missing permission: that is an expected answer.
+	 *
+	 * @param string $zone_id Zone ID.
+	 * @return array{value: string, error: string, detail: string}
+	 * @throws OriginLockException When the request could not be made at all (network).
+	 */
+	public function ssl_mode( string $zone_id ): array {
+		$response = $this->raw( 'GET', "/zones/{$zone_id}/settings/ssl" );
+		$value    = is_array( $response['result'] ) ? (string) ( $response['result']['value'] ?? '' ) : '';
+		if ( $response['ok'] && '' !== $value ) {
+			return array(
+				'value'  => $value,
+				'error'  => '',
+				'detail' => '',
+			);
+		}
+		return array(
+			'value'  => '',
+			'error'  => 403 === $response['status'] || self::has_error_code( $response['errors'], array( 9109 ) ) ? 'no_permission' : 'failed',
+			'detail' => $response['detail'],
+		);
+	}
+
+	/**
+	 * Label of the Transform Rules step in diagnose().
+	 */
+	public static function rules_label(): string {
+		return __( 'Token can manage Transform Rules', 'pixelated-origin-lock' );
 	}
 
 	/**

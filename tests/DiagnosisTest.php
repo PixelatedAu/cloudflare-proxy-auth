@@ -152,7 +152,7 @@ class DiagnosisTest extends TestCase {
 	 */
 	public function test_diagnose_network_failure() {
 		$checks = $this->api()->diagnose( 'example.com' );
-		$this->assertSame( array( 'fail', 'skip', 'skip', 'skip' ), self::statuses( $checks ) );
+		$this->assertSame( array( 'fail', 'skip', 'skip', 'skip', 'skip' ), self::statuses( $checks ) );
 		$this->assertStringContainsString( 'cURL error 7', $checks[0]['detail'] );
 	}
 
@@ -162,7 +162,7 @@ class DiagnosisTest extends TestCase {
 	public function test_diagnose_invalid_token() {
 		$this->mock_http( fn() => self::cf_error( 401, 1000, 'Invalid API Token' ) );
 		$checks = $this->api()->diagnose( 'example.com' );
-		$this->assertSame( array( 'pass', 'fail', 'skip', 'skip' ), self::statuses( $checks ) );
+		$this->assertSame( array( 'pass', 'fail', 'skip', 'skip', 'skip' ), self::statuses( $checks ) );
 		$this->assertStringContainsString( 'Invalid API Token', $checks[1]['detail'] );
 	}
 
@@ -210,7 +210,7 @@ class DiagnosisTest extends TestCase {
 				);
 			}
 		);
-		$this->assertSame( array( 'pass', 'pass', 'pass', 'pass' ), self::statuses( $this->api()->diagnose( 'example.com' ) ) );
+		$this->assertSame( array( 'pass', 'pass', 'pass', 'pass' ), array_slice( self::statuses( $this->api()->diagnose( 'example.com' ) ), 0, 4 ) );
 	}
 
 	/**
@@ -236,7 +236,7 @@ class DiagnosisTest extends TestCase {
 			}
 		);
 		$checks = $this->api()->diagnose( 'example.com' );
-		$this->assertSame( array( 'pass', 'pass', 'pass', 'fail' ), self::statuses( $checks ) );
+		$this->assertSame( array( 'pass', 'pass', 'pass', 'fail' ), array_slice( self::statuses( $checks ), 0, 4 ) );
 		$this->assertStringContainsString( 'Authentication error', $checks[3]['detail'] );
 	}
 
@@ -248,7 +248,7 @@ class DiagnosisTest extends TestCase {
 		$this->assertStringStartsWith( 'https://dash.cloudflare.com/profile/api-tokens?', $url );
 		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 		$keys = json_decode( $query['permissionGroupKeys'], true );
-		$this->assertSame( array( 'zone', 'zone_transform_rules' ), array_column( $keys, 'key' ) );
+		$this->assertSame( array( 'zone', 'zone_transform_rules', 'zone_settings' ), array_column( $keys, 'key' ) );
 		$this->assertStringContainsString( 'www.example.com', $query['name'] );
 	}
 }

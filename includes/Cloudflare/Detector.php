@@ -124,6 +124,7 @@ final class Detector {
 		// The certificate this server presents to Cloudflare.
 		try {
 			OriginCertificate::check();
+			SslMode::check();
 		} catch ( \Throwable $e ) {
 			Logger::exception( $e, Logger::CH_DETECTION );
 		}

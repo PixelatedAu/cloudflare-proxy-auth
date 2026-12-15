@@ -69,11 +69,14 @@ final class Connector {
 		}
 
 		$checks = $api->diagnose( $host, $zone['id'] );
-		$last   = count( $checks ) - 1;
-		if ( $last >= 0 && 'pass' === $checks[ $last ]['status'] ) {
-			$checks[ $last ]['message'] = __( 'The header rule was created in Cloudflare with the new key.', 'pixelated-origin-lock' );
+		foreach ( $checks as &$check ) {
+			if ( ApiClient::rules_label() === $check['label'] && 'pass' === $check['status'] ) {
+				$check['message'] = __( 'The header rule was created in Cloudflare with the new key.', 'pixelated-origin-lock' );
+			}
 		}
+		unset( $check );
 		self::record( $checks );
+		SslMode::check();
 		$hosts = (array) Settings::get( 'cf_rule_hosts' );
 		$hosts = $hosts ? $hosts : TransformRule::default_hosts();
 		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Connected to Cloudflare: token saved and the header rule created with a new key.', array( 'zone' => $zone['name'] ) );

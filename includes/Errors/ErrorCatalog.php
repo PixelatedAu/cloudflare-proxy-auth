@@ -225,7 +225,7 @@ final class ErrorCatalog {
 				'explanation' => __( 'Cloudflare accepted the token, but it returned no domains at all (looked up: {tried}). This almost always means the token is missing the "Zone > Zone > Read" permission, or its Zone Resources do not include this domain.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Edit the token in Cloudflare (API Tokens > the token > Edit).', 'pixelated-origin-lock' ),
-					__( 'Under Permissions, make sure there are two rows: Zone > Zone > Read, and Zone > Transform Rules > Edit.', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, make sure it has Zone > Zone > Read and Zone > Transform Rules > Edit (Zone > Zone Settings > Read is optional).', 'pixelated-origin-lock' ),
 					__( 'Under Zone Resources, choose Include > Specific zone > this domain, then save. The token value does not change, so try again here.', 'pixelated-origin-lock' ),
 				),
 			),

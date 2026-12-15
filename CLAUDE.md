@@ -17,7 +17,7 @@ Tests live in `tests/` as `*Test.php`, extend `Tests\TestCase` (HTTP is mocked t
 - Read/write options only through `Support\Store` (multisite is a future phase).
 - Never enable blocking without a verified path through Cloudflare (`Configurator::apply`), and never write .htaccess without a backup and self-test.
 - Opt-in error reporting is a future phase; it should hook `pxol_unexpected_error`.
-- Future phase: read Cloudflare's SSL/TLS mode (Zone Settings Read) and guide users to "Full (strict)" (see README Roadmap).
+- Future phase: Abilities API (MCP) support, registered only when `wp_register_ability()` exists (see README Roadmap).
 - Future phase: an optional mu-plugins loader for sites that restrict plugin access to chosen users/roles (see README Roadmap).
 - The .htaccess block carries a `# Last updated:` line; compare rules with `Htaccess::contains_rules()` / `normalize()`, never raw `strpos`.
 - Anything that rewrites .htaccess must respect `Pause::active()`.
