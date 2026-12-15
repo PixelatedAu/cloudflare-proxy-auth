@@ -353,11 +353,25 @@ final class View {
 		echo '<div class="notice inline ' . esc_attr( $classes[ $level ] ) . ' pxol-cert-notice"><p><strong>' . esc_html__( 'Connection from Cloudflare to this server:', 'pixelated-origin-lock' ) . '</strong> ' . esc_html( OriginCertificate::summary( $result ) ) . '</p>';
 		echo '<p>' . esc_html( OriginCertificate::advice( $result ) ) . '</p><p>';
 		echo DashboardLinks::html( DashboardLinks::SSL_TLS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		if ( ! in_array( $result['type'], array( OriginCertificate::CLOUDFLARE, OriginCertificate::PUBLIC ), true ) || 'good' !== $level ) {
+		if ( empty( $result['mismatch'] ) && ( ! in_array( $result['type'], array( OriginCertificate::CLOUDFLARE, OriginCertificate::PUBLIC ), true ) || 'good' !== $level ) ) {
 			echo ' &nbsp; ' . DashboardLinks::html( DashboardLinks::ORIGIN_CERTS ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		}
 		/* translators: %s: date and time */
-		echo '</p><p class="description">' . esc_html( sprintf( __( 'Checked %s. Checked again daily and whenever you press "Check now".', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $result['time'] ) ) ) . '</p></div>';
+		echo '</p><p class="description">' . esc_html( sprintf( __( 'Checked %s. Checked again daily and whenever you press "Check now".', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $result['time'] ) ) ) . '</p>';
+		$attempts = (array) ( $result['attempts'] ?? array() );
+		if ( $attempts ) {
+			echo '<details class="pxol-tech"><summary>' . esc_html__( 'Technical details', 'pixelated-origin-lock' ) . '</summary><ul>';
+			foreach ( $attempts as $attempt ) {
+				/* translators: 1: IP address, 2: certificate names or "no connection" */
+				echo '<li>' . esc_html( sprintf( __( 'Port 443 on %1$s: %2$s', 'pixelated-origin-lock' ), (string) ( $attempt['address'] ?? '' ), (string) ( $attempt['result'] ?? '' ) ) ) . '</li>';
+			}
+			if ( ! empty( $result['issuer'] ) && empty( $result['mismatch'] ) ) {
+				/* translators: %s: certificate issuer */
+				echo '<li>' . esc_html( sprintf( __( 'Issued by: %s', 'pixelated-origin-lock' ), (string) $result['issuer'] ) ) . '</li>';
+			}
+			echo '</ul></details>';
+		}
+		echo '</div>';
 	}
 
 	/**
