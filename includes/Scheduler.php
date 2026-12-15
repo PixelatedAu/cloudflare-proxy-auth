@@ -53,12 +53,16 @@ final class Scheduler {
 	}
 
 	/**
-	 * Re-check the origin certificate once a day (it may be renewed or expire).
+	 * Re-check the origin certificate and Cloudflare's SSL/TLS mode once a day.
 	 */
 	public static function check_certificate(): void {
 		$last = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
 		if ( ! $last || time() - (int) $last['time'] > DAY_IN_SECONDS - HOUR_IN_SECONDS ) {
 			\Pixelated\OriginLock\Cloudflare\OriginCertificate::check();
+		}
+		$mode = \Pixelated\OriginLock\Cloudflare\SslMode::last();
+		if ( ! $mode || time() - (int) $mode['time'] > DAY_IN_SECONDS - HOUR_IN_SECONDS ) {
+			\Pixelated\OriginLock\Cloudflare\SslMode::check();
 		}
 	}
 

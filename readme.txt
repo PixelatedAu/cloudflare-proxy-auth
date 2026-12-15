@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.5
+Stable tag: 0.3.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,6 +54,12 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.3.0 =
+* New: reads Cloudflare's SSL/TLS encryption mode (needs the optional Zone > Zone Settings > Read token permission, now included in the "Create the token" link). The dashboard notice states the real mode: "Full (strict)" shows as encrypted and verified; "Full", "Flexible" and "Off" explain the risk and, when the server's certificate already supports it, how to switch to "Full (strict)".
+* The connection check has a fifth, optional step for the SSL/TLS mode; a missing permission shows as a warning, not a failure.
+* The mode is checked on connecting, on "Check now", on "Run the check again" and daily, and appears in the dashboard widget for managers.
+* Existing tokens keep working. To see the mode, add Zone > Zone Settings > Read to the token in Cloudflare.
 
 = 0.2.5 =
 * "Confirm it from outside": removed the "Not confirmed" notice. The card still says where the address came from, and its guide to the 000 result covers a wrong address.

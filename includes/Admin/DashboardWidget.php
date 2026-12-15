@@ -132,6 +132,10 @@ final class DashboardWidget {
 		if ( $certificate ) {
 			$rows[ __( 'Origin certificate', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\OriginCertificate::summary( $certificate );
 		}
+		$ssl_mode = \Pixelated\OriginLock\Cloudflare\SslMode::last();
+		if ( $ssl_mode && '' !== (string) ( $ssl_mode['value'] ?? '' ) ) {
+			$rows[ __( 'Cloudflare SSL/TLS mode', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\SslMode::label( (string) $ssl_mode['value'] );
+		}
 
 		echo '<table class="widefat striped"><tbody>';
 		foreach ( $rows as $name => $value ) {
