@@ -28,6 +28,12 @@ final class Uninstaller {
 	 * Run from uninstall.php.
 	 */
 	public static function run(): void {
+		if ( MustUse::active() ) {
+			// A left-over copy in Plugins is being deleted while Origin Lock runs
+			// as a must-use plugin: WordPress removes its files, everything else stays.
+			Logger::log( Logger::INFO, Logger::CH_SYSTEM, 'A second copy of Origin Lock was deleted from the Plugins folder; the must-use copy keeps running with its settings.' );
+			return;
+		}
 		if ( ! self::user_may_uninstall() ) {
 			self::stop(
 				__( 'Only the people chosen to manage Origin Lock (Origin Lock > Settings > Who can manage this plugin) can delete it.', 'pixelated-origin-lock' ),
@@ -79,21 +85,6 @@ final class Uninstaller {
 					'# BEGIN ' . Rules::MARKER,
 					'# END ' . Rules::MARKER,
 					$e->getMessage()
-				)
-			);
-		}
-
-		// Must-use loader.
-		try {
-			if ( MuLoader::remove() ) {
-				$automatic[] = __( 'Remove the must-use loader that kept Origin Lock running (already done).', 'pixelated-origin-lock' );
-			}
-		} catch ( \Throwable $e ) {
-			$manual[] = self::step(
-				sprintf(
-					/* translators: %s: file path */
-					__( 'Delete %s (the loader that keeps Origin Lock running). WordPress could not delete it.', 'pixelated-origin-lock' ),
-					MuLoader::path()
 				)
 			);
 		}

@@ -65,7 +65,6 @@ final class Settings {
 			'access_roles'       => array(),
 			'access_users'       => array(),
 			'wizard_completed'   => false,
-			'mu_loader'          => false,
 		);
 	}
 
@@ -130,7 +129,6 @@ final class Settings {
 		$paused                  = (int) ( $input['paused_until'] ?? 0 );
 		$out['paused_until']     = $paused > 0 || Pause::INDEFINITE === $paused ? $paused : 0;
 		$out['wizard_completed'] = ! empty( $input['wizard_completed'] );
-		$out['mu_loader']        = ! empty( $input['mu_loader'] );
 
 		$days                      = (int) ( $input['log_retention_days'] ?? $defaults['log_retention_days'] );
 		$out['log_retention_days'] = max( 1, min( 3650, $days ) );

@@ -93,7 +93,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<?php submit_button( __( 'Save access settings', 'pixelated-origin-lock' ) ); ?>
 	</form>
 </div>
-	<?php View::mu_loader_card(); ?>
+	<?php View::must_use_card(); ?>
 <?php endif; ?>
 
 <?php if ( 'alerts' === $pxol_tab ) : ?>

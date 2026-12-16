@@ -299,7 +299,7 @@ final class Abilities {
 			'zone'                 => (string) $settings['cf_zone_name'],
 			'blocked_last_24h'     => Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ),
 			'htaccess_rules'       => (bool) Htaccess::status()['has_block'],
-			'kept_running'         => MuLoader::installed(),
+			'must_use'             => MustUse::active(),
 			'ip_list_date'         => (string) IpRanges::current()['date'],
 			'connection'           => array(
 				'summary'        => $assess ? $assess['summary'] : ( $cert ? OriginCertificate::summary( $cert ) : null ),
@@ -483,9 +483,9 @@ final class Abilities {
 				'zone'                 => array( 'type' => 'string' ),
 				'blocked_last_24h'     => array( 'type' => 'integer' ),
 				'htaccess_rules'       => array( 'type' => 'boolean' ),
-				'kept_running'         => array(
+				'must_use'             => array(
 					'type'        => 'boolean',
-					'description' => __( 'True when the must-use loader keeps the plugin running even if it is deactivated.', 'pixelated-origin-lock' ),
+					'description' => __( 'True when the plugin is installed as a must-use plugin, so it cannot be deactivated from the Plugins screen.', 'pixelated-origin-lock' ),
 				),
 				'ip_list_date'         => array( 'type' => 'string' ),
 				'connection'           => array(

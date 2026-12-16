@@ -19,7 +19,7 @@ use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
-use Pixelated\OriginLock\MuLoader;
+use Pixelated\OriginLock\MustUse;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Scheduler;
@@ -57,7 +57,7 @@ final class Actions {
 		'pxol_wizard'           => 'wizard',
 		'pxol_pause'            => 'pause',
 		'pxol_resume'           => 'resume',
-		'pxol_mu_loader'        => 'mu_loader',
+		'pxol_must_use'         => 'must_use',
 	);
 
 	/**
@@ -430,17 +430,23 @@ final class Actions {
 	}
 
 	/**
-	 * Turn the must-use loader on or off.
+	 * Install as a must-use plugin, or move back to Plugins.
+	 *
+	 * @throws OriginLockException When the move cannot be done.
 	 */
-	private static function mu_loader(): void {
-		$on = ! empty( $_POST['pxol_on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		MuLoader::set( $on );
-		Notices::flash(
-			'success',
-			$on
-				? __( 'Origin Lock will keep running even if it is deactivated without its own deactivation step.', 'pixelated-origin-lock' )
-				: __( 'The must-use loader was removed. Deactivating Origin Lock now switches it off, as usual.', 'pixelated-origin-lock' )
-		);
+	private static function must_use(): void {
+		$to = isset( $_POST['pxol_to'] ) ? sanitize_key( wp_unslash( $_POST['pxol_to'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		if ( 'mu' === $to ) {
+			MustUse::move_to_mu();
+			Notices::flash( 'success', __( 'Origin Lock is now a must-use plugin. It no longer appears on the Plugins screen with Deactivate or Delete buttons; find it under Plugins > Must-Use.', 'pixelated-origin-lock' ) );
+			return;
+		}
+		if ( 'plugins' === $to ) {
+			MustUse::move_to_plugins();
+			Notices::flash( 'success', __( 'Origin Lock is back on the Plugins screen and active.', 'pixelated-origin-lock' ) );
+			return;
+		}
+		throw new OriginLockException( 'invalid_request' );
 	}
 
 	/**
@@ -530,7 +536,7 @@ final class Actions {
 		$allowed = array_keys( Settings::defaults() );
 		$out     = array();
 		foreach ( $declared as $field ) {
-			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until', 'mu_loader' ), true ) ) {
+			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until' ), true ) ) {
 				continue;
 			}
 			$value = $posted[ $field ] ?? null;

@@ -53,7 +53,7 @@ final class Plugin {
 	public static function admin_init(): void {
 		Schema::maybe_upgrade();
 		Scheduler::schedule();
-		MuLoader::maintain();
+		MustUse::maintain();
 
 		// The emergency switch also removes the .htaccess rules, so the site is reachable again.
 		if ( Guard::bypassed() && Htaccess::status()['has_block'] ) {

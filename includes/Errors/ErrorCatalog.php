@@ -513,44 +513,59 @@ final class ErrorCatalog {
 			),
 			'mu_dir_not_writable'          => array(
 				'severity'    => 'error',
-				'title'       => __( 'The must-use plugins folder cannot be written', 'pixelated-origin-lock' ),
-				'explanation' => __( 'To keep Origin Lock running even if it is deactivated, the plugin puts a small loader file in {dir}, but WordPress cannot create or write to that folder.', 'pixelated-origin-lock' ),
+				'title'       => __( 'WordPress cannot write to the plugins folders', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Moving Origin Lock copies its folder and then removes the old one, but WordPress cannot write to {dir}. Nothing was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Ask your host to make the folder writable by WordPress (or create it), then try again.', 'pixelated-origin-lock' ),
-					__( 'Everything else works without the loader; it only adds protection against Origin Lock being switched off behind your back.', 'pixelated-origin-lock' ),
+					__( 'Ask your host to make the folder writable by WordPress (or to create it), then try again.', 'pixelated-origin-lock' ),
 				),
 			),
-			'mu_write_failed'              => array(
+			'mu_symlinked'                 => array(
 				'severity'    => 'error',
-				'title'       => __( 'The must-use loader could not be saved', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The plugin tried to write {file}, but the file was not saved as expected.', 'pixelated-origin-lock' ),
+				'title'       => __( 'Origin Lock is installed through a link, so it cannot be moved', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin folder {dir} is a symbolic link (common on development and managed setups). Moving it would remove the link, not the plugin. Nothing was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Check that there is disk space and that WordPress can write to the must-use plugins folder, then try again.', 'pixelated-origin-lock' ),
+					__( 'Install the plugin from its zip file instead of a link, or copy it into the must-use plugins folder yourself.', 'pixelated-origin-lock' ),
 				),
 			),
-			'mu_loader_write_failed'       => array(
-				'severity'    => 'warning',
-				'title'       => __( 'The loader that keeps Origin Lock running is missing', 'pixelated-origin-lock' ),
-				'explanation' => __( '"Keep Origin Lock running" is on, but the loader file in the must-use plugins folder is missing or out of date, and the plugin could not write it.', 'pixelated-origin-lock' ),
+			'mu_target_exists'             => array(
+				'severity'    => 'error',
+				'title'       => __( 'Something else is already in the way', 'pixelated-origin-lock' ),
+				'explanation' => __( '{dir} already exists and is not a copy of Origin Lock, so the plugin will not overwrite it. Nothing was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Make the must-use plugins folder writable by WordPress, then open Origin Lock > Settings > Access and turn the setting on again.', 'pixelated-origin-lock' ),
+					__( 'Check what it is. If it is not needed, remove or rename it, then try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_copy_failed'               => array(
+				'severity'    => 'error',
+				'title'       => __( 'Origin Lock could not be copied', 'pixelated-origin-lock' ),
+				'explanation' => __( 'While moving, a file could not be copied or the copy did not match the original. The copy was removed and nothing else was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check that there is disk space and that WordPress can write to the plugins folders, then try again.', 'pixelated-origin-lock' ),
 				),
 			),
 			'mu_remove_failed'             => array(
 				'severity'    => 'error',
 				'title'       => __( 'The must-use loader could not be removed', 'pixelated-origin-lock' ),
-				'explanation' => __( 'WordPress could not delete {file}. While it is there, it starts Origin Lock on every request, even if the plugin is deactivated.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'WordPress could not delete {file}, so Origin Lock stays a must-use plugin. Nothing else was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Delete the file by hand (with your host\'s file manager or FTP), or ask your host to.', 'pixelated-origin-lock' ),
+					__( 'Ask your host to make the must-use plugins folder writable by WordPress, then try again.', 'pixelated-origin-lock' ),
 				),
 			),
-			'mu_loader_running_inactive'   => array(
-				'severity'    => 'warning',
-				'title'       => __( 'Origin Lock was deactivated, but is still running', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The plugin was switched off without going through its own deactivation (for example by another plugin, a database change or a host tool). Because "Keep Origin Lock running" is on, its must-use loader kept it running, so the site is still protected.', 'pixelated-origin-lock' ),
+			'mu_activate_failed'           => array(
+				'severity'    => 'error',
+				'title'       => __( 'Origin Lock could not be activated in Plugins', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin was copied back to the Plugins folder, but WordPress would not activate it, so it stays a must-use plugin. WordPress said: {detail}', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'If you did not mean to switch it off, activate it again on the Plugins screen.', 'pixelated-origin-lock' ),
-					__( 'If you did, turn off "Keep Origin Lock running" in Origin Lock > Settings > Access first, then deactivate it.', 'pixelated-origin-lock' ),
+					__( 'Fix what WordPress reported, then try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_duplicate_copy'            => array(
+				'severity'    => 'info',
+				'title'       => __( 'There is a second copy of Origin Lock in Plugins', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Origin Lock runs as a must-use plugin (version {running_version}), and another copy (version {version}) is in the Plugins folder. Only the must-use copy runs.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'If you uploaded it to update Origin Lock, press "Move back to Plugins" in Origin Lock > Settings > Access to switch to it.', 'pixelated-origin-lock' ),
+					__( 'If it is left over, delete it on the Plugins screen. Your settings are kept.', 'pixelated-origin-lock' ),
 				),
 			),
 			'multisite_unsupported'        => array(

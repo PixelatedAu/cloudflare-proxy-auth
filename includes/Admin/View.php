@@ -17,7 +17,7 @@ use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\KeyManager;
-use Pixelated\OriginLock\MuLoader;
+use Pixelated\OriginLock\MustUse;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Scheduler;
 use Pixelated\OriginLock\Settings;
@@ -378,26 +378,27 @@ final class View {
 	}
 
 	/**
-	 * "Keep Origin Lock running": the optional must-use loader.
+	 * "Install as a must-use plugin" card on the Access tab.
 	 */
-	public static function mu_loader_card(): void {
+	public static function must_use_card(): void {
 		$settings   = Settings::all();
-		$on         = MuLoader::enabled() && MuLoader::installed();
 		$restricted = $settings['access_roles'] || $settings['access_users'];
-		echo '<div class="pxol-card"><h2>' . esc_html__( 'Keep Origin Lock running', 'pixelated-origin-lock' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Adds a small loader file to the must-use plugins folder. It starts Origin Lock on every request, even if the plugin is switched off without going through its own deactivation: by another plugin, a database change or a host tool. WordPress does not offer a Deactivate button for must-use plugins.', 'pixelated-origin-lock' ) . '</p>';
-		echo '<p>' . esc_html__( 'The people who manage Origin Lock can still turn it off: deactivating it on the Plugins screen removes the loader too (and activating it again puts the loader back). If the plugin\'s own files are deleted, the loader does nothing, but any .htaccess rules stay in place.', 'pixelated-origin-lock' ) . '</p>';
-		if ( $restricted && ! $on ) {
-			echo '<p><span class="pxol-badge pxol-badge-good">' . esc_html__( 'Recommended', 'pixelated-origin-lock' ) . '</span> ' . esc_html__( 'You have chosen who can manage Origin Lock, so this stops other administrators from switching it off another way.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<div class="pxol-card"><h2>' . esc_html__( 'Install as a must-use plugin', 'pixelated-origin-lock' ) . '</h2>';
+		if ( MustUse::active() ) {
+			echo '<p><span class="pxol-badge pxol-badge-good">' . esc_html__( 'Installed as a must-use plugin', 'pixelated-origin-lock' ) . '</span></p>';
+			echo '<p>' . esc_html__( 'WordPress always runs Origin Lock, and the Plugins screen lists it under Must-Use, with no Deactivate or Delete buttons.', 'pixelated-origin-lock' ) . '</p>';
+			echo '<p>' . esc_html__( 'Move it back to update it (WordPress does not update must-use plugins), to deactivate it or to delete it. It is activated straight away, so protection carries on. If you have already uploaded a newer version to Plugins, that copy is used.', 'pixelated-origin-lock' ) . '</p>';
+			echo '<p class="description">' . esc_html( sprintf( /* translators: %s: folder path */ __( 'Folder: %s', 'pixelated-origin-lock' ), MustUse::mu_copy() ) ) . '</p><p>';
+			self::button( 'pxol_must_use', __( 'Move back to Plugins', 'pixelated-origin-lock' ), 'secondary', array( 'pxol_to' => 'plugins' ) );
+		} else {
+			echo '<p>' . esc_html__( 'Moves Origin Lock into the must-use plugins folder. WordPress always runs must-use plugins and shows no Deactivate or Delete buttons for them, so nobody can switch Origin Lock off from the Plugins screen. Protection carries on during the move.', 'pixelated-origin-lock' ) . '</p>';
+			echo '<p>' . esc_html__( 'WordPress does not update must-use plugins. To update Origin Lock, move it back to Plugins here first (or upload the new version, then press "Move back to Plugins"), and move it again afterwards.', 'pixelated-origin-lock' ) . '</p>';
+			if ( $restricted ) {
+				echo '<p><span class="pxol-badge pxol-badge-good">' . esc_html__( 'Recommended', 'pixelated-origin-lock' ) . '</span> ' . esc_html__( 'You have chosen who can manage Origin Lock, so this also stops other administrators from deactivating it.', 'pixelated-origin-lock' ) . '</p>';
+			}
+			echo '<p>';
+			self::button( 'pxol_must_use', __( 'Move to must-use plugins', 'pixelated-origin-lock' ), 'primary', array( 'pxol_to' => 'mu' ), true );
 		}
-		echo '<table class="widefat striped pxol-table"><tbody><tr><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th><td>' . esc_html( $on ? __( 'On', 'pixelated-origin-lock' ) : __( 'Off', 'pixelated-origin-lock' ) ) . '</td></tr>';
-		echo '<tr><th>' . esc_html__( 'Loader file', 'pixelated-origin-lock' ) . '</th><td><code>' . esc_html( MuLoader::path() ) . '</code></td></tr></tbody></table><p>';
-		self::button(
-			'pxol_mu_loader',
-			$on ? __( 'Turn off', 'pixelated-origin-lock' ) : __( 'Turn on', 'pixelated-origin-lock' ),
-			$on ? 'secondary' : 'primary',
-			$on ? array() : array( 'pxol_on' => '1' )
-		);
 		echo '</p></div>';
 	}
 

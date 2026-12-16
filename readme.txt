@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -52,7 +52,7 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 
 = Can another administrator switch it off? =
 
-If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages, and the plugin refuses deactivation and deletion by them. For extra safety, turn on "Keep Origin Lock running" on the same tab: a small must-use loader then starts the plugin even if it is switched off some other way, such as by another plugin or a database change. The people who manage it can still deactivate it normally, which removes the loader.
+If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages, and the plugin refuses deactivation and deletion by them. For extra safety, press "Move to must-use plugins" on the same tab: WordPress then always runs Origin Lock and offers no Deactivate or Delete buttons for it. The people who manage it can press "Move back to Plugins" at any time, for example to update it.
 
 = Can an AI assistant check or manage it? =
 
@@ -63,6 +63,10 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.6.0 =
+* Changed: "Keep Origin Lock running" is replaced by "Move to must-use plugins" (Settings > Access), which moves the plugin itself into the must-use plugins folder, and "Move back to Plugins", which moves it back and activates it. When moving back, a newer copy already uploaded to Plugins is used. The 0.5.0 loader file is removed automatically.
+* A notice appears if a second copy of Origin Lock is uploaded to Plugins while it runs as a must-use plugin. Deleting that copy keeps your settings.
 
 = 0.5.0 =
 * New: "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.
