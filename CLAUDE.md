@@ -18,6 +18,6 @@ Tests live in `tests/` as `*Test.php`, extend `Tests\TestCase` (HTTP is mocked t
 - Never enable blocking without a verified path through Cloudflare (`Configurator::apply`), and never write .htaccess without a backup and self-test.
 - Opt-in error reporting is a future phase; it should hook `pxol_unexpected_error`.
 - Abilities API (MCP) support lives in `Abilities` and is registered only when `wp_register_ability()` exists. New user-facing actions should get an ability too, with the plugin's own permission check (`Access::current_user_can()`) and accurate `readonly`/`destructive` annotations.
-- Future phase: an optional mu-plugins loader for sites that restrict plugin access to chosen users/roles (see README Roadmap).
+- The optional must-use loader lives in `MuLoader` (setting `mu_loader`). A manager's deactivation removes it; it only ever removes its own file (marker check). Tests write it to a temp folder (`MuLoader::$dir_override`).
 - The .htaccess block carries a `# Last updated:` line; compare rules with `Htaccess::contains_rules()` / `normalize()`, never raw `strpos`.
 - Anything that rewrites .htaccess must respect `Pause::active()`.

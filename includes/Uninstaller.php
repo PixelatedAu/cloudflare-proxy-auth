@@ -83,6 +83,21 @@ final class Uninstaller {
 			);
 		}
 
+		// Must-use loader.
+		try {
+			if ( MuLoader::remove() ) {
+				$automatic[] = __( 'Remove the must-use loader that kept Origin Lock running (already done).', 'pixelated-origin-lock' );
+			}
+		} catch ( \Throwable $e ) {
+			$manual[] = self::step(
+				sprintf(
+					/* translators: %s: file path */
+					__( 'Delete %s (the loader that keeps Origin Lock running). WordPress could not delete it.', 'pixelated-origin-lock' ),
+					MuLoader::path()
+				)
+			);
+		}
+
 		// Cloudflare.
 		$header = (string) $settings['header_name'];
 		if ( Settings::KEY_SOURCE_API === $settings['key_source'] && ApiClient::has_token() ) {

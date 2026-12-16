@@ -46,6 +46,7 @@ final class ErrorCatalog {
 			),
 			'severity'    => $entry['severity'],
 			'link'        => (string) ( $entry['link'] ?? '' ),
+			'recheck'     => ! empty( $entry['recheck'] ),
 			'technical'   => self::technical( $context ),
 		);
 	}
@@ -66,6 +67,7 @@ final class ErrorCatalog {
 			'visible' => __( 'Domains this token can see', 'pixelated-origin-lock' ),
 			'host'    => __( 'Host', 'pixelated-origin-lock' ),
 			'file'    => __( 'File', 'pixelated-origin-lock' ),
+			'dir'     => __( 'Folder', 'pixelated-origin-lock' ),
 		);
 		$out    = array();
 		foreach ( $labels as $key => $label ) {
@@ -312,20 +314,22 @@ final class ErrorCatalog {
 			// Detection.
 			'not_behind_cloudflare'        => array(
 				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS,
+				'recheck'     => true,
 				'severity'    => 'warning',
 				'title'       => __( 'This site does not appear to be behind Cloudflare', 'pixelated-origin-lock' ),
 				'explanation' => __( 'None of the checks found Cloudflare in front of this site: requests have no Cloudflare headers and the domain does not resolve to Cloudflare. If you turn blocking on now, everyone (including you) will be blocked.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'In the Cloudflare dashboard, open DNS and make sure the records for this site show an orange cloud ("Proxied").', 'pixelated-origin-lock' ),
-					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours) and run detection again.', 'pixelated-origin-lock' ),
+					__( 'If you have just changed nameservers, wait for the change to take effect (up to 24 hours), then press "Validate your changes".', 'pixelated-origin-lock' ),
 				),
 			),
 			'detection_inconclusive'       => array(
+				'recheck'     => true,
 				'severity'    => 'info',
 				'title'       => __( 'Some checks could not be completed', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The plugin could not run every automatic check ({detail}). It will rely on the checks that did work, plus what you confirm in setup.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Open this page through your normal domain (through Cloudflare), then run detection again.', 'pixelated-origin-lock' ),
+					__( 'Open this page through your normal domain (through Cloudflare), then press "Validate your changes".', 'pixelated-origin-lock' ),
 				),
 			),
 			'server_ip_not_found'          => array(
@@ -505,6 +509,48 @@ final class ErrorCatalog {
 				'explanation' => __( 'The access list you chose does not include you, so you would lose access to these settings as soon as you saved.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Add yourself, or one of your roles, to the allowed list.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_dir_not_writable'          => array(
+				'severity'    => 'error',
+				'title'       => __( 'The must-use plugins folder cannot be written', 'pixelated-origin-lock' ),
+				'explanation' => __( 'To keep Origin Lock running even if it is deactivated, the plugin puts a small loader file in {dir}, but WordPress cannot create or write to that folder.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask your host to make the folder writable by WordPress (or create it), then try again.', 'pixelated-origin-lock' ),
+					__( 'Everything else works without the loader; it only adds protection against Origin Lock being switched off behind your back.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_write_failed'              => array(
+				'severity'    => 'error',
+				'title'       => __( 'The must-use loader could not be saved', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin tried to write {file}, but the file was not saved as expected.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check that there is disk space and that WordPress can write to the must-use plugins folder, then try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_loader_write_failed'       => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The loader that keeps Origin Lock running is missing', 'pixelated-origin-lock' ),
+				'explanation' => __( '"Keep Origin Lock running" is on, but the loader file in the must-use plugins folder is missing or out of date, and the plugin could not write it.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Make the must-use plugins folder writable by WordPress, then open Origin Lock > Settings > Access and turn the setting on again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_remove_failed'             => array(
+				'severity'    => 'error',
+				'title'       => __( 'The must-use loader could not be removed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'WordPress could not delete {file}. While it is there, it starts Origin Lock on every request, even if the plugin is deactivated.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Delete the file by hand (with your host\'s file manager or FTP), or ask your host to.', 'pixelated-origin-lock' ),
+				),
+			),
+			'mu_loader_running_inactive'   => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Origin Lock was deactivated, but is still running', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin was switched off without going through its own deactivation (for example by another plugin, a database change or a host tool). Because "Keep Origin Lock running" is on, its must-use loader kept it running, so the site is still protected.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'If you did not mean to switch it off, activate it again on the Plugins screen.', 'pixelated-origin-lock' ),
+					__( 'If you did, turn off "Keep Origin Lock running" in Origin Lock > Settings > Access first, then deactivate it.', 'pixelated-origin-lock' ),
 				),
 			),
 			'multisite_unsupported'        => array(

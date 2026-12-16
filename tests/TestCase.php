@@ -53,6 +53,7 @@ abstract class TestCase extends WP_UnitTestCase {
 			'error'     => 'not in tests',
 		);
 		Htaccess::$path_override                                    = sys_get_temp_dir() . '/pxol-test-' . wp_generate_password( 8, false ) . '.htaccess';
+		\Pixelated\OriginLock\MuLoader::$dir_override               = sys_get_temp_dir() . '/pxol-mu-' . wp_generate_password( 8, false );
 		$_SERVER['SERVER_SOFTWARE']                                 = 'Apache/2.4.58 (Ubuntu)';
 		unset( $_SERVER['LSWS_EDITION'] );
 	}
@@ -68,6 +69,12 @@ abstract class TestCase extends WP_UnitTestCase {
 			unlink( Htaccess::$path_override );
 		}
 		Htaccess::$path_override = null;
+		$mu_dir                  = \Pixelated\OriginLock\MuLoader::$dir_override;
+		if ( $mu_dir && is_dir( $mu_dir ) ) {
+			array_map( 'unlink', (array) glob( $mu_dir . '/{,.}*.{php,tmp}', GLOB_BRACE ) );
+			rmdir( $mu_dir );
+		}
+		\Pixelated\OriginLock\MuLoader::$dir_override = null;
 		parent::tear_down();
 	}
 

@@ -125,7 +125,7 @@ $pxol_modes     = array(
 
 		<h2><?php esc_html_e( 'Checks', 'pixelated-origin-lock' ); ?></h2>
 		<?php View::detection_summary( $pxol_detection ); ?>
-		<p><?php View::button( 'pxol_detect', __( 'Check now', 'pixelated-origin-lock' ) ); ?></p>
+		<p><?php View::check_now_button(); ?></p>
 	</div>
 </div>
 
