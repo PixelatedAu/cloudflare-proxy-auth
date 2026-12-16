@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -63,6 +63,9 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.6.1 =
+* Fixed: the icon on "Validate your changes" (and other buttons with icons) could disappear when another plugin or the theme coloured WordPress icons. Button icons now always use the button's text colour.
 
 = 0.6.0 =
 * Changed: "Keep Origin Lock running" and its must-use loader are removed (the loader is deleted automatically). Origin Lock stays an ordinary plugin, so it updates as usual.
