@@ -64,7 +64,7 @@ class AbilitiesTest extends TestCase {
 	 */
 	public function test_registered() {
 		$this->assertTrue( wp_has_ability_category( Abilities::CATEGORY ) );
-		foreach ( array( Abilities::GET_STATUS, Abilities::RUN_CHECKS, Abilities::GET_LOG, Abilities::PAUSE, Abilities::RESUME, Abilities::ROTATE_KEY ) as $name ) {
+		foreach ( array( Abilities::GET_STATUS, Abilities::RUN_CHECKS, Abilities::GET_LOG, Abilities::PAUSE, Abilities::RESUME, Abilities::ROTATE_KEY, Abilities::AUTO_UPDATES ) as $name ) {
 			$ability = wp_get_ability( $name );
 			$this->assertNotNull( $ability, $name );
 			$this->assertSame( Abilities::CATEGORY, $ability->get_category() );
@@ -196,5 +196,23 @@ class AbilitiesTest extends TestCase {
 		$this->assertIsArray( $result, $result instanceof \WP_Error ? $result->get_error_message() : '' );
 		$this->assertNotSame( $old, KeyManager::active() );
 		$this->assertNotNull( $result['key']['last_rotated'] );
+	}
+
+	/**
+	 * Automatic updates can be turned on and off, and show in the status.
+	 */
+	public function test_set_auto_updates() {
+		add_filter( 'automatic_updater_disabled', '__return_false', 99 );
+		$status = $this->run_ability( Abilities::AUTO_UPDATES, array( 'enabled' => true ) );
+		$this->assertTrue( $status['auto_updates'] );
+		$this->assertSame( 'administrators', $status['managed_by'] );
+		$status = $this->run_ability( Abilities::AUTO_UPDATES, array( 'enabled' => false ) );
+		$this->assertFalse( $status['auto_updates'] );
+
+		add_filter( 'automatic_updater_disabled', '__return_true', 100 );
+		$result = $this->run_ability( Abilities::AUTO_UPDATES, array( 'enabled' => true ) );
+		$this->assertWPError( $result );
+		$this->assertSame( 'pxol_auto_updates_unavailable', $result->get_error_code() );
+		$this->assertNull( $this->run_ability( Abilities::GET_STATUS )['auto_updates'] );
 	}
 }

@@ -511,46 +511,30 @@ final class ErrorCatalog {
 					__( 'Add yourself, or one of your roles, to the allowed list.', 'pixelated-origin-lock' ),
 				),
 			),
-			'mu_dir_not_writable'          => array(
-				'severity'    => 'error',
-				'title'       => __( 'The must-use plugins folder cannot be written', 'pixelated-origin-lock' ),
-				'explanation' => __( 'To keep Origin Lock running even if it is deactivated, the plugin puts a small loader file in {dir}, but WordPress cannot create or write to that folder.', 'pixelated-origin-lock' ),
-				'fix'         => array(
-					__( 'Ask your host to make the folder writable by WordPress (or create it), then try again.', 'pixelated-origin-lock' ),
-					__( 'Everything else works without the loader; it only adds protection against Origin Lock being switched off behind your back.', 'pixelated-origin-lock' ),
-				),
-			),
-			'mu_write_failed'              => array(
-				'severity'    => 'error',
-				'title'       => __( 'The must-use loader could not be saved', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The plugin tried to write {file}, but the file was not saved as expected.', 'pixelated-origin-lock' ),
-				'fix'         => array(
-					__( 'Check that there is disk space and that WordPress can write to the must-use plugins folder, then try again.', 'pixelated-origin-lock' ),
-				),
-			),
-			'mu_loader_write_failed'       => array(
-				'severity'    => 'warning',
-				'title'       => __( 'The loader that keeps Origin Lock running is missing', 'pixelated-origin-lock' ),
-				'explanation' => __( '"Keep Origin Lock running" is on, but the loader file in the must-use plugins folder is missing or out of date, and the plugin could not write it.', 'pixelated-origin-lock' ),
-				'fix'         => array(
-					__( 'Make the must-use plugins folder writable by WordPress, then open Origin Lock > Settings > Access and turn the setting on again.', 'pixelated-origin-lock' ),
-				),
-			),
 			'mu_remove_failed'             => array(
 				'severity'    => 'error',
-				'title'       => __( 'The must-use loader could not be removed', 'pixelated-origin-lock' ),
-				'explanation' => __( 'WordPress could not delete {file}. While it is there, it starts Origin Lock on every request, even if the plugin is deactivated.', 'pixelated-origin-lock' ),
+				'title'       => __( 'The old must-use loader could not be removed', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Version 0.5.0 could add a loader file that kept Origin Lock running. It is no longer used, but WordPress could not delete {file}. While it is there, it starts Origin Lock on every request, even if the plugin is deactivated.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Delete the file by hand (with your host\'s file manager or FTP), or ask your host to.', 'pixelated-origin-lock' ),
 				),
 			),
-			'mu_loader_running_inactive'   => array(
-				'severity'    => 'warning',
-				'title'       => __( 'Origin Lock was deactivated, but is still running', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The plugin was switched off without going through its own deactivation (for example by another plugin, a database change or a host tool). Because "Keep Origin Lock running" is on, its must-use loader kept it running, so the site is still protected.', 'pixelated-origin-lock' ),
+			'managed_by_others'            => array(
+				'severity'    => 'error',
+				'title'       => __( 'Only the people who manage Origin Lock can do this', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Origin Lock for Cloudflare can only be deactivated, updated, replaced or edited by {managers}.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'If you did not mean to switch it off, activate it again on the Plugins screen.', 'pixelated-origin-lock' ),
-					__( 'If you did, turn off "Keep Origin Lock running" in Origin Lock > Settings > Access first, then deactivate it.', 'pixelated-origin-lock' ),
+					__( 'Ask one of them to do it.', 'pixelated-origin-lock' ),
+					__( 'To keep it up to date without them, they can turn on automatic updates in Origin Lock > Settings > Access.', 'pixelated-origin-lock' ),
+				),
+			),
+			'auto_updates_unavailable'     => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Automatic updates are turned off on this site', 'pixelated-origin-lock' ),
+				'explanation' => __( 'WordPress is set not to update plugins automatically, so automatic updates cannot be turned on for Origin Lock. This is usually done by the host or by a setting in wp-config.php (such as AUTOMATIC_UPDATER_DISABLED).', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask your host, or whoever looks after wp-config.php, whether plugin automatic updates can be allowed.', 'pixelated-origin-lock' ),
+					__( 'Otherwise, keep an eye on the Plugins screen and update Origin Lock yourself when a new version is available.', 'pixelated-origin-lock' ),
 				),
 			),
 			'multisite_unsupported'        => array(

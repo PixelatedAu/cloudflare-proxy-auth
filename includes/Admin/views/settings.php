@@ -92,8 +92,11 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<?php View::access_fields(); ?>
 		<?php submit_button( __( 'Save access settings', 'pixelated-origin-lock' ) ); ?>
 	</form>
+	<h3><?php esc_html_e( 'What other administrators see', 'pixelated-origin-lock' ); ?></h3>
+	<p><?php esc_html_e( 'Origin Lock stays on their Plugins screen, with "Managed by" and the names of the people and roles chosen here in place of its links. Names come from the first and last name in each profile; login usernames are never shown. They cannot deactivate, update, replace or edit it, or change its automatic updates. Automatic updates still run.', 'pixelated-origin-lock' ); ?></p>
+	<p class="description"><?php esc_html_e( 'This works inside WordPress. Someone with access to the server\'s files, the database or WP-CLI can still change the plugin. Keeping the .htaccess rules when the plugin is deactivated (Settings > Deactivation) keeps the site protected even then.', 'pixelated-origin-lock' ); ?></p>
 </div>
-	<?php View::mu_loader_card(); ?>
+	<?php View::auto_updates_card(); ?>
 <?php endif; ?>
 
 <?php if ( 'alerts' === $pxol_tab ) : ?>

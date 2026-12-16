@@ -34,6 +34,7 @@ final class Admin {
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
 		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
+		PluginsScreen::register();
 		Actions::register();
 		DashboardWidget::register();
 	}
@@ -133,9 +134,8 @@ final class Admin {
 	 */
 	public static function action_links( $links ) {
 		if ( ! Access::current_user_can() ) {
-			// People who cannot manage the plugin cannot deactivate it either (see Lifecycle).
-			unset( $links['deactivate'] );
-			return $links;
+			// People who cannot manage the plugin cannot deactivate it either (see Access::protect_plugin()).
+			return PluginsScreen::managed_by_links( $links );
 		}
 		$label = Settings::get( 'wizard_completed' ) ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
 		$page  = Settings::get( 'wizard_completed' ) ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;

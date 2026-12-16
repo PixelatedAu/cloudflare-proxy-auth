@@ -37,13 +37,6 @@ final class Lifecycle {
 		Settings::update( array() );
 		Scheduler::schedule();
 		Configurator::refresh_htaccess();
-		if ( MuLoader::enabled() ) {
-			try {
-				MuLoader::install();
-			} catch ( Errors\OriginLockException $e ) {
-				Notices::add( 'mu_loader_write_failed', $e->context() );
-			}
-		}
 		Logger::log( Logger::INFO, Logger::CH_SYSTEM, 'Plugin activated.', array( 'version' => VERSION ) );
 	}
 
@@ -55,8 +48,7 @@ final class Lifecycle {
 		self::guard_access();
 		Pause::clear();
 
-		// A deliberate deactivation really switches the plugin off. The
-		// setting is kept, so activating again puts the loader back.
+		// A loader left by 0.5.0 would keep the plugin running.
 		try {
 			MuLoader::remove();
 		} catch ( Errors\OriginLockException $e ) {
