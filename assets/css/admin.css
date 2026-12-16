@@ -16,6 +16,8 @@
 .pxol-hint-actions .pxol-inline{margin:0}
 .pxol-wrap .button.pxol-icon-button{display:inline-flex;align-items:center;gap:4px}
 .pxol-wrap .pxol-icon-button .dashicons{font-size:18px;width:18px;height:18px;line-height:1}
+/* The icon always takes the button's text colour, even if another plugin or the theme colours dashicons. */
+.pxol-wrap .button.pxol-icon-button .dashicons,.pxol-wrap .button.pxol-icon-button .dashicons::before{color:inherit!important}
 .pxol-table th{width:40%;font-weight:600}
 .pxol-badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;background:#dcdcde;color:#1d2327}
 .pxol-badge-good{background:#d1f2d9;color:#0a5c1f}
