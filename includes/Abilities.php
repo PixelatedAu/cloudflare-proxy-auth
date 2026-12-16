@@ -2,8 +2,8 @@
 /**
  * WordPress Abilities API (WordPress 6.9+): lets AI assistants and other
  * clients (through the WordPress MCP Adapter or the REST API) read the
- * plugin's status and logs, run its checks, pause or resume blocking, and
- * rotate the key. Only people allowed to manage the plugin can use them.
+ * plugin's status and logs, run its checks, pause or resume blocking,
+ * rotate the key and turn automatic updates on or off. Only people allowed to manage the plugin can use them.
  *
  * @package Pixelated\OriginLock
  */
@@ -24,12 +24,13 @@ final class Abilities {
 
 	public const CATEGORY = 'pixelated-origin-lock';
 
-	public const GET_STATUS = 'pixelated-origin-lock/get-status';
-	public const RUN_CHECKS = 'pixelated-origin-lock/run-checks';
-	public const GET_LOG    = 'pixelated-origin-lock/get-log';
-	public const PAUSE      = 'pixelated-origin-lock/pause';
-	public const RESUME     = 'pixelated-origin-lock/resume';
-	public const ROTATE_KEY = 'pixelated-origin-lock/rotate-key';
+	public const GET_STATUS   = 'pixelated-origin-lock/get-status';
+	public const RUN_CHECKS   = 'pixelated-origin-lock/run-checks';
+	public const GET_LOG      = 'pixelated-origin-lock/get-log';
+	public const PAUSE        = 'pixelated-origin-lock/pause';
+	public const RESUME       = 'pixelated-origin-lock/resume';
+	public const ROTATE_KEY   = 'pixelated-origin-lock/rotate-key';
+	public const AUTO_UPDATES = 'pixelated-origin-lock/set-auto-updates';
 
 	/**
 	 * Hook in, only where WordPress has the Abilities API.
@@ -227,6 +228,32 @@ final class Abilities {
 				),
 			)
 		);
+
+		self::add(
+			self::AUTO_UPDATES,
+			array(
+				'label'            => __( 'Turn Origin Lock automatic updates on or off', 'pixelated-origin-lock' ),
+				'description'      => __( 'Sets whether WordPress installs new versions of Origin Lock by itself. Recommended on: when only chosen people manage Origin Lock, other administrators cannot update it. Fails if the site does not allow automatic plugin updates.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'set_auto_updates' ),
+				'input_schema'     => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'enabled' => array(
+							'type'        => 'boolean',
+							'description' => __( 'True to update automatically, false to update by hand.', 'pixelated-origin-lock' ),
+						),
+					),
+					'required'             => array( 'enabled' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
 	}
 
 	/**
@@ -299,7 +326,8 @@ final class Abilities {
 			'zone'                 => (string) $settings['cf_zone_name'],
 			'blocked_last_24h'     => Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ),
 			'htaccess_rules'       => (bool) Htaccess::status()['has_block'],
-			'kept_running'         => MuLoader::installed(),
+			'auto_updates'         => AutoUpdates::available() ? AutoUpdates::enabled() : null,
+			'managed_by'           => Access::managers_label(),
 			'ip_list_date'         => (string) IpRanges::current()['date'],
 			'connection'           => array(
 				'summary'        => $assess ? $assess['summary'] : ( $cert ? OriginCertificate::summary( $cert ) : null ),
@@ -397,6 +425,21 @@ final class Abilities {
 	}
 
 	/**
+	 * Turn automatic updates on or off.
+	 *
+	 * @param array<string, mixed> $input Input: enabled.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function set_auto_updates( $input = array() ) {
+		return self::guard(
+			static function () use ( $input ) {
+				AutoUpdates::set( ! empty( $input['enabled'] ) );
+				return self::status();
+			}
+		);
+	}
+
+	/**
 	 * Rotate the key through the Cloudflare API.
 	 *
 	 * @return array<string, mixed>|\WP_Error
@@ -483,9 +526,13 @@ final class Abilities {
 				'zone'                 => array( 'type' => 'string' ),
 				'blocked_last_24h'     => array( 'type' => 'integer' ),
 				'htaccess_rules'       => array( 'type' => 'boolean' ),
-				'kept_running'         => array(
-					'type'        => 'boolean',
-					'description' => __( 'True when the must-use loader keeps the plugin running even if it is deactivated.', 'pixelated-origin-lock' ),
+				'auto_updates'         => array(
+					'type'        => array( 'boolean', 'null' ),
+					'description' => __( 'Whether Origin Lock updates itself automatically; null when the site does not allow automatic plugin updates.', 'pixelated-origin-lock' ),
+				),
+				'managed_by'           => array(
+					'type'        => 'string',
+					'description' => __( 'Who may manage Origin Lock (deactivate, update, change settings), as other administrators see it.', 'pixelated-origin-lock' ),
 				),
 				'ip_list_date'         => array( 'type' => 'string' ),
 				'connection'           => array(

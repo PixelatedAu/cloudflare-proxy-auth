@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -20,7 +20,7 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Optional automatic key management and daily rotation through the Cloudflare API.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
-* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking and rotate the key, for people allowed to manage the plugin.
+* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key and turn automatic updates on or off, for people allowed to manage the plugin.
 
 == External services ==
 
@@ -52,17 +52,22 @@ No. Pause blocking from the Origin Lock dashboard (or from the dialog that appea
 
 = Can another administrator switch it off? =
 
-If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages, and the plugin refuses deactivation and deletion by them. For extra safety, turn on "Keep Origin Lock running" on the same tab: a small must-use loader then starts the plugin even if it is switched off some other way, such as by another plugin or a database change. The people who manage it can still deactivate it normally, which removes the loader.
+If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages. They still see it on the Plugins screen, with "Managed by" and the people or roles you chose, but cannot deactivate, update, replace or edit it. Turn on automatic updates on the same tab so new versions still arrive when none of those people are around. This works inside WordPress: someone with access to the server's files, the database or WP-CLI can still change the plugin.
 
 = Can an AI assistant check or manage it? =
 
-Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, and rotate the key. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
+Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, rotate the key, and turn automatic updates on or off. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
 
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.6.0 =
+* Changed: "Keep Origin Lock running" and its must-use loader are removed (the loader is deleted automatically). Origin Lock stays an ordinary plugin, so it updates as usual.
+* New: when you choose who can manage Origin Lock, other administrators still see it on the Plugins screen, with "Managed by" and those people or roles in place of its links. They cannot deactivate, update, replace (by uploading a zip) or edit it, or change its automatic updates. Login usernames are never shown.
+* New: "Automatic updates" on Settings > Access, recommended when access is limited, so new versions still arrive when none of the people who manage it are around. Also available to AI assistants as the set-auto-updates ability; get-status reports auto_updates and managed_by.
 
 = 0.5.0 =
 * New: "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.

@@ -7,6 +7,8 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\AutoUpdates;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
@@ -17,7 +19,6 @@ use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\KeyManager;
-use Pixelated\OriginLock\MuLoader;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Scheduler;
 use Pixelated\OriginLock\Settings;
@@ -378,23 +379,31 @@ final class View {
 	}
 
 	/**
-	 * "Keep Origin Lock running": the optional must-use loader.
+	 * Automatic updates for Origin Lock, recommended when access is limited
+	 * (other administrators cannot update it then).
 	 */
-	public static function mu_loader_card(): void {
-		$settings   = Settings::all();
-		$on         = MuLoader::enabled() && MuLoader::installed();
-		$restricted = $settings['access_roles'] || $settings['access_users'];
-		echo '<div class="pxol-card"><h2>' . esc_html__( 'Keep Origin Lock running', 'pixelated-origin-lock' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Adds a small loader file to the must-use plugins folder. It starts Origin Lock on every request, even if the plugin is switched off without going through its own deactivation: by another plugin, a database change or a host tool. WordPress does not offer a Deactivate button for must-use plugins.', 'pixelated-origin-lock' ) . '</p>';
-		echo '<p>' . esc_html__( 'The people who manage Origin Lock can still turn it off: deactivating it on the Plugins screen removes the loader too (and activating it again puts the loader back). If the plugin\'s own files are deleted, the loader does nothing, but any .htaccess rules stay in place.', 'pixelated-origin-lock' ) . '</p>';
-		if ( $restricted && ! $on ) {
-			echo '<p><span class="pxol-badge pxol-badge-good">' . esc_html__( 'Recommended', 'pixelated-origin-lock' ) . '</span> ' . esc_html__( 'You have chosen who can manage Origin Lock, so this stops other administrators from switching it off another way.', 'pixelated-origin-lock' ) . '</p>';
+	public static function auto_updates_card(): void {
+		$restricted = Access::restricted();
+		$available  = AutoUpdates::available();
+		$on         = AutoUpdates::enabled();
+		echo '<div class="pxol-card"><h2>' . esc_html__( 'Automatic updates', 'pixelated-origin-lock' ) . '</h2>';
+		if ( $restricted ) {
+			echo '<p>' . esc_html__( 'Only the people chosen above can update Origin Lock. With automatic updates on, WordPress installs new versions by itself, so fixes still arrive when none of them are around.', 'pixelated-origin-lock' ) . '</p>';
+		} else {
+			echo '<p>' . esc_html__( 'With automatic updates on, WordPress installs new versions of Origin Lock by itself.', 'pixelated-origin-lock' ) . '</p>';
 		}
-		echo '<table class="widefat striped pxol-table"><tbody><tr><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th><td>' . esc_html( $on ? __( 'On', 'pixelated-origin-lock' ) : __( 'Off', 'pixelated-origin-lock' ) ) . '</td></tr>';
-		echo '<tr><th>' . esc_html__( 'Loader file', 'pixelated-origin-lock' ) . '</th><td><code>' . esc_html( MuLoader::path() ) . '</code></td></tr></tbody></table><p>';
+		if ( ! $available ) {
+			$entry = ErrorCatalog::get( 'auto_updates_unavailable' );
+			echo '<p><span class="pxol-badge pxol-badge-warn">' . esc_html( $entry['title'] ) . '</span></p><p>' . esc_html( $entry['explanation'] ) . '</p></div>';
+			return;
+		}
+		if ( $restricted && ! $on ) {
+			echo '<p><span class="pxol-badge pxol-badge-good">' . esc_html__( 'Recommended', 'pixelated-origin-lock' ) . '</span></p>';
+		}
+		echo '<table class="widefat striped pxol-table"><tbody><tr><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th><td>' . esc_html( $on ? __( 'On', 'pixelated-origin-lock' ) : __( 'Off', 'pixelated-origin-lock' ) ) . '</td></tr></tbody></table><p>';
 		self::button(
-			'pxol_mu_loader',
-			$on ? __( 'Turn off', 'pixelated-origin-lock' ) : __( 'Turn on', 'pixelated-origin-lock' ),
+			'pxol_auto_updates',
+			$on ? __( 'Turn off automatic updates', 'pixelated-origin-lock' ) : __( 'Turn on automatic updates', 'pixelated-origin-lock' ),
 			$on ? 'secondary' : 'primary',
 			$on ? array() : array( 'pxol_on' => '1' )
 		);

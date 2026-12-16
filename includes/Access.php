@@ -23,6 +23,81 @@ final class Access {
 	 */
 	public static function register(): void {
 		add_filter( 'user_has_cap', array( self::class, 'filter_caps' ), 10, 4 );
+		add_filter( 'map_meta_cap', array( self::class, 'protect_plugin' ), 10, 4 );
+	}
+
+	/**
+	 * Only people who manage the plugin may deactivate (or activate) it.
+	 * WordPress checks these capabilities for the Plugins screen links,
+	 * single and bulk actions, and the REST API.
+	 *
+	 * @param string[]          $caps    Primitive capabilities required.
+	 * @param string            $cap     Capability being checked.
+	 * @param int               $user_id User ID.
+	 * @param array<int, mixed> $args    Extra arguments (the plugin file).
+	 * @return string[]
+	 */
+	public static function protect_plugin( $caps, $cap, $user_id, $args ) {
+		if ( ! in_array( $cap, array( 'deactivate_plugin', 'activate_plugin' ), true ) || ( $args[0] ?? '' ) !== plugin_basename( PLUGIN_FILE ) ) {
+			return $caps;
+		}
+		if ( ! user_can( (int) $user_id, self::CAP ) ) {
+			$caps[] = 'do_not_allow';
+		}
+		return $caps;
+	}
+
+	/**
+	 * Whether access is limited to chosen users or roles (that still match
+	 * someone), rather than every administrator.
+	 */
+	public static function restricted(): bool {
+		$roles = (array) Settings::get( 'access_roles' );
+		$users = array_map( 'intval', (array) Settings::get( 'access_users' ) );
+		return ( $roles || $users ) && self::lists_match_anyone( $roles, $users );
+	}
+
+	/**
+	 * Who manages the plugin, for other administrators to read: role names
+	 * and people's names. Login usernames are never shown; someone with no
+	 * name other than their username is counted instead.
+	 */
+	public static function managers_label(): string {
+		if ( ! self::restricted() ) {
+			return __( 'administrators', 'pixelated-origin-lock' );
+		}
+		$parts = array();
+		$names = wp_roles()->role_names;
+		foreach ( (array) Settings::get( 'access_roles' ) as $role ) {
+			if ( isset( $names[ $role ] ) ) {
+				/* translators: %s: role name, such as Editor */
+				$parts[] = sprintf( __( '%s (role)', 'pixelated-origin-lock' ), translate_user_role( $names[ $role ] ) );
+			}
+		}
+		$unnamed = 0;
+		foreach ( array_map( 'intval', (array) Settings::get( 'access_users' ) ) as $id ) {
+			$user = get_userdata( $id );
+			if ( ! $user ) {
+				continue;
+			}
+			$name = trim( $user->first_name . ' ' . $user->last_name );
+			if ( '' === $name && '' !== (string) $user->display_name && $user->display_name !== $user->user_login && $user->display_name !== $user->user_nicename ) {
+				$name = (string) $user->display_name;
+			}
+			if ( '' === $name || count( $parts ) >= 6 ) {
+				++$unnamed;
+				continue;
+			}
+			$parts[] = $name;
+		}
+		if ( $unnamed ) {
+			$parts[] = sprintf(
+				/* translators: %d: number of people */
+				_n( '%d other person', '%d other people', $unnamed, 'pixelated-origin-lock' ),
+				$unnamed
+			);
+		}
+		return wp_sprintf( '%l', $parts );
 	}
 
 	/**

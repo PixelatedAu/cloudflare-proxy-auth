@@ -8,6 +8,7 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\AutoUpdates;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\Detector;
@@ -19,7 +20,6 @@ use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
-use Pixelated\OriginLock\MuLoader;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Scheduler;
@@ -57,7 +57,7 @@ final class Actions {
 		'pxol_wizard'           => 'wizard',
 		'pxol_pause'            => 'pause',
 		'pxol_resume'           => 'resume',
-		'pxol_mu_loader'        => 'mu_loader',
+		'pxol_auto_updates'     => 'auto_updates',
 	);
 
 	/**
@@ -422,6 +422,22 @@ final class Actions {
 	}
 
 	/**
+	 * Turn automatic updates for Origin Lock on or off.
+	 *
+	 * @throws OriginLockException When the site does not allow automatic plugin updates.
+	 */
+	private static function auto_updates(): void {
+		$on = ! empty( $_POST['pxol_on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		AutoUpdates::set( $on );
+		Notices::flash(
+			'success',
+			$on
+				? __( 'Origin Lock will now update itself automatically when a new version is released.', 'pixelated-origin-lock' )
+				: __( 'Automatic updates for Origin Lock are off. Update it from the Plugins screen when a new version is available.', 'pixelated-origin-lock' )
+		);
+	}
+
+	/**
 	 * End a pause.
 	 */
 	private static function resume(): void {
@@ -429,19 +445,6 @@ final class Actions {
 		Notices::flash( 'success', __( 'Blocking is back on.', 'pixelated-origin-lock' ) );
 	}
 
-	/**
-	 * Turn the must-use loader on or off.
-	 */
-	private static function mu_loader(): void {
-		$on = ! empty( $_POST['pxol_on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
-		MuLoader::set( $on );
-		Notices::flash(
-			'success',
-			$on
-				? __( 'Origin Lock will keep running even if it is deactivated without its own deactivation step.', 'pixelated-origin-lock' )
-				: __( 'The must-use loader was removed. Deactivating Origin Lock now switches it off, as usual.', 'pixelated-origin-lock' )
-		);
-	}
 
 	/**
 	 * Dismiss an active problem.
@@ -530,7 +533,7 @@ final class Actions {
 		$allowed = array_keys( Settings::defaults() );
 		$out     = array();
 		foreach ( $declared as $field ) {
-			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until', 'mu_loader' ), true ) ) {
+			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until' ), true ) ) {
 				continue;
 			}
 			$value = $posted[ $field ] ?? null;
