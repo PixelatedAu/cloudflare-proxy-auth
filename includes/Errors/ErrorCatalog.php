@@ -539,7 +539,7 @@ final class ErrorCatalog {
 			'managed_by_others'            => array(
 				'severity'    => 'error',
 				'title'       => __( 'Only the people who manage Origin Lock can do this', 'pixelated-origin-lock' ),
-				'explanation' => __( 'Origin Lock for Cloudflare can only be deactivated, updated, replaced or edited by {managers}.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Origin Lock for Cloudflare® can only be deactivated, updated, replaced or edited by {managers}.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Ask one of them to do it.', 'pixelated-origin-lock' ),
 					__( 'To keep it up to date without them, they can turn on automatic updates in Origin Lock > Settings > Access.', 'pixelated-origin-lock' ),
@@ -568,6 +568,14 @@ final class ErrorCatalog {
 				'explanation' => __( 'Origin Lock needs at least one way to recognise traffic from Cloudflare: the secret header, Cloudflare\'s IP addresses, or both. Nothing was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Tick "Secret header (key)", "Cloudflare IP addresses" or both (recommended), then save.', 'pixelated-origin-lock' ),
+				),
+			),
+			'plugin_updated'               => array(
+				'severity'    => 'info',
+				'title'       => __( 'Origin Lock was updated to version {version}', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Here is what changed. Highlighted items are the ones most likely to affect you.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Read the changes, then dismiss this message. The full changelog stays on the Origin Lock dashboard.', 'pixelated-origin-lock' ),
 				),
 			),
 			'rotation_interval_invalid'    => array(

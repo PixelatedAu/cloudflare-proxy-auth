@@ -88,3 +88,12 @@
 .pxol-connect-result .notice{margin:0 0 10px}
 .pxol-connect-actions .spinner{float:none;margin:0 6px}
 .pxol-connected .dashicons{color:#008a20}
+.pxol-badge-attention{background:#fcf0f1;color:#8a2424}
+.pxol-changes{margin:8px 0 12px 0}
+.pxol-changes li{margin:0 0 8px;padding:4px 0 4px 10px;border-left:3px solid transparent}
+.pxol-changes li.is-highlight{border-left-color:#d63638;background:#fcf9f9}
+.pxol-changes .pxol-badge{font-size:11px;padding:1px 8px;margin-right:2px}
+.pxol-release{border-top:1px solid #f0f0f1;padding:8px 0}
+.pxol-release summary{cursor:pointer;font-size:14px}
+.pxol-release-heading{margin:12px 0 4px}
+#pxol-changelog{scroll-margin-top:48px}

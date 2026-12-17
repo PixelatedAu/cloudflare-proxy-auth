@@ -192,7 +192,7 @@ final class Notifier {
 			return false;
 		}
 
-		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
+		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare®. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
 		$headers = array();
 		$alt     = null;
 		if ( '' !== $warning ) {

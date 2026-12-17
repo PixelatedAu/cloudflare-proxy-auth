@@ -62,6 +62,7 @@ final class Store {
 			'pxol_notices',
 			'pxol_db_version',
 			'pxol_state',
+			'pxol_version',
 		);
 	}
 }

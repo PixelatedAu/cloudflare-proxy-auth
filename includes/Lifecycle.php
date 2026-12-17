@@ -34,6 +34,7 @@ final class Lifecycle {
 		}
 
 		Schema::install();
+		Changelog::on_activate();
 		Settings::update( array() );
 		Scheduler::schedule();
 		Configurator::refresh_htaccess();
