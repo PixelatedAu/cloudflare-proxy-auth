@@ -8,6 +8,8 @@
  * background, not as a person, so the restriction does not block them.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock;

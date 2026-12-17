@@ -3,6 +3,8 @@
  * WordPress dashboard widget.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Admin;
@@ -41,7 +43,7 @@ final class DashboardWidget {
 		if ( ! Access::current_user_can() && ! current_user_can( $capability ) ) {
 			return;
 		}
-		wp_add_dashboard_widget( 'pxol_status', __( 'Origin Lock for Cloudflare', 'pixelated-origin-lock' ), array( self::class, 'render' ) );
+		wp_add_dashboard_widget( 'pxol_status', __( 'Origin Lock for Cloudflare®', 'pixelated-origin-lock' ), array( self::class, 'render' ) );
 	}
 
 	/**

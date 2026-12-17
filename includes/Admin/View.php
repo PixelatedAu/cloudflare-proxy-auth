@@ -3,6 +3,8 @@
  * Shared rendering helpers.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Admin;
@@ -17,6 +19,7 @@ use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
+use Pixelated\OriginLock\Changelog;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\HtaccessDebug;
 use Pixelated\OriginLock\KeyManager;
@@ -128,8 +131,107 @@ final class View {
 	 */
 	public static function problems(): void {
 		foreach ( Notices::rendered() as $entry ) {
+			if ( Changelog::NOTICE === $entry['code'] ) {
+				self::update_notice( $entry );
+				continue;
+			}
 			self::error_entry( $entry, $entry['code'] );
 		}
+	}
+
+	/**
+	 * The "updated" notice: the new release's changes, highlighted ones
+	 * first, with a link to the full changelog on the dashboard.
+	 *
+	 * @param array<string, mixed> $entry Catalogue entry.
+	 */
+	public static function update_notice( array $entry ): void {
+		$context  = Notices::all()[ Changelog::NOTICE ]['context'] ?? array();
+		$releases = Changelog::since( (string) ( $context['from'] ?? '' ) );
+		echo '<div class="notice notice-info pxol-problem pxol-update-notice">';
+		echo '<p><strong>' . esc_html( $entry['title'] ) . '</strong></p>';
+		if ( $releases ) {
+			echo '<p>' . esc_html( $entry['explanation'] ) . '</p>';
+			foreach ( $releases as $release ) {
+				if ( count( $releases ) > 1 ) {
+					/* translators: %s: version number */
+					echo '<h4 class="pxol-release-heading">' . esc_html( sprintf( __( 'Version %s', 'pixelated-origin-lock' ), $release['version'] ) ) . '</h4>';
+				}
+				$items = $release['items'];
+				usort( $items, static fn( $a, $b ) => (int) $b['highlight'] <=> (int) $a['highlight'] );
+				self::changelog_items( $items );
+			}
+		}
+		echo '<p><a href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) . '#pxol-changelog' ) . '">' . esc_html__( 'See every release in the changelog', 'pixelated-origin-lock' ) . '</a></p>';
+		self::form_open( 'pxol_dismiss', array(), 'pxol-inline' );
+		echo '<input type="hidden" name="pxol_code" value="' . esc_attr( Changelog::NOTICE ) . '">';
+		submit_button( __( 'Dismiss', 'pixelated-origin-lock' ), 'link', 'submit', false );
+		echo '</form></div>';
+	}
+
+	/**
+	 * A release's changes as a list: a label for the kind of change, and
+	 * highlighted items marked as likely to affect people.
+	 *
+	 * @param array<int, array{text: string, type: string, highlight: bool}> $items Items.
+	 */
+	public static function changelog_items( array $items ): void {
+		$labels = array(
+			'new'      => array( __( 'New', 'pixelated-origin-lock' ), 'pxol-badge-good' ),
+			'changed'  => array( __( 'Changed', 'pixelated-origin-lock' ), 'pxol-badge-warn' ),
+			'removed'  => array( __( 'Removed', 'pixelated-origin-lock' ), 'pxol-badge-warn' ),
+			'fixed'    => array( __( 'Fixed', 'pixelated-origin-lock' ), '' ),
+			'security' => array( __( 'Security', 'pixelated-origin-lock' ), 'pxol-badge-warn' ),
+		);
+		echo '<ul class="pxol-changes">';
+		foreach ( $items as $item ) {
+			echo '<li' . ( $item['highlight'] ? ' class="is-highlight"' : '' ) . '>';
+			if ( $item['highlight'] ) {
+				echo '<span class="pxol-badge pxol-badge-attention">' . esc_html__( 'Affects you', 'pixelated-origin-lock' ) . '</span> ';
+			}
+			if ( isset( $labels[ $item['type'] ] ) ) {
+				echo '<span class="pxol-badge ' . esc_attr( $labels[ $item['type'] ][1] ) . '">' . esc_html( $labels[ $item['type'] ][0] ) . '</span> ';
+			}
+			echo esc_html( $item['text'] ) . '</li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * The dashboard's changelog card: the running release open, older ones
+	 * folded away.
+	 */
+	public static function changelog_card(): void {
+		$releases = Changelog::releases();
+		echo '<div class="pxol-card pxol-wide" id="pxol-changelog">';
+		echo '<h2>' . esc_html__( 'Changelog', 'pixelated-origin-lock' ) . '</h2>';
+		if ( ! $releases ) {
+			echo '<p>' . esc_html__( 'The changelog could not be read.', 'pixelated-origin-lock' ) . '</p></div>';
+			return;
+		}
+		echo '<p class="description">' . esc_html__( 'Items marked "Affects you" change what you see or may need you to do something.', 'pixelated-origin-lock' ) . '</p>';
+		$shown = 0;
+		foreach ( $releases as $release ) {
+			if ( version_compare( $release['version'], \Pixelated\OriginLock\VERSION, '>' ) ) {
+				continue; // Not installed yet.
+			}
+			$installed = version_compare( $release['version'], \Pixelated\OriginLock\VERSION, '==' );
+			$open      = 0 === $shown;
+			echo '<details class="pxol-release"' . ( $open ? ' open' : '' ) . '><summary><strong>' . esc_html( $release['version'] ) . '</strong>';
+			if ( $installed ) {
+				echo ' <span class="pxol-badge pxol-badge-good">' . esc_html__( 'Installed', 'pixelated-origin-lock' ) . '</span>';
+			}
+			$highlights = count( array_filter( $release['items'], static fn( $i ) => $i['highlight'] ) );
+			if ( $highlights ) {
+				/* translators: %d: number of items */
+				echo ' <span class="pxol-badge pxol-badge-attention">' . esc_html( sprintf( _n( '%d affects you', '%d affect you', $highlights, 'pixelated-origin-lock' ), $highlights ) ) . '</span>';
+			}
+			echo '</summary>';
+			self::changelog_items( $release['items'] );
+			echo '</details>';
+			++$shown;
+		}
+		echo '</div>';
 	}
 
 	/**

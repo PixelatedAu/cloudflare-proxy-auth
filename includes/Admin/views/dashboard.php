@@ -3,6 +3,8 @@
  * Dashboard view.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Admin;
@@ -28,7 +30,7 @@ $pxol_modes     = array(
 	Settings::MODE_ENFORCE => array( __( 'Blocking', 'pixelated-origin-lock' ), 'pxol-badge-good' ),
 );
 ?>
-<h1><?php esc_html_e( 'Origin Lock for Cloudflare', 'pixelated-origin-lock' ); ?></h1>
+<h1><?php esc_html_e( 'Origin Lock for Cloudflare®', 'pixelated-origin-lock' ); ?></h1>
 
 <?php if ( ! $pxol_settings['wizard_completed'] && Settings::MODE_OFF === $pxol_settings['mode'] ) : ?>
 	<div class="notice notice-info pxol-cta">
@@ -158,6 +160,8 @@ $pxol_modes     = array(
 	?>
 	<p><a href="<?php echo esc_url( Admin::url( Admin::PAGE_LOGS ) ); ?>"><?php esc_html_e( 'View all logs', 'pixelated-origin-lock' ); ?></a></p>
 </div>
+
+<?php View::changelog_card(); ?>
 
 <div class="pxol-card pxol-wide">
 	<h2><?php esc_html_e( 'If you ever get locked out', 'pixelated-origin-lock' ); ?></h2>

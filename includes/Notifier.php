@@ -3,6 +3,8 @@
  * Email alerts to the people who manage the plugin.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock;
@@ -192,7 +194,7 @@ final class Notifier {
 			return false;
 		}
 
-		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
+		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare®. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
 		$headers = array();
 		$alt     = null;
 		if ( '' !== $warning ) {

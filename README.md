@@ -1,4 +1,4 @@
-# Pixelated Origin Lock for Cloudflare
+# Pixelated Origin Lock for Cloudflare®
 
 A WordPress plugin that only allows requests that come through Cloudflare. Everything else (bots scanning your server's IP directly, attackers skipping your Cloudflare firewall) gets a **403 Forbidden**.
 
@@ -41,6 +41,7 @@ In .htaccess mode the WordPress check still runs as a backup and warns you if th
   - WP-CLI: `wp origin-lock off`.
 - **Self-repair with alerts**: if the `.htaccess` rules are removed or edited by something else, the hourly check puts them back, shows a dashboard notice and emails everyone who can manage the plugin (the chosen users/roles, or all administrators). At most one email per problem every six hours; can be turned off in Settings. Filter: `pxol_alert_recipients`.
 - **.htaccess debug mode** (Settings > .htaccess): to find what keeps changing `.htaccess`, turn it on and the next self-repair email attaches a copy of the file as it was before the fix. Origin Lock's keys (current, new and previous) are replaced with labels and any other header-check values are removed; the rest of the file is sent as it is, so the email is HTML with a red box asking to turn the mode off, it shows on the dashboard while on, and it turns itself off after 7 days. Only applies when blocking in `.htaccess` (never on Nginx or with blocking inside WordPress). Line-ending changes (CRLF) are no longer reported as edits.
+- **Changelog on the dashboard**: every release's changes, with the ones likely to affect you marked. After an update a dashboard message lists what changed and links to it. Written once, in `readme.txt` (bold items are highlighted).
 - **Menu count**: the Origin Lock admin menu shows a count bubble (like plugin updates) when dashboard messages are waiting.
 - **Key only sent to this site**: the Cloudflare header rule matches the site's exact hostnames (site and WordPress address, each with its `www.`/bare counterpart), so other servers in the same zone never receive the key. The list is editable in Settings; filter `pxol_default_rule_hosts`.
 - **Locked for other administrators** (when Settings > Access names chosen users or roles): Origin Lock stays on everyone's Plugins screen, but other administrators see "Managed by ..." (role names and people's first and last names, never login usernames) in place of its links. They cannot deactivate it (single, bulk or REST API), update it, replace it by uploading a zip, change its automatic updates or open it in the plugin file editor. Automatic updates still run, and the Access tab recommends turning them on. This works inside WordPress; file, database or WP-CLI access can still change the plugin. A must-use loader left by 0.5.0 is removed automatically.
@@ -98,3 +99,13 @@ The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisi
 
 - Opt-in reporting of unexpected errors to Pixelated. The `pxol_unexpected_error` action already fires with the log entry ID and exception.
 - Multisite support.
+
+## Copyright and licence
+
+Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031. All of the plugin's code is owned by Pixelated.
+
+Released under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+
+---
+
+Cloudflare® is a registered trademark of Cloudflare, Inc. This plugin is not made, endorsed or supported by Cloudflare, Inc.

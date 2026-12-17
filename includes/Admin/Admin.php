@@ -3,6 +3,8 @@
  * Admin screens.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Admin;
@@ -27,12 +29,34 @@ final class Admin {
 	public const PAGE_LOGS      = 'pxol-logs';
 
 	/**
+	 * The copyright line at the foot of Origin Lock's own pages (other admin
+	 * pages keep WordPress's text).
+	 *
+	 * @param string|mixed $text WordPress's footer text.
+	 * @return string|mixed
+	 */
+	public static function footer_text( $text ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || false === strpos( (string) $screen->id, 'pxol' ) ) {
+			return $text;
+		}
+		return sprintf(
+			/* translators: 1: plugin name, 2: version, 3: copyright holder */
+			esc_html__( '%1$s %2$s. Copyright © 2026 %3$s. Free software under the GNU General Public License v3 or later.', 'pixelated-origin-lock' ),
+			esc_html__( 'Pixelated Origin Lock for Cloudflare®', 'pixelated-origin-lock' ),
+			esc_html( VERSION ),
+			'<a href="https://pixelated.com.au" target="_blank" rel="noopener">Pixelated</a>'
+		);
+	}
+
+	/**
 	 * Hook everything up.
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
+		add_filter( 'admin_footer_text', array( self::class, 'footer_text' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
 		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
 		PluginsScreen::register();
@@ -50,7 +74,7 @@ final class Admin {
 			Access::CAP,
 			self::PAGE_DASHBOARD,
 			array( self::class, 'render_dashboard' ),
-			'dashicons-shield-alt',
+			self::menu_icon(),
 			81
 		);
 		$pages = array(
@@ -63,6 +87,16 @@ final class Admin {
 			add_submenu_page( self::PAGE_DASHBOARD, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
 		}
 		self::add_count_bubble();
+	}
+
+	/**
+	 * The admin menu icon: a cloud with a padlock, as an SVG data URI.
+	 * WordPress recolours the fill to match the admin colour scheme; the
+	 * grey is the default scheme's, shown until that happens.
+	 */
+	public static function menu_icon(): string {
+		$svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#a7aaad" d="M6.5 18H13v2H6.5c-1.5 0-2.81-.5-3.89-1.57C1.54 17.38 1 16.09 1 14.58q0-1.95 1.17-3.48C3.34 9.57 4 9.43 5.25 9.15c.42-1.53 1.25-2.77 2.5-3.72S10.42 4 12 4c1.95 0 3.6.68 4.96 2.04c1.12 1.12 1.77 2.46 1.97 3.96c-.7 0-1.37.19-1.98.46a4.8 4.8 0 0 0-1.41-3C14.56 6.5 13.38 6 12 6s-2.56.5-3.54 1.46C7.5 8.44 7 9.62 7 11h-.5c-.97 0-1.79.34-2.47 1.03c-.69.68-1.03 1.5-1.03 2.47s.34 1.79 1.03 2.5c.68.66 1.5 1 2.47 1m16.5-.7v3.5c0 .6-.6 1.2-1.3 1.2h-5.5c-.6 0-1.2-.6-1.2-1.3v-3.5c0-.6.6-1.2 1.2-1.2v-1.5c0-1.4 1.4-2.5 2.8-2.5s2.8 1.1 2.8 2.5V16c.6 0 1.2.6 1.2 1.3m-2.5-2.8c0-.8-.7-1.3-1.5-1.3s-1.5.5-1.5 1.3V16h3z"/></svg>';
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Menu icon data URI, as WordPress expects.
 	}
 
 	/**

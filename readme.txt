@@ -1,4 +1,4 @@
-=== Pixelated Origin Lock for Cloudflare ===
+=== Pixelated Origin Lock for Cloudflare® ===
 Contributors: pixelated
 Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
@@ -21,6 +21,10 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
+
+Cloudflare® is a registered trademark of Cloudflare, Inc. This plugin is not made, endorsed or supported by Cloudflare, Inc.
+
+Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031. Released under the GNU General Public License v3 or later.
 
 == External services ==
 
@@ -67,24 +71,25 @@ Yes, with the secret header method. The plugin detects that setting and explains
 == Changelog ==
 
 = 0.7.0 =
-* New: the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
+* **New:** the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
 * New: ".htaccess debug mode" (Settings > .htaccess). While on, emails about restored .htaccess rules attach a copy of the file as it was before the fix, with Origin Lock's keys removed, and start with a warning to turn the mode off (in both the HTML and plain-text versions of the email). It turns itself off after 7 days. Also available to AI assistants as the set-htaccess-debug ability.
 * New: choose how often the automatic key changes, from every hour to every 90 days (hours, days or weeks). Every day stays the default and the recommendation. Also reported by the get-status ability.
 * New: the Origin Lock menu shows a count when messages are waiting on its dashboard.
-* Fixed: about an hour after each key rotation, Origin Lock reported its own .htaccess rules as "edited by someone or something other than the plugin", restored them and sent an alert email. The old key's grace period ending now updates the rules straight away.
+* New: a changelog on the Origin Lock dashboard, with the changes most likely to affect you highlighted. After an update, a dashboard message lists what changed in the new version.
+* Changed: new menu icon (a cloud with a padlock).
+* Changed: copyright notices (Pixelated, https://pixelated.com.au, ABN 63 404 386 031) in the plugin's files and at the foot of its pages.
+* Changed: the product name is written Cloudflare® where it appears, with a trademark notice in the readme.
+* **Fixed:** about an hour after each key rotation, Origin Lock reported its own .htaccess rules as "edited by someone or something other than the plugin", restored them and sent an alert email. The old key's grace period ending now updates the rules straight away.
 * Fixed: an .htaccess file saved with Windows line endings was reported as edited and restored.
 * Fixed: the icon on "Validate your changes" (and other buttons with icons) could disappear when another plugin or the theme coloured WordPress icons. Button icons now always use the button's text colour.
 
-= 0.6.1 =
-* Fixed: the icon on "Validate your changes" (and other buttons with icons) could disappear when another plugin or the theme coloured WordPress icons. Button icons now always use the button's text colour.
-
 = 0.6.0 =
-* Changed: "Keep Origin Lock running" and its must-use loader are removed (the loader is deleted automatically). Origin Lock stays an ordinary plugin, so it updates as usual.
-* New: when you choose who can manage Origin Lock, other administrators still see it on the Plugins screen, with "Managed by" and those people or roles in place of its links. They cannot deactivate, update, replace (by uploading a zip) or edit it, or change its automatic updates. Login usernames are never shown.
+* **Changed:** "Keep Origin Lock running" and its must-use loader are removed (the loader is deleted automatically). Origin Lock stays an ordinary plugin, so it updates as usual.
+* **New:** when you choose who can manage Origin Lock, other administrators still see it on the Plugins screen, with "Managed by" and those people or roles in place of its links. They cannot deactivate, update, replace (by uploading a zip) or edit it, or change its automatic updates. Login usernames are never shown.
 * New: "Automatic updates" on Settings > Access, recommended when access is limited, so new versions still arrive when none of the people who manage it are around. Also available to AI assistants as the set-auto-updates ability; get-status reports auto_updates and managed_by.
 
 = 0.5.0 =
-* New: "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.
+* **New:** "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.
 * New: boxes that ask you to change something (the token permission notice, "not behind Cloudflare" and "checks could not be completed") have a "Validate your changes" button that runs the checks again.
 * "Check now" and "Validate your changes" have icons.
 * The "Full (strict)" steps link only to Cloudflare's encryption mode page ("Configure").
@@ -104,7 +109,7 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * New: reads Cloudflare's SSL/TLS encryption mode (needs the optional Zone > Zone Settings > Read token permission, now included in the "Create the token" link). The dashboard notice states the real mode: "Full (strict)" shows as encrypted and verified; "Full", "Flexible" and "Off" explain the risk and, when the server's certificate already supports it, how to switch to "Full (strict)".
 * The connection check has a fifth, optional step for the SSL/TLS mode; a missing permission shows as a warning, not a failure.
 * The mode is checked on connecting, on "Check now", on "Run the check again" and daily, and appears in the dashboard widget for managers.
-* Existing tokens keep working. To see the mode, add Zone > Zone Settings > Read to the token in Cloudflare.
+* **Existing tokens keep working. To see the mode, add Zone > Zone Settings > Read to the token in Cloudflare.**
 
 = 0.2.5 =
 * "Confirm it from outside": removed the "Not confirmed" notice. The card still says where the address came from, and its guide to the 000 result covers a wrong address.
@@ -131,8 +136,8 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * Setup wizard: connecting Cloudflare now happens on one page. The token is checked without leaving the page, the result shows above the button, and the key and header rule are created (or the key replaced) in the same step. Continue unlocks once it works.
 * Setup wizard: new "Who can manage" step.
 * Removed the Zone ID field: with the pre-filled token permissions the domain is always found automatically.
-* Removed the option to turn on blocking without verifying the path through Cloudflare.
-* WordPress dashboard widget: full status for people who manage the plugin; a simple protected / not protected for other users, and the managers are emailed when there is a fault.
+* **Removed:** the option to turn on blocking without verifying the path through Cloudflare.
+* **New:** WordPress dashboard widget: full status for people who manage the plugin; a simple protected / not protected for other users, and the managers are emailed when there is a fault.
 * Checks the certificate this server presents to Cloudflare (Cloudflare Origin Certificate, public, self-signed or missing) and shows its status and advice on the dashboard.
 * Settings are split into tabs.
 * Removed the "Options Explained" page (each option is explained where it is chosen).

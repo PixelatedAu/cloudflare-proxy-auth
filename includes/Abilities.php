@@ -7,6 +7,8 @@
  * or off. Only people allowed to manage the plugin can use them.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock;
@@ -61,7 +63,7 @@ final class Abilities {
 		wp_register_ability_category(
 			self::CATEGORY,
 			array(
-				'label'       => __( 'Origin Lock for Cloudflare', 'pixelated-origin-lock' ),
+				'label'       => __( 'Origin Lock for Cloudflare®', 'pixelated-origin-lock' ),
 				'description' => __( 'Check and manage the protection that blocks visitors who do not come through Cloudflare.', 'pixelated-origin-lock' ),
 			)
 		);

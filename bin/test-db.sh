@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031). Licensed under GPL-3.0-or-later.
 # Start a local MariaDB/MySQL server (if not running) and create the
 # WordPress test database and user. Safe to run repeatedly.
 set -euo pipefail

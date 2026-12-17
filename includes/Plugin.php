@@ -3,6 +3,8 @@
  * Bootstrap.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock;
@@ -55,6 +57,7 @@ final class Plugin {
 		Scheduler::schedule();
 		MuLoader::cleanup();
 		HtaccessDebug::maybe_expire();
+		Changelog::maybe_flag_update();
 
 		// The emergency switch also removes the .htaccess rules, so the site is reachable again.
 		if ( Guard::bypassed() && Htaccess::status()['has_block'] ) {

@@ -1,3 +1,4 @@
+/*! Pixelated Origin Lock admin styles. Copyright (C) 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031). Licensed under GPL-3.0-or-later. */
 .pxol-wrap .pxol-card{background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:16px 20px;margin:16px 0;max-width:1100px}
 .pxol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
 .pxol-grid .pxol-card{margin:0;min-width:0;max-width:none}
@@ -88,3 +89,12 @@
 .pxol-connect-result .notice{margin:0 0 10px}
 .pxol-connect-actions .spinner{float:none;margin:0 6px}
 .pxol-connected .dashicons{color:#008a20}
+.pxol-badge-attention{background:#fcf0f1;color:#8a2424}
+.pxol-changes{margin:8px 0 12px 0}
+.pxol-changes li{margin:0 0 8px;padding:4px 0 4px 10px;border-left:3px solid transparent}
+.pxol-changes li.is-highlight{border-left-color:#d63638;background:#fcf9f9}
+.pxol-changes .pxol-badge{font-size:11px;padding:1px 8px;margin-right:2px}
+.pxol-release{border-top:1px solid #f0f0f1;padding:8px 0}
+.pxol-release summary{cursor:pointer;font-size:14px}
+.pxol-release-heading{margin:12px 0 4px}
+#pxol-changelog{scroll-margin-top:48px}
