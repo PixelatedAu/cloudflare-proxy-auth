@@ -29,7 +29,7 @@ In .htaccess mode the WordPress check still runs as a backup and warns you if th
 - **Setup wizard** that checks the server, detects Cloudflare, detects visitor-IP rewriting (LiteSpeed "Use Client IP in Header", mod_remoteip, load balancers), detects the server's own IP addresses (multiple, IPv4 and IPv6), and turns protection on safely.
 - **Key management**
   - *Manual:* the plugin generates a 48-character key and shows step-by-step instructions for the Cloudflare dashboard.
-  - *Automatic:* with a scoped Cloudflare API token (Transform Rules: Edit, Zone: Read, one zone), the plugin creates the header rule and **rotates the key daily**. The new key is accepted before Cloudflare starts sending it, and the old one keeps working for an hour, so rotation can never lock visitors out. A failed Cloudflare update keeps the old key.
+  - *Automatic:* with a scoped Cloudflare API token (Transform Rules: Edit, Zone: Read, one zone), the plugin creates the header rule and **rotates the key automatically**: every day by default, or any interval from 1 hour to 90 days (hours, days or weeks). The new key is accepted before Cloudflare starts sending it, and the old one keeps working for an hour, so rotation can never lock visitors out. A failed Cloudflare update keeps the old key.
   - Only API tokens are accepted, never the Global API Key. Tokens are encrypted at rest, or can be set in `wp-config.php` with `PXOL_CLOUDFLARE_API_TOKEN`.
 - **Cloudflare IP list**: bundled snapshot plus a weekly refresh from `api.cloudflare.com/client/v4/ips` (falling back to `www.cloudflare.com/ips-v4|v6`). Downloads must pass sanity checks; a drastic change waits for admin approval.
 - **Lock-out protection**

@@ -230,9 +230,13 @@ final class KeyManager {
 	 * @param array<string, mixed> $state Slots.
 	 */
 	private static function save( array $state ): void {
-		$before = self::accepted();
+		// Compare the stored slots, not accepted(): once the previous key's
+		// grace period is over, accepted() already leaves it out, so clearing
+		// it would look like no change and .htaccess would keep listing it.
+		$slots  = static fn( array $s ): array => array( $s['current'] ?? '', $s['pending'] ?? '', $s['previous'] ?? '' );
+		$before = $slots( self::state() );
 		Store::set( self::OPTION, $state, true );
-		if ( self::accepted() !== $before ) {
+		if ( $slots( self::state() ) !== $before ) {
 			/**
 			 * Fires when the set of accepted keys changes.
 			 */

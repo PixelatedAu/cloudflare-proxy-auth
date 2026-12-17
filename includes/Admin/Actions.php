@@ -158,6 +158,14 @@ final class Actions {
 		if ( isset( $changes['method'] ) && Settings::uses_ip( $changes['method'] ) && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
+		if ( array_key_exists( 'rotate_every', $changes ) || array_key_exists( 'rotate_unit', $changes ) ) {
+			$every = trim( (string) ( $changes['rotate_every'] ?? $before['rotate_every'] ) );
+			$unit  = (string) ( $changes['rotate_unit'] ?? $before['rotate_unit'] );
+			if ( ! ctype_digit( $every ) || ! Settings::rotation_valid( (int) $every, $unit ) ) {
+				throw new OriginLockException( 'rotation_interval_invalid' );
+			}
+			$changes['rotate_every'] = (int) $every;
+		}
 		if ( Settings::MODE_OFF !== $before['mode'] && isset( $changes['header_name'] ) && $changes['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_MANUAL === $before['key_source'] ) {
 			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the rule in Cloudflare, then turn protection back on.', 'pixelated-origin-lock' ) );
 			unset( $changes['header_name'] );

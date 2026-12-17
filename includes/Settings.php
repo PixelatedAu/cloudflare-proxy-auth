@@ -39,6 +39,18 @@ final class Settings {
 
 	public const DEFAULT_HEADER = 'X-Origin-Auth';
 
+	public const UNIT_HOURS = 'hours';
+	public const UNIT_DAYS  = 'days';
+	public const UNIT_WEEKS = 'weeks';
+
+	/**
+	 * Shortest and longest automatic rotation interval. Rotation runs from the
+	 * hourly task, and the old key is accepted for an hour after a change,
+	 * so an hour is the shortest that works reliably.
+	 */
+	public const ROTATE_MIN = HOUR_IN_SECONDS;
+	public const ROTATE_MAX = 90 * DAY_IN_SECONDS;
+
 	/**
 	 * Default values.
 	 *
@@ -51,7 +63,9 @@ final class Settings {
 			'layer'                => self::LAYER_PHP,
 			'header_name'          => self::DEFAULT_HEADER,
 			'key_source'           => self::KEY_SOURCE_MANUAL,
-			'rotate_daily'         => true,
+			'rotate_daily'         => true, // Automatic rotation on or off (the name is kept from when it was always daily).
+			'rotate_every'         => 1,
+			'rotate_unit'          => self::UNIT_DAYS,
 			'server_ips'           => array(),
 			'cf_zone_id'           => '',
 			'cf_zone_name'         => '',
@@ -125,7 +139,13 @@ final class Settings {
 		$header             = (string) ( $input['header_name'] ?? '' );
 		$out['header_name'] = self::is_valid_header_name( $header ) ? $header : $defaults['header_name'];
 
-		$out['rotate_daily']         = ! empty( $input['rotate_daily'] );
+		$out['rotate_daily'] = ! empty( $input['rotate_daily'] );
+		$out['rotate_unit']  = self::choice( $input['rotate_unit'] ?? null, array_keys( self::rotation_units() ), $defaults['rotate_unit'] );
+		$out['rotate_every'] = (int) ( $input['rotate_every'] ?? $defaults['rotate_every'] );
+		if ( ! self::rotation_valid( $out['rotate_every'], $out['rotate_unit'] ) ) {
+			$out['rotate_every'] = $defaults['rotate_every'];
+			$out['rotate_unit']  = $defaults['rotate_unit'];
+		}
 		$out['ip_auto_refresh']      = ! empty( $input['ip_auto_refresh'] );
 		$out['log_blocked']          = ! empty( $input['log_blocked'] );
 		$out['email_alerts']         = ! empty( $input['email_alerts'] );
@@ -154,6 +174,67 @@ final class Settings {
 		$out['access_users'] = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $input['access_users'] ?? array() ) ) ) ) );
 
 		return $out;
+	}
+
+	/**
+	 * Rotation units and their length in seconds.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function rotation_units(): array {
+		return array(
+			self::UNIT_HOURS => HOUR_IN_SECONDS,
+			self::UNIT_DAYS  => DAY_IN_SECONDS,
+			self::UNIT_WEEKS => WEEK_IN_SECONDS,
+		);
+	}
+
+	/**
+	 * Whether a rotation interval is allowed (whole number, 1 hour to 90 days).
+	 *
+	 * @param int    $every Number of units.
+	 * @param string $unit  hours|days|weeks.
+	 */
+	public static function rotation_valid( int $every, string $unit ): bool {
+		$units = self::rotation_units();
+		if ( $every < 1 || ! isset( $units[ $unit ] ) ) {
+			return false;
+		}
+		$seconds = $every * $units[ $unit ];
+		return $seconds >= self::ROTATE_MIN && $seconds <= self::ROTATE_MAX;
+	}
+
+	/**
+	 * The saved rotation interval in seconds.
+	 */
+	public static function rotation_seconds(): int {
+		$settings = self::all();
+		return (int) $settings['rotate_every'] * ( self::rotation_units()[ $settings['rotate_unit'] ] ?? DAY_IN_SECONDS );
+	}
+
+	/**
+	 * The saved rotation interval in words, e.g. "every day", "every 6 hours".
+	 */
+	public static function rotation_label(): string {
+		$settings = self::all();
+		$every    = (int) $settings['rotate_every'];
+		if ( 1 === $every ) {
+			$single = array(
+				self::UNIT_HOURS => __( 'every hour', 'pixelated-origin-lock' ),
+				self::UNIT_DAYS  => __( 'every day', 'pixelated-origin-lock' ),
+				self::UNIT_WEEKS => __( 'every week', 'pixelated-origin-lock' ),
+			);
+			return $single[ $settings['rotate_unit'] ] ?? $single[ self::UNIT_DAYS ];
+		}
+		$plural = array(
+			/* translators: %s: number of hours */
+			self::UNIT_HOURS => _n( 'every %s hour', 'every %s hours', $every, 'pixelated-origin-lock' ),
+			/* translators: %s: number of days */
+			self::UNIT_DAYS  => _n( 'every %s day', 'every %s days', $every, 'pixelated-origin-lock' ),
+			/* translators: %s: number of weeks */
+			self::UNIT_WEEKS => _n( 'every %s week', 'every %s weeks', $every, 'pixelated-origin-lock' ),
+		);
+		return sprintf( $plural[ $settings['rotate_unit'] ] ?? $plural[ self::UNIT_DAYS ], number_format_i18n( $every ) );
 	}
 
 	/**

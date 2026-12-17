@@ -980,10 +980,27 @@ final class View {
 			self::button( 'pxol_rotate_now', __( 'Rotate key now', 'pixelated-origin-lock' ), 'secondary', array(), true );
 		}
 
-		self::form_open( 'pxol_save_settings', array( 'rotate_daily' ) );
-		echo '<p><label><input type="checkbox" name="pxol[rotate_daily]" value="1" ' . checked( $settings['rotate_daily'], true, false ) . '> ' . esc_html__( 'Change the key automatically every day (recommended)', 'pixelated-origin-lock' ) . '</label> ';
+		self::form_open( 'pxol_save_settings', array( 'rotate_daily', 'rotate_every', 'rotate_unit' ) );
+		echo '<p class="pxol-rotate"><label><input type="checkbox" name="pxol[rotate_daily]" value="1" ' . checked( $settings['rotate_daily'], true, false ) . '> ' . esc_html__( 'Change the key automatically', 'pixelated-origin-lock' ) . '</label> ';
+		echo '<label for="pxol-rotate-every">' . esc_html__( 'every', 'pixelated-origin-lock' ) . '</label> ';
+		printf(
+			'<input type="number" id="pxol-rotate-every" name="pxol[rotate_every]" value="%1$d" min="1" max="2160" step="1" required class="small-text" aria-describedby="pxol-rotate-help"> ',
+			(int) $settings['rotate_every']
+		);
+		echo '<label class="screen-reader-text" for="pxol-rotate-unit">' . esc_html__( 'Unit', 'pixelated-origin-lock' ) . '</label>';
+		echo '<select id="pxol-rotate-unit" name="pxol[rotate_unit]">';
+		$units = array(
+			Settings::UNIT_HOURS => __( 'hours', 'pixelated-origin-lock' ),
+			Settings::UNIT_DAYS  => __( 'days', 'pixelated-origin-lock' ),
+			Settings::UNIT_WEEKS => __( 'weeks', 'pixelated-origin-lock' ),
+		);
+		foreach ( $units as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '" ' . selected( $settings['rotate_unit'], $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select> ';
 		submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary small', 'submit', false );
-		echo '</p></form>';
+		echo '</p><p class="description" id="pxol-rotate-help">' . esc_html__( 'Recommended: every 1 day. Anything from 1 hour to 90 days. Each change updates the rule in Cloudflare and rewrites the .htaccess rules; the old key is still accepted for an hour, so visitors are never blocked during a change.', 'pixelated-origin-lock' ) . '</p>';
+		echo '</form>';
 		if ( $keys['rotated_at'] ) {
 			/* translators: %s: date and time */
 			echo '<p class="description">' . esc_html( sprintf( __( 'Key last changed: %s', 'pixelated-origin-lock' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $keys['rotated_at'] ) ) ) . '</p>';

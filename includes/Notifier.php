@@ -153,6 +153,19 @@ final class Notifier {
 	}
 
 	/**
+	 * The plain-text version of a warning email: the warning set off at the
+	 * top, then the body.
+	 *
+	 * @param string $warning Warning text.
+	 * @param string $body    Plain-text body.
+	 */
+	public static function plain( string $warning, string $body ): string {
+		$title = __( 'Turn off .htaccess debug mode as soon as possible', 'pixelated-origin-lock' );
+		$rule  = str_repeat( '=', 60 );
+		return implode( "\n", array( $rule, '!! ' . strtoupper( $title ) . ' !!', '', wordwrap( $warning, 72 ), $rule, '', $body ) );
+	}
+
+	/**
 	 * Send an alert, at most once per THROTTLE for the same event.
 	 *
 	 * With a warning, the email is sent as HTML: the warning in a red box at
@@ -181,11 +194,25 @@ final class Notifier {
 
 		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
 		$headers = array();
+		$alt     = null;
 		if ( '' !== $warning ) {
+			// HTML with a plain-text alternative, so the warning stands out in
+			// mail clients that only show plain text too.
 			$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+			$text    = self::plain( $warning, $body );
 			$body    = self::html( $warning, $body );
+			$alt     = static function ( $phpmailer ) use ( $text ): void {
+				$phpmailer->AltBody = $text; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer property.
+			};
+			add_action( 'phpmailer_init', $alt );
 		}
-		$ok = wp_mail( $to, $subject, $body, $headers, $attachments );
+		try {
+			$ok = wp_mail( $to, $subject, $body, $headers, $attachments );
+		} finally {
+			if ( $alt ) {
+				remove_action( 'phpmailer_init', $alt );
+			}
+		}
 
 		$sent[ $event ] = time();
 		Scheduler::set_state( 'alerts_sent', $sent );

@@ -74,7 +74,7 @@ final class Scheduler {
 	}
 
 	/**
-	 * Rotate the key daily through the Cloudflare API, when enabled.
+	 * Rotate the key through the Cloudflare API at the chosen interval, when enabled.
 	 *
 	 * @throws OriginLockException When rotation fails (after recording it).
 	 */
@@ -87,8 +87,10 @@ final class Scheduler {
 		if ( '' === $keys['current'] || ! ApiClient::has_token() ) {
 			return;
 		}
-		$age = time() - (int) $keys['rotated_at'];
-		if ( $age < DAY_IN_SECONDS - 5 * MINUTE_IN_SECONDS ) {
+		$age      = time() - (int) $keys['rotated_at'];
+		$interval = Settings::rotation_seconds();
+		// A few minutes' slack, so an hourly task that runs slightly early still rotates.
+		if ( $age < $interval - 5 * MINUTE_IN_SECONDS ) {
 			return;
 		}
 
@@ -97,12 +99,13 @@ final class Scheduler {
 			Notices::remove( 'cf_rule_sync_failed' );
 			Notices::remove( 'rotation_failing' );
 			self::set_state( 'rotation_failures', 0 );
-			Logger::log( Logger::INFO, Logger::CH_KEYS, 'Daily key rotation completed.' );
+			Logger::log( Logger::INFO, Logger::CH_KEYS, 'Scheduled key rotation completed.', array( 'interval' => Settings::rotation_label() ) );
 		} catch ( OriginLockException $e ) {
 			$failures = (int) self::state( 'rotation_failures' ) + 1;
 			self::set_state( 'rotation_failures', $failures );
 			Notices::add( 'cf_rule_sync_failed', $e->context() );
-			if ( $age > 2 * DAY_IN_SECONDS ) {
+			// Overdue by more than a day: say so on the dashboard.
+			if ( $age > $interval + DAY_IN_SECONDS ) {
 				Notices::add( 'rotation_failing', array( 'hours' => (int) floor( $age / HOUR_IN_SECONDS ) ) );
 			}
 			throw $e;

@@ -196,6 +196,7 @@ class AbilitiesTest extends TestCase {
 		$this->assertIsArray( $result, $result instanceof \WP_Error ? $result->get_error_message() : '' );
 		$this->assertNotSame( $old, KeyManager::active() );
 		$this->assertNotNull( $result['key']['last_rotated'] );
+		$this->assertSame( 'every day', $result['key']['rotates'] );
 	}
 
 	/**

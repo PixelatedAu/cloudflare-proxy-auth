@@ -116,6 +116,30 @@ class LifecycleTest extends TestCase {
 	}
 
 	/**
+	 * After a rotation, the old key's grace period ending rewrites .htaccess
+	 * without it, so the hourly check does not mistake it for an edit.
+	 */
+	public function test_grace_period_end_is_not_reported_as_an_edit() {
+		self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->enforce_htaccess();
+		$old = KeyManager::active();
+		KeyManager::create_pending();
+		KeyManager::promote_pending( 'test' );
+		$this->assertStringContainsString( $old, (string) file_get_contents( Htaccess::path() ) );
+
+		// An hour later: the grace period is over, then the hourly task runs.
+		$state                     = KeyManager::state();
+		$state['previous_expires'] = time() - 1;
+		\Pixelated\OriginLock\Support\Store::set( KeyManager::OPTION, $state, true );
+		Scheduler::tick();
+
+		$this->assertStringNotContainsString( $old, (string) file_get_contents( Htaccess::path() ) );
+		$this->assertStringContainsString( KeyManager::active(), (string) file_get_contents( Htaccess::path() ) );
+		$this->assertCount( 0, $this->mails );
+		$this->assertArrayNotHasKey( 'htaccess_repaired', Notices::all() );
+	}
+
+	/**
 	 * When access is limited to chosen users, only they are emailed; edits are reported as edits.
 	 */
 	public function test_repair_alerts_chosen_users_only() {
