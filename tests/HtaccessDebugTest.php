@@ -185,6 +185,35 @@ class HtaccessDebugTest extends TestCase {
 	}
 
 	/**
+	 * The debug email carries a plain-text alternative with the warning set
+	 * off at the top; the next alert is plain text only again.
+	 */
+	public function test_debug_email_has_plain_text_alternative() {
+		remove_filter( 'pre_wp_mail', array( $this, 'capture_mail' ), 10 );
+		reset_phpmailer_instance();
+		$this->enforce_htaccess();
+		HtaccessDebug::enable();
+		file_put_contents( Htaccess::path(), "# Replaced\n" );
+		Scheduler::repair_htaccess();
+
+		$mailer = tests_retrieve_phpmailer_instance();
+		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer properties.
+		$this->assertSame( 'multipart/alternative', $mailer->ContentType );
+		$this->assertStringContainsString( 'Turn off .htaccess debug mode as soon as possible', $mailer->Body );
+		$this->assertStringContainsString( '!! TURN OFF .HTACCESS DEBUG MODE AS SOON AS POSSIBLE !!', $mailer->AltBody );
+		$this->assertStringContainsString( 'Do not forward', $mailer->AltBody );
+		$this->assertStringContainsString( 'page=pxol-settings&tab=htaccess', $mailer->AltBody );
+		$this->assertStringContainsString( 'Attached: a copy of .htaccess', $mailer->AltBody );
+		$this->assertStringNotContainsString( '<', $mailer->AltBody );
+		$this->assertLessThan( strpos( $mailer->AltBody, 'The protection rules' ), strpos( $mailer->AltBody, 'Do not forward' ) );
+
+		reset_phpmailer_instance();
+		\Pixelated\OriginLock\Notifier::send( 'other', 'Subject', 'Plain body' );
+		$this->assertSame( '', tests_retrieve_phpmailer_instance()->AltBody );
+		// phpcs:enable
+	}
+
+	/**
 	 * Windows line endings in .htaccess are not reported as an edit.
 	 */
 	public function test_crlf_is_not_a_change() {
