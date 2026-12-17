@@ -47,7 +47,7 @@ final class Health {
 			/* translators: %s: e.g. "until 3:00 pm" */
 			return self::result( false, true, sprintf( __( 'Blocking is paused %s.', 'pixelated-origin-lock' ), Pause::until_label() ), $problems );
 		}
-		if ( Settings::METHOD_KEY === $settings['method'] && ! KeyManager::has_key() ) {
+		if ( Settings::uses_key( (string) $settings['method'] ) && ! KeyManager::has_key() ) {
 			$problems[] = __( 'There is no key, so Cloudflare traffic cannot be recognised.', 'pixelated-origin-lock' );
 		}
 		if ( Settings::LAYER_HTACCESS === $settings['layer'] && ! Htaccess::status()['has_block'] ) {

@@ -37,17 +37,19 @@ final class Configurator {
 		$warnings = array();
 
 		// Prerequisites.
-		if ( Settings::METHOD_KEY === $settings['method'] && ! KeyManager::has_key() ) {
+		$uses_key = Settings::uses_key( (string) $settings['method'] );
+		$uses_ip  = Settings::uses_ip( (string) $settings['method'] );
+		if ( $uses_key && ! KeyManager::has_key() ) {
 			throw new OriginLockException( 'key_missing' );
 		}
-		if ( Settings::METHOD_IP === $settings['method'] && Detector::ip_method_blocked() ) {
+		if ( $uses_ip && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
 		if ( Settings::LAYER_HTACCESS === $settings['layer'] ) {
 			if ( ! Environment::supports_htaccess( $server ) ) {
 				throw new OriginLockException( 'htaccess_unsupported_server', array( 'server' => Environment::label( $server ) ) );
 			}
-			if ( Settings::METHOD_IP === $settings['method'] && ! Environment::supports_htaccess_require( $server ) ) {
+			if ( $uses_ip && ! Environment::supports_htaccess_require( $server ) ) {
 				throw new OriginLockException( 'htaccess_ip_unsupported', array( 'server' => Environment::label( $server ) ) );
 			}
 		}
@@ -59,7 +61,7 @@ final class Configurator {
 
 		if ( Settings::MODE_ENFORCE === $mode && Settings::LAYER_HTACCESS === $settings['layer'] ) {
 			self::write_htaccess_with_self_test();
-			if ( Settings::METHOD_IP === $settings['method'] ) {
+			if ( $uses_ip ) {
 				$conflicts = Htaccess::conflicts( (string) file_get_contents( Htaccess::path() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 				if ( $conflicts ) {
 					Notices::add( 'htaccess_conflicting_require', array( 'line' => $conflicts[0] ) );
@@ -131,12 +133,13 @@ final class Configurator {
 	 * @param array<string, mixed> $settings Settings.
 	 */
 	public static function block( array $settings ): string {
-		$server_ips = (array) $settings['server_ips'];
-		if ( Settings::METHOD_IP === $settings['method'] ) {
-			$ranges = IpRanges::current();
-			return Rules::htaccess_ip( $ranges['v4'], $ranges['v6'], $server_ips );
-		}
-		return Rules::htaccess_key( (string) $settings['header_name'], KeyManager::accepted(), $server_ips );
+		$method = (string) $settings['method'];
+		$ranges = Settings::uses_ip( $method ) ? IpRanges::current() : array(
+			'v4' => array(),
+			'v6' => array(),
+		);
+		$keys   = Settings::uses_key( $method ) ? KeyManager::accepted() : array();
+		return Rules::htaccess( $method, (string) $settings['header_name'], $keys, $ranges['v4'], $ranges['v6'], (array) $settings['server_ips'] );
 	}
 
 	/**
@@ -161,10 +164,10 @@ final class Configurator {
 		}
 
 		foreach ( $via_cf as $observed ) {
-			if ( Settings::METHOD_IP === $settings['method'] ) {
-				if ( empty( $observed['remote_is_cf'] ) ) {
-					throw new OriginLockException( 'ip_method_unavailable' );
-				}
+			if ( Settings::uses_ip( (string) $settings['method'] ) && empty( $observed['remote_is_cf'] ) ) {
+				throw new OriginLockException( 'ip_method_unavailable' );
+			}
+			if ( ! Settings::uses_key( (string) $settings['method'] ) ) {
 				continue;
 			}
 			if ( '' === (string) ( $observed['key_slot'] ?? '' ) ) {

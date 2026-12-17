@@ -24,8 +24,9 @@ final class Settings {
 	public const MODE_MONITOR = 'monitor';
 	public const MODE_ENFORCE = 'enforce';
 
-	public const METHOD_KEY = 'key';
-	public const METHOD_IP  = 'ip';
+	public const METHOD_KEY  = 'key';
+	public const METHOD_IP   = 'ip';
+	public const METHOD_BOTH = 'both';
 
 	public const LAYER_PHP      = 'php';
 	public const LAYER_HTACCESS = 'htaccess';
@@ -45,26 +46,27 @@ final class Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'mode'               => self::MODE_OFF,
-			'method'             => self::METHOD_KEY,
-			'layer'              => self::LAYER_PHP,
-			'header_name'        => self::DEFAULT_HEADER,
-			'key_source'         => self::KEY_SOURCE_MANUAL,
-			'rotate_daily'       => true,
-			'server_ips'         => array(),
-			'cf_zone_id'         => '',
-			'cf_zone_name'       => '',
-			'cf_rule_hosts'      => array(),
-			'ip_auto_refresh'    => true,
-			'log_level'          => Logger::INFO,
-			'log_retention_days' => 30,
-			'log_blocked'        => true,
-			'email_alerts'       => true,
-			'on_deactivate'      => self::ON_DEACTIVATE_REMOVE,
-			'paused_until'       => 0,
-			'access_roles'       => array(),
-			'access_users'       => array(),
-			'wizard_completed'   => false,
+			'mode'                 => self::MODE_OFF,
+			'method'               => self::METHOD_KEY,
+			'layer'                => self::LAYER_PHP,
+			'header_name'          => self::DEFAULT_HEADER,
+			'key_source'           => self::KEY_SOURCE_MANUAL,
+			'rotate_daily'         => true,
+			'server_ips'           => array(),
+			'cf_zone_id'           => '',
+			'cf_zone_name'         => '',
+			'cf_rule_hosts'        => array(),
+			'ip_auto_refresh'      => true,
+			'log_level'            => Logger::INFO,
+			'log_retention_days'   => 30,
+			'log_blocked'          => true,
+			'email_alerts'         => true,
+			'htaccess_debug_until' => 0,
+			'on_deactivate'        => self::ON_DEACTIVATE_REMOVE,
+			'paused_until'         => 0,
+			'access_roles'         => array(),
+			'access_users'         => array(),
+			'wizard_completed'     => false,
 		);
 	}
 
@@ -113,7 +115,9 @@ final class Settings {
 		$out      = array();
 
 		$out['mode']       = self::choice( $input['mode'] ?? null, array( self::MODE_OFF, self::MODE_MONITOR, self::MODE_ENFORCE ), $defaults['mode'] );
-		$out['method']     = self::choice( $input['method'] ?? null, array( self::METHOD_KEY, self::METHOD_IP ), $defaults['method'] );
+		$method            = $input['method'] ?? null;
+		$method            = is_array( $method ) ? self::method_from_parts( $method ) : $method;
+		$out['method']     = self::choice( $method, array( self::METHOD_KEY, self::METHOD_IP, self::METHOD_BOTH ), $defaults['method'] );
 		$out['layer']      = self::choice( $input['layer'] ?? null, array( self::LAYER_PHP, self::LAYER_HTACCESS ), $defaults['layer'] );
 		$out['key_source'] = self::choice( $input['key_source'] ?? null, array( self::KEY_SOURCE_MANUAL, self::KEY_SOURCE_API ), $defaults['key_source'] );
 		$out['log_level']  = self::choice( $input['log_level'] ?? null, Logger::levels(), $defaults['log_level'] );
@@ -121,14 +125,15 @@ final class Settings {
 		$header             = (string) ( $input['header_name'] ?? '' );
 		$out['header_name'] = self::is_valid_header_name( $header ) ? $header : $defaults['header_name'];
 
-		$out['rotate_daily']     = ! empty( $input['rotate_daily'] );
-		$out['ip_auto_refresh']  = ! empty( $input['ip_auto_refresh'] );
-		$out['log_blocked']      = ! empty( $input['log_blocked'] );
-		$out['email_alerts']     = ! empty( $input['email_alerts'] );
-		$out['on_deactivate']    = self::choice( $input['on_deactivate'] ?? null, array( self::ON_DEACTIVATE_REMOVE, self::ON_DEACTIVATE_KEEP ), $defaults['on_deactivate'] );
-		$paused                  = (int) ( $input['paused_until'] ?? 0 );
-		$out['paused_until']     = $paused > 0 || Pause::INDEFINITE === $paused ? $paused : 0;
-		$out['wizard_completed'] = ! empty( $input['wizard_completed'] );
+		$out['rotate_daily']         = ! empty( $input['rotate_daily'] );
+		$out['ip_auto_refresh']      = ! empty( $input['ip_auto_refresh'] );
+		$out['log_blocked']          = ! empty( $input['log_blocked'] );
+		$out['email_alerts']         = ! empty( $input['email_alerts'] );
+		$out['on_deactivate']        = self::choice( $input['on_deactivate'] ?? null, array( self::ON_DEACTIVATE_REMOVE, self::ON_DEACTIVATE_KEEP ), $defaults['on_deactivate'] );
+		$paused                      = (int) ( $input['paused_until'] ?? 0 );
+		$out['paused_until']         = $paused > 0 || Pause::INDEFINITE === $paused ? $paused : 0;
+		$out['wizard_completed']     = ! empty( $input['wizard_completed'] );
+		$out['htaccess_debug_until'] = max( 0, (int) ( $input['htaccess_debug_until'] ?? 0 ) );
 
 		$days                      = (int) ( $input['log_retention_days'] ?? $defaults['log_retention_days'] );
 		$out['log_retention_days'] = max( 1, min( 3650, $days ) );
@@ -149,6 +154,39 @@ final class Settings {
 		$out['access_users'] = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $input['access_users'] ?? array() ) ) ) ) );
 
 		return $out;
+	}
+
+	/**
+	 * Whether a method checks the secret header (key).
+	 *
+	 * @param string|null $method Method; the saved one when null.
+	 */
+	public static function uses_key( ?string $method = null ): bool {
+		return in_array( $method ?? (string) self::get( 'method' ), array( self::METHOD_KEY, self::METHOD_BOTH ), true );
+	}
+
+	/**
+	 * Whether a method checks Cloudflare's IP addresses.
+	 *
+	 * @param string|null $method Method; the saved one when null.
+	 */
+	public static function uses_ip( ?string $method = null ): bool {
+		return in_array( $method ?? (string) self::get( 'method' ), array( self::METHOD_IP, self::METHOD_BOTH ), true );
+	}
+
+	/**
+	 * The method for a set of ticked checks ("key", "ip" or both), or '' when
+	 * none is ticked.
+	 *
+	 * @param array<int, mixed> $parts Ticked checks.
+	 */
+	public static function method_from_parts( array $parts ): string {
+		$key = in_array( self::METHOD_KEY, $parts, true );
+		$ip  = in_array( self::METHOD_IP, $parts, true );
+		if ( $key && $ip ) {
+			return self::METHOD_BOTH;
+		}
+		return $key ? self::METHOD_KEY : ( $ip ? self::METHOD_IP : '' );
 	}
 
 	/**

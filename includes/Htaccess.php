@@ -177,11 +177,14 @@ final class Htaccess {
 	}
 
 	/**
-	 * Text without the "Last updated" line, for comparing rules.
+	 * Text without the "Last updated" line, and with Unix line endings, for
+	 * comparing rules.
 	 *
 	 * @param string $text Block or file contents.
 	 */
 	public static function normalize( string $text ): string {
+		// Windows line endings (from an editor or another tool) are not a change to the rules.
+		$text = str_replace( "\r\n", "\n", $text );
 		return (string) preg_replace( '/^' . preg_quote( self::STAMP_PREFIX, '/' ) . '.*\R?/m', '', $text );
 	}
 

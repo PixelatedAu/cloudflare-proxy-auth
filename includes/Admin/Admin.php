@@ -8,6 +8,7 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Notices;
@@ -61,6 +62,59 @@ final class Admin {
 		foreach ( $pages as $slug => $page ) {
 			add_submenu_page( self::PAGE_DASHBOARD, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
 		}
+		self::add_count_bubble();
+	}
+
+	/**
+	 * How many messages wait on the Origin Lock dashboard: its notices, the
+	 * emergency switch, and the token permission hint unless this person
+	 * closed or ignored it.
+	 */
+	public static function attention_count(): int {
+		$count = count( Notices::rendered() );
+		if ( Guard::bypassed() ) {
+			++$count;
+		}
+		$mode = SslMode::last();
+		if ( $mode && 'no_permission' === ( $mode['error'] ?? '' ) && ! Hints::hidden( Hints::SSL_PERMISSION, (int) $mode['time'] ) ) {
+			++$count;
+		}
+		return $count;
+	}
+
+	/**
+	 * A count bubble on the "Origin Lock" menu and its Dashboard item, like
+	 * the one WordPress shows for plugin updates. Added after the pages are
+	 * registered, so the menu title used for page hook names stays plain.
+	 */
+	private static function add_count_bubble(): void {
+		global $menu, $submenu;
+		if ( ! Access::current_user_can() ) {
+			return;
+		}
+		$count = self::attention_count();
+		if ( $count < 1 ) {
+			return;
+		}
+		$bubble = sprintf(
+			' <span class="awaiting-mod count-%1$d"><span class="pending-count" aria-hidden="true">%2$s</span></span><span class="screen-reader-text">%3$s</span>',
+			$count,
+			esc_html( number_format_i18n( $count ) ),
+			/* translators: %s: number of messages */
+			esc_html( sprintf( _n( '%s message needs attention', '%s messages need attention', $count, 'pixelated-origin-lock' ), number_format_i18n( $count ) ) )
+		);
+		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- Adding the bubble to our own menu items, as WordPress core does for its own.
+		foreach ( (array) $menu as $i => $item ) {
+			if ( self::PAGE_DASHBOARD === ( $item[2] ?? '' ) ) {
+				$menu[ $i ][0] .= $bubble;
+			}
+		}
+		foreach ( (array) ( $submenu[ self::PAGE_DASHBOARD ] ?? array() ) as $i => $item ) {
+			if ( self::PAGE_DASHBOARD === ( $item[2] ?? '' ) ) {
+				$submenu[ self::PAGE_DASHBOARD ][ $i ][0] .= $bubble;
+			}
+		}
+		// phpcs:enable
 	}
 
 	/**

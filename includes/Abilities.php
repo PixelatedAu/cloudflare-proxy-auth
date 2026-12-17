@@ -3,7 +3,8 @@
  * WordPress Abilities API (WordPress 6.9+): lets AI assistants and other
  * clients (through the WordPress MCP Adapter or the REST API) read the
  * plugin's status and logs, run its checks, pause or resume blocking,
- * rotate the key and turn automatic updates on or off. Only people allowed to manage the plugin can use them.
+ * rotate the key, and turn automatic updates and .htaccess debug mode on
+ * or off. Only people allowed to manage the plugin can use them.
  *
  * @package Pixelated\OriginLock
  */
@@ -24,13 +25,14 @@ final class Abilities {
 
 	public const CATEGORY = 'pixelated-origin-lock';
 
-	public const GET_STATUS   = 'pixelated-origin-lock/get-status';
-	public const RUN_CHECKS   = 'pixelated-origin-lock/run-checks';
-	public const GET_LOG      = 'pixelated-origin-lock/get-log';
-	public const PAUSE        = 'pixelated-origin-lock/pause';
-	public const RESUME       = 'pixelated-origin-lock/resume';
-	public const ROTATE_KEY   = 'pixelated-origin-lock/rotate-key';
-	public const AUTO_UPDATES = 'pixelated-origin-lock/set-auto-updates';
+	public const GET_STATUS     = 'pixelated-origin-lock/get-status';
+	public const RUN_CHECKS     = 'pixelated-origin-lock/run-checks';
+	public const GET_LOG        = 'pixelated-origin-lock/get-log';
+	public const PAUSE          = 'pixelated-origin-lock/pause';
+	public const RESUME         = 'pixelated-origin-lock/resume';
+	public const ROTATE_KEY     = 'pixelated-origin-lock/rotate-key';
+	public const AUTO_UPDATES   = 'pixelated-origin-lock/set-auto-updates';
+	public const HTACCESS_DEBUG = 'pixelated-origin-lock/set-htaccess-debug';
 
 	/**
 	 * Hook in, only where WordPress has the Abilities API.
@@ -254,6 +256,32 @@ final class Abilities {
 				),
 			)
 		);
+
+		self::add(
+			self::HTACCESS_DEBUG,
+			array(
+				'label'            => __( 'Turn Origin Lock .htaccess debug mode on or off', 'pixelated-origin-lock' ),
+				'description'      => __( 'While on (for up to 7 days), emails about restored .htaccess rules include a copy of the file as it was before the fix, to find what keeps changing it. The copy can hold sensitive settings, so confirm with the person before turning it on, and turn it off once the cause is found. Only used when blocking is done in .htaccess.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'set_htaccess_debug' ),
+				'input_schema'     => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'enabled' => array(
+							'type'        => 'boolean',
+							'description' => __( 'True to turn it on for 7 days, false to turn it off.', 'pixelated-origin-lock' ),
+						),
+					),
+					'required'             => array( 'enabled' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'    => $status_schema,
+				'annotations'      => array(
+					'readonly'    => false,
+					'destructive' => true,
+					'idempotent'  => true,
+				),
+			)
+		);
 	}
 
 	/**
@@ -328,6 +356,7 @@ final class Abilities {
 			'htaccess_rules'       => (bool) Htaccess::status()['has_block'],
 			'auto_updates'         => AutoUpdates::available() ? AutoUpdates::enabled() : null,
 			'managed_by'           => Access::managers_label(),
+			'htaccess_debug_until' => HtaccessDebug::active() ? gmdate( 'c', HtaccessDebug::until() ) : null,
 			'ip_list_date'         => (string) IpRanges::current()['date'],
 			'connection'           => array(
 				'summary'        => $assess ? $assess['summary'] : ( $cert ? OriginCertificate::summary( $cert ) : null ),
@@ -440,6 +469,28 @@ final class Abilities {
 	}
 
 	/**
+	 * Turn .htaccess debug mode on or off.
+	 *
+	 * @param array<string, mixed> $input Input: enabled.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function set_htaccess_debug( $input = array() ) {
+		return self::guard(
+			static function () use ( $input ) {
+				if ( ! empty( $input['enabled'] ) ) {
+					if ( ! HtaccessDebug::applies() ) {
+						throw new OriginLockException( 'htaccess_debug_not_used' );
+					}
+					HtaccessDebug::enable();
+				} else {
+					HtaccessDebug::disable( 'through the Abilities API by ' . wp_get_current_user()->user_login );
+				}
+				return self::status();
+			}
+		);
+	}
+
+	/**
 	 * Rotate the key through the Cloudflare API.
 	 *
 	 * @return array<string, mixed>|\WP_Error
@@ -447,7 +498,7 @@ final class Abilities {
 	public static function rotate_key() {
 		return self::guard(
 			static function () {
-				if ( Settings::METHOD_KEY !== Settings::get( 'method' ) || Settings::KEY_SOURCE_API !== Settings::get( 'key_source' ) || ! Connector::connected() ) {
+				if ( ! Settings::uses_key() || Settings::KEY_SOURCE_API !== Settings::get( 'key_source' ) || ! Connector::connected() ) {
 					throw new OriginLockException( 'rotate_needs_api' );
 				}
 				KeyManager::rotate_via_api();
@@ -509,7 +560,11 @@ final class Abilities {
 					'type' => 'string',
 					'enum' => array( Settings::MODE_OFF, Settings::MODE_MONITOR, Settings::MODE_ENFORCE ),
 				),
-				'method'               => array( 'type' => 'string' ),
+				'method'               => array(
+					'type'        => 'string',
+					'enum'        => array( 'key', 'ip', 'both' ),
+					'description' => __( 'How Cloudflare traffic is recognised: the secret header (key), Cloudflare IP addresses (ip), or both checks together (both).', 'pixelated-origin-lock' ),
+				),
 				'blocking_in'          => array( 'type' => 'string' ),
 				'paused'               => array( 'type' => 'boolean' ),
 				'paused_until'         => $nullable_string,
@@ -529,6 +584,11 @@ final class Abilities {
 				'auto_updates'         => array(
 					'type'        => array( 'boolean', 'null' ),
 					'description' => __( 'Whether Origin Lock updates itself automatically; null when the site does not allow automatic plugin updates.', 'pixelated-origin-lock' ),
+				),
+				'htaccess_debug_until' => array(
+					'type'        => array( 'string', 'null' ),
+					'format'      => 'date-time',
+					'description' => __( 'When .htaccess debug mode turns itself off; null when it is off.', 'pixelated-origin-lock' ),
 				),
 				'managed_by'           => array(
 					'type'        => 'string',

@@ -454,7 +454,24 @@ final class ErrorCatalog {
 				'fix'         => array(
 					__( 'Check whether another plugin (for example a security or caching plugin), your host or a deployment tool rewrites .htaccess, and stop it from removing the block between the "force all traffic through Cloudflare" markers.', 'pixelated-origin-lock' ),
 					__( 'If you meant to turn the protection off, use "Turn off" on the Origin Lock dashboard instead of editing the file.', 'pixelated-origin-lock' ),
+					__( 'To see what changed, turn on ".htaccess debug mode" in Origin Lock > Settings > .htaccess: the next alert email includes a copy of the file as it was before the fix.', 'pixelated-origin-lock' ),
 					__( 'Dismiss this message once you have checked.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_debug_on'            => array(
+				'severity'    => 'warning',
+				'title'       => __( '.htaccess debug mode is on', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Emails about restored .htaccess rules include a copy of the file as it was before the fix. Origin Lock\'s keys are removed from the copy, but other settings in the file are sent as they are, so keep this on only while you look for the cause. It turns itself off on {until}.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Once you have found what changes .htaccess, turn it off in Origin Lock > Settings > .htaccess.', 'pixelated-origin-lock' ),
+				),
+			),
+			'htaccess_debug_not_used'      => array(
+				'severity'    => 'warning',
+				'title'       => __( '.htaccess debug mode is not used with these settings', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Blocking happens inside WordPress, so the plugin does not write or restore .htaccess, and there is nothing to attach.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Leave it off. It only helps when blocking is done in .htaccess (Settings > Method).', 'pixelated-origin-lock' ),
 				),
 			),
 			'htaccess_backup_missing'      => array(
@@ -543,6 +560,14 @@ final class ErrorCatalog {
 				'explanation' => __( 'This version protects single WordPress sites. Multisite networks share one .htaccess file and need network-wide settings, which are planned for a future version.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Activate the plugin on a single site instead of network-wide.', 'pixelated-origin-lock' ),
+				),
+			),
+			'method_required'              => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Tick at least one check', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Origin Lock needs at least one way to recognise traffic from Cloudflare: the secret header, Cloudflare\'s IP addresses, or both. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Tick "Secret header (key)", "Cloudflare IP addresses" or both (recommended), then save.', 'pixelated-origin-lock' ),
 				),
 			),
 			'wizard_choice_required'       => array(

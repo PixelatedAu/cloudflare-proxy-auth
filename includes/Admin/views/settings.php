@@ -29,7 +29,7 @@ $pxol_server    = Environment::server();
 <?php
 $pxol_tabs = array(
 	'method'       => __( 'Method', 'pixelated-origin-lock' ),
-	'key'          => Settings::METHOD_IP === $pxol_settings['method'] ? __( 'Cloudflare IPs', 'pixelated-origin-lock' ) : __( 'Key and Cloudflare', 'pixelated-origin-lock' ),
+	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare', 'pixelated-origin-lock' ) : __( 'Cloudflare IPs', 'pixelated-origin-lock' ),
 	'server'       => __( 'Server addresses', 'pixelated-origin-lock' ),
 	'access'       => __( 'Access', 'pixelated-origin-lock' ),
 	'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
@@ -51,11 +51,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<h2><?php esc_html_e( 'Method and blocking location', 'pixelated-origin-lock' ); ?></h2>
 	<?php View::form_open( 'pxol_save_settings', array( 'method', 'layer' ) ); ?>
 		<h3><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></h3>
-		<?php
-		View::choice( 'method', Settings::METHOD_KEY, $pxol_settings['method'], 'method_key', true );
-		View::choice( 'method', Settings::METHOD_IP, $pxol_settings['method'], 'method_ip', false, $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server has not been configured to support this method.', 'pixelated-origin-lock' ) );
-		?>
-		<p class="pxol-reason"><?php echo esc_html( $pxol_recommend['reasons']['method'] ); ?></p>
+		<?php View::method_choices( (string) $pxol_settings['method'], $pxol_recommend ); ?>
 		<h3><?php esc_html_e( 'Where to block', 'pixelated-origin-lock' ); ?></h3>
 		<?php
 		View::choice( 'layer', Settings::LAYER_HTACCESS, $pxol_settings['layer'], 'layer_htaccess', Settings::LAYER_HTACCESS === $pxol_recommend['layer'], $pxol_recommend['htaccess_available'] ? '' : __( 'Not available on this web server.', 'pixelated-origin-lock' ) );
@@ -69,9 +65,15 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 
 <?php if ( 'key' === $pxol_tab ) : ?>
 <div class="pxol-card">
-	<h2><?php echo esc_html( Settings::METHOD_IP === $pxol_settings['method'] ? __( 'Cloudflare IP addresses', 'pixelated-origin-lock' ) : __( 'Key and Cloudflare', 'pixelated-origin-lock' ) ); ?></h2>
-	<?php Settings::METHOD_IP === $pxol_settings['method'] ? View::ip_section() : View::key_section(); ?>
+	<h2><?php echo esc_html( Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare', 'pixelated-origin-lock' ) : __( 'Cloudflare IP addresses', 'pixelated-origin-lock' ) ); ?></h2>
+	<?php Settings::uses_key( (string) $pxol_settings['method'] ) ? View::key_section() : View::ip_section(); ?>
 </div>
+	<?php if ( Settings::METHOD_BOTH === $pxol_settings['method'] ) : ?>
+<div class="pxol-card">
+	<h2><?php esc_html_e( 'Cloudflare IP addresses', 'pixelated-origin-lock' ); ?></h2>
+		<?php View::ip_section(); ?>
+</div>
+	<?php endif; ?>
 <?php endif; ?>
 
 <?php if ( 'server' === $pxol_tab ) : ?>
@@ -173,7 +175,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<?php if ( $pxol_ht['supported'] ) : ?>
 		<p><?php esc_html_e( 'These are the rules the plugin writes (or would write) at the top of .htaccess. You can also paste them in yourself if the file cannot be edited by WordPress.', 'pixelated-origin-lock' ); ?></p>
 		<?php
-		if ( Settings::METHOD_KEY === $pxol_settings['method'] && ! KeyManager::has_key() ) {
+		if ( Settings::uses_key( (string) $pxol_settings['method'] ) && ! KeyManager::has_key() ) {
 			echo '<p class="description">' . esc_html__( 'Create a key first to see the rules.', 'pixelated-origin-lock' ) . '</p>';
 		} else {
 			$pxol_file    = file_exists( Htaccess::path() ) ? (string) file_get_contents( Htaccess::path() ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
@@ -200,4 +202,5 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		?>
 	<?php endif; ?>
 </div>
+	<?php View::htaccess_debug_card(); ?>
 <?php endif; ?>

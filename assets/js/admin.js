@@ -119,12 +119,19 @@
 	} );
 
 	document.addEventListener( 'submit', function ( event ) {
-		if ( event.target.classList.contains( 'pxol-confirm' ) && ! window.confirm( strings.confirm || 'Are you sure?' ) ) {
+		if ( event.target.classList.contains( 'pxol-confirm' ) && ! window.confirm( event.target.getAttribute( 'data-pxol-confirm' ) || strings.confirm || 'Are you sure?' ) ) {
 			event.preventDefault();
 		}
 	} );
 
 	document.addEventListener( 'change', function ( event ) {
+		if ( 'checkbox' === event.target.type && 'pxol[method][]' === event.target.name ) {
+			var box = event.target.closest( '.pxol-choice' );
+			if ( box ) {
+				box.classList.toggle( 'is-selected', event.target.checked );
+			}
+			return;
+		}
 		if ( 'radio' !== event.target.type ) {
 			return;
 		}

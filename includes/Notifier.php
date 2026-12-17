@@ -62,13 +62,17 @@ final class Notifier {
 	}
 
 	/**
-	 * Tell the managers that the .htaccess rules had to be put back.
+	 * Tell the managers that the .htaccess rules had to be put back. With
+	 * .htaccess debug mode on, the file as it was before the fix is attached
+	 * (with Origin Lock's keys removed) and the email starts with a warning
+	 * to turn the mode off.
 	 *
-	 * @param string $what     missing|changed.
-	 * @param bool   $restored Whether putting them back worked.
-	 * @param string $file     Path of .htaccess.
+	 * @param string      $what     missing|changed.
+	 * @param bool        $restored Whether putting them back worked.
+	 * @param string      $file     Path of .htaccess.
+	 * @param string|null $before   The file's contents before the fix.
 	 */
-	public static function htaccess_repaired( string $what, bool $restored, string $file ): bool {
+	public static function htaccess_repaired( string $what, bool $restored, string $file, ?string $before = null ): bool {
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		$url  = admin_url( 'admin.php?page=pxol' );
 
@@ -100,17 +104,67 @@ final class Notifier {
 			sprintf( __( 'Details: %s', 'pixelated-origin-lock' ), $url ),
 		);
 
-		return self::send( 'htaccess_repaired_' . ( $restored ? 'ok' : 'failed' ), $subject, implode( "\n", $lines ) );
+		$event = 'htaccess_repaired_' . ( $restored ? 'ok' : 'failed' );
+		if ( null === $before || ! HtaccessDebug::active() ) {
+			if ( null !== $before ) {
+				array_splice( $lines, -2, 0, array( '', __( 'To see what changed, turn on ".htaccess debug mode" in Origin Lock > Settings > .htaccess. The next email like this one will include a copy of the file as it was before the fix.', 'pixelated-origin-lock' ) ) );
+			}
+			return self::send( $event, $subject, implode( "\n", $lines ) );
+		}
+
+		$attachment = HtaccessDebug::attachment( $before, $file );
+		if ( null === $attachment ) {
+			Logger::log( Logger::WARNING, Logger::CH_HTACCESS, '.htaccess debug mode is on, but the copy of .htaccess could not be saved for the email; it was sent without it.' );
+			return self::send( $event, $subject, implode( "\n", $lines ) );
+		}
+		array_splice( $lines, -2, 0, array( '', __( 'Attached: a copy of .htaccess as it was before the fix. Compare it with the current file to see what changed.', 'pixelated-origin-lock' ) ) );
+		$warning = sprintf(
+			/* translators: 1: link to the settings page, 2: date and time */
+			__( '.htaccess debug mode is on, so this email includes a copy of your .htaccess file. Origin Lock\'s keys have been removed from it, but other settings in the file have not. Turn debug mode off as soon as you have found the cause: %1$s (it turns itself off on %2$s). Do not forward this email.', 'pixelated-origin-lock' ),
+			admin_url( 'admin.php?page=pxol-settings&tab=htaccess' ),
+			HtaccessDebug::date( HtaccessDebug::until() )
+		);
+		try {
+			$sent = self::send( $event, $subject, implode( "\n", $lines ), array( $attachment ), $warning );
+		} finally {
+			HtaccessDebug::cleanup( $attachment );
+		}
+		if ( $sent ) {
+			Logger::log( Logger::NOTICE, Logger::CH_HTACCESS, '.htaccess debug mode: a copy of .htaccess from before the fix was attached to the alert email.' );
+		}
+		return $sent;
+	}
+
+	/**
+	 * An HTML email: a warning box, then the plain-text body with its links
+	 * made clickable.
+	 *
+	 * @param string $warning Warning text (a URL in it becomes a link).
+	 * @param string $body    Plain-text body.
+	 */
+	public static function html( string $warning, string $body ): string {
+		$box = '<div style="border:2px solid #d63638;background:#fcf0f1;color:#1d2327;padding:12px 16px;margin:0 0 20px;border-radius:4px">'
+			. '<strong style="color:#8a2424">&#9888; ' . esc_html__( 'Turn off .htaccess debug mode as soon as possible', 'pixelated-origin-lock' ) . '</strong><br>'
+			. make_clickable( esc_html( $warning ) )
+			. '</div>';
+		return '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;font-size:14px;line-height:1.5">'
+			. $box
+			. '<div style="white-space:pre-wrap">' . make_clickable( esc_html( $body ) ) . '</div></div>';
 	}
 
 	/**
 	 * Send an alert, at most once per THROTTLE for the same event.
 	 *
-	 * @param string $event   Event key used for throttling.
-	 * @param string $subject Subject.
-	 * @param string $body    Plain-text body.
+	 * With a warning, the email is sent as HTML: the warning in a red box at
+	 * the top, then the plain-text body.
+	 *
+	 * @param string   $event       Event key used for throttling.
+	 * @param string   $subject     Subject.
+	 * @param string   $body        Plain-text body.
+	 * @param string[] $attachments File paths to attach.
+	 * @param string   $warning     Warning shown in a box at the top.
 	 */
-	public static function send( string $event, string $subject, string $body ): bool {
+	public static function send( string $event, string $subject, string $body, array $attachments = array(), string $warning = '' ): bool {
 		if ( ! Settings::get( 'email_alerts' ) ) {
 			return false;
 		}
@@ -125,8 +179,13 @@ final class Notifier {
 			return false;
 		}
 
-		$body .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
-		$ok    = wp_mail( $to, $subject, $body );
+		$body   .= "\n\n-- \n" . __( 'Sent by Pixelated Origin Lock for Cloudflare. You can turn these emails off in Origin Lock > Settings.', 'pixelated-origin-lock' );
+		$headers = array();
+		if ( '' !== $warning ) {
+			$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+			$body    = self::html( $warning, $body );
+		}
+		$ok = wp_mail( $to, $subject, $body, $headers, $attachments );
 
 		$sent[ $event ] = time();
 		Scheduler::set_state( 'alerts_sent', $sent );

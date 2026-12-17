@@ -56,16 +56,20 @@ final class Guard {
 			);
 		}
 
-		if ( Settings::METHOD_IP === $settings['method'] ) {
-			return ( '' !== $remote && $is_cf_ip( $remote ) )
-				? array_merge(
+		$method = (string) $settings['method'];
+		if ( Settings::uses_ip( $method ) ) {
+			if ( '' === $remote || ! $is_cf_ip( $remote ) ) {
+				return array_merge( $result, array( 'reason' => 'not_cloudflare_ip' ) );
+			}
+			if ( ! Settings::uses_key( $method ) ) {
+				return array_merge(
 					$result,
 					array(
 						'allow'  => true,
 						'reason' => 'cloudflare_ip',
 					)
-				)
-				: array_merge( $result, array( 'reason' => 'not_cloudflare_ip' ) );
+				);
+			}
 		}
 
 		$presented = (string) ( $server[ Probe::header_server_key( (string) $settings['header_name'] ) ] ?? '' );

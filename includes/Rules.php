@@ -81,9 +81,59 @@ final class Rules {
 	}
 
 	/**
+	 * .htaccess block that checks both: the connection must come from
+	 * Cloudflare's IP ranges and carry the secret header. Apache applies the
+	 * access rules and the rewrite rule separately, so a request has to pass
+	 * both. Each part is wrapped in IfModule like the single-method blocks.
+	 *
+	 * @param string   $header     Header name.
+	 * @param string[] $keys       Accepted keys.
+	 * @param string[] $v4         Cloudflare IPv4 ranges.
+	 * @param string[] $v6         Cloudflare IPv6 ranges.
+	 * @param string[] $server_ips The server's own addresses.
+	 */
+	public static function htaccess_both( string $header, array $keys, array $v4, array $v6, array $server_ips ): string {
+		$ip  = explode( "\n", self::htaccess_ip( $v4, $v6, $server_ips ) );
+		$key = explode( "\n", self::htaccess_key( $header, $keys, $server_ips ) );
+		// Keep each block's body: drop the BEGIN, generated-by, "change here" and "Using" lines and the END line.
+		$lines = array_merge(
+			array(
+				'# BEGIN ' . self::MARKER,
+				self::GENERATED_BY,
+				'# Change these rules in WordPress (Origin Lock menu), not here.',
+				'# Using IP CF Addresses and Header Key: requests must pass both checks',
+			),
+			array_slice( $ip, 4, -1 ),
+			array_slice( $key, 4, -1 ),
+			array( '# END ' . self::MARKER )
+		);
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * The .htaccess block for a method.
+	 *
+	 * @param string   $method     key|ip|both.
+	 * @param string   $header     Header name.
+	 * @param string[] $keys       Accepted keys.
+	 * @param string[] $v4         Cloudflare IPv4 ranges.
+	 * @param string[] $v6         Cloudflare IPv6 ranges.
+	 * @param string[] $server_ips The server's own addresses.
+	 */
+	public static function htaccess( string $method, string $header, array $keys, array $v4, array $v6, array $server_ips ): string {
+		if ( Settings::METHOD_BOTH === $method ) {
+			return self::htaccess_both( $header, $keys, $v4, $v6, $server_ips );
+		}
+		if ( Settings::METHOD_IP === $method ) {
+			return self::htaccess_ip( $v4, $v6, $server_ips );
+		}
+		return self::htaccess_key( $header, $keys, $server_ips );
+	}
+
+	/**
 	 * Nginx equivalent, for sites that cannot use .htaccess.
 	 *
-	 * @param string   $method     key|ip.
+	 * @param string   $method     key|ip|both.
 	 * @param string   $header     Header name.
 	 * @param string   $key        Current key.
 	 * @param string[] $ranges     Cloudflare ranges.
@@ -99,17 +149,30 @@ final class Rules {
 			$lines[] = 'deny all;';
 			return implode( "\n", $lines );
 		}
-		$var = '$http_' . strtolower( str_replace( '-', '_', $header ) );
+		$var   = '$http_' . strtolower( str_replace( '-', '_', $header ) );
+		$check = array(
+			'set $pxol_allow 0;',
+			'if (' . $var . ' = "' . $key . '") { set $pxol_allow 1; }',
+			'if ($remote_addr ~ "^(' . self::ip_alternation( $server_ips ) . ')$") { set $pxol_allow 1; }',
+			'if ($pxol_allow = 0) { return 403; }',
+		);
+		if ( Settings::METHOD_BOTH === $method ) {
+			$lines = array( self::GENERATED_BY, '# Generated: ' . wp_date( 'c' ), '# Only allow Cloudflare, and require the Cloudflare header (place inside the server { } block)' );
+			foreach ( array_merge( $ips, $ranges ) as $range ) {
+				$lines[] = 'allow ' . $range . ';';
+			}
+			$lines[] = 'deny all;';
+			return implode( "\n", array_merge( $lines, $check ) );
+		}
 		return implode(
 			"\n",
-			array(
-				self::GENERATED_BY,
-				'# Generated: ' . wp_date( 'c' ),
-				'# Require the Cloudflare header (place inside the server { } block)',
-				'set $pxol_allow 0;',
-				'if (' . $var . ' = "' . $key . '") { set $pxol_allow 1; }',
-				'if ($remote_addr ~ "^(' . self::ip_alternation( $server_ips ) . ')$") { set $pxol_allow 1; }',
-				'if ($pxol_allow = 0) { return 403; }',
+			array_merge(
+				array(
+					self::GENERATED_BY,
+					'# Generated: ' . wp_date( 'c' ),
+					'# Require the Cloudflare header (place inside the server { } block)',
+				),
+				$check
 			)
 		);
 	}

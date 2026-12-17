@@ -54,6 +54,7 @@ final class Plugin {
 		Schema::maybe_upgrade();
 		Scheduler::schedule();
 		MuLoader::cleanup();
+		HtaccessDebug::maybe_expire();
 
 		// The emergency switch also removes the .htaccess rules, so the site is reachable again.
 		if ( Guard::bypassed() && Htaccess::status()['has_block'] ) {

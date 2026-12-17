@@ -18,6 +18,7 @@ use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
+use Pixelated\OriginLock\HtaccessDebug;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Scheduler;
@@ -138,9 +139,10 @@ final class View {
 	 * @param string[] $fields Settings fields the form contains.
 	 * @param string   $css    CSS class.
 	 * @param string   $id     Form id, so buttons elsewhere can submit it.
+	 * @param string   $confirm Question to ask before submitting (with the pxol-confirm class).
 	 */
-	public static function form_open( string $action, array $fields = array(), string $css = '', string $id = '' ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="' . esc_attr( $css ) . '"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
+	public static function form_open( string $action, array $fields = array(), string $css = '', string $id = '', string $confirm = '' ): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="' . esc_attr( $css ) . '"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . ( '' !== $confirm ? ' data-pxol-confirm="' . esc_attr( $confirm ) . '"' : '' ) . '>';
 		Actions::fields( $action );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Navigation values only.
 		$args = array();
@@ -165,11 +167,11 @@ final class View {
 	 * @param string                $label  Button label.
 	 * @param string                $type   primary|secondary|link-delete.
 	 * @param array<string, string> $hidden Extra hidden inputs.
-	 * @param bool                  $confirm Ask for confirmation first.
+	 * @param bool|string           $confirm Ask for confirmation first (a string is the question to ask).
 	 * @param string                $icon    Dashicon name (without "dashicons-") shown before the label.
 	 */
-	public static function button( string $action, string $label, string $type = 'secondary', array $hidden = array(), bool $confirm = false, string $icon = '' ): void {
-		self::form_open( $action, array(), 'pxol-inline' . ( $confirm ? ' pxol-confirm' : '' ) );
+	public static function button( string $action, string $label, string $type = 'secondary', array $hidden = array(), $confirm = false, string $icon = '' ): void {
+		self::form_open( $action, array(), 'pxol-inline' . ( $confirm ? ' pxol-confirm' : '' ), '', is_string( $confirm ) ? $confirm : '' );
 		foreach ( $hidden as $name => $value ) {
 			echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
 		}
@@ -229,6 +231,48 @@ final class View {
 		}
 		self::explain( $guide );
 		echo '</div>';
+	}
+
+	/**
+	 * The method checks: the secret header and Cloudflare's IP addresses,
+	 * each a checkbox, so one or both can be used. Both are recommended when
+	 * the IP check works on this server.
+	 *
+	 * @param string               $current   Saved method (key, ip, both), or '' for none ticked.
+	 * @param array<string, mixed> $recommend Guide::recommend().
+	 */
+	public static function method_choices( string $current, array $recommend ): void {
+		$ip_available = (bool) $recommend['ip_available'];
+		$both         = Settings::METHOD_BOTH === $recommend['method'];
+		echo '<p>' . esc_html__( 'Tick one or both. With both ticked, a request has to pass both checks.', 'pixelated-origin-lock' ) . '</p>';
+		// Always posted, so unticking both boxes is reported instead of ignored.
+		echo '<input type="hidden" name="pxol[method][]" value="">';
+		$checks = array(
+			Settings::METHOD_KEY => array( 'method_key', '' !== $current && Settings::uses_key( $current ), '' ),
+			Settings::METHOD_IP  => array( 'method_ip', '' !== $current && Settings::uses_ip( $current ), $ip_available ? '' : __( 'Not available: your server has not been configured to support this method.', 'pixelated-origin-lock' ) ),
+		);
+		foreach ( $checks as $value => list( $guide_key, $ticked, $disabled ) ) {
+			$guide = Guide::options()[ $guide_key ];
+			$id    = 'pxol-method-' . $value;
+			echo '<div class="pxol-choice' . ( $disabled ? ' is-disabled' : '' ) . ( $ticked && ! $disabled ? ' is-selected' : '' ) . '">';
+			printf(
+				'<label for="%1$s"><input type="checkbox" id="%1$s" name="pxol[method][]" value="%2$s" %3$s %4$s> <strong>%5$s</strong></label>',
+				esc_attr( $id ),
+				esc_attr( $value ),
+				checked( $ticked && ! $disabled, true, false ),
+				disabled( '' !== $disabled, true, false ),
+				esc_html( $guide['title'] )
+			);
+			if ( ( $both && ! $disabled ) || ( ! $both && Settings::METHOD_KEY === $value ) ) {
+				echo ' <span class="pxol-badge pxol-badge-good">' . esc_html( $both ? __( 'Recommended: tick both', 'pixelated-origin-lock' ) : __( 'Recommended', 'pixelated-origin-lock' ) ) . '</span>';
+			}
+			if ( $disabled ) {
+				echo '<p class="pxol-disabled-reason"><span class="dashicons dashicons-lock"></span> ' . esc_html( $disabled ) . '</p>';
+			}
+			self::explain( $guide );
+			echo '</div>';
+		}
+		echo '<p class="pxol-reason">' . esc_html( $recommend['reasons']['method'] ) . '</p>';
 	}
 
 	/**
@@ -407,6 +451,49 @@ final class View {
 			$on ? 'secondary' : 'primary',
 			$on ? array() : array( 'pxol_on' => '1' )
 		);
+		echo '</p></div>';
+	}
+
+	/**
+	 * ".htaccess debug mode": attach the file as it was before a self-repair
+	 * to the alert email. Only does anything when blocking is in .htaccess.
+	 */
+	public static function htaccess_debug_card(): void {
+		$settings = Settings::all();
+		$on       = HtaccessDebug::active();
+		echo '<div class="pxol-card" id="pxol-htaccess-debug"><h2>' . esc_html__( '.htaccess debug mode', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<p>' . esc_html__( 'If something keeps removing or changing the rules, the plugin puts them back and emails the people who manage it. With debug mode on, that email also includes a copy of .htaccess as it was before the fix, so you can see what changed it.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p><span class="pxol-badge pxol-badge-warn">' . esc_html__( 'Use briefly', 'pixelated-origin-lock' ) . '</span> ';
+		echo esc_html(
+			sprintf(
+				/* translators: %d: number of days */
+				__( 'The copy is sent by email and can hold sensitive settings from other plugins or your host, such as protected folders, allowed IP addresses or other secrets. Origin Lock\'s own keys are replaced with labels. Turn it on only while you look for the cause; it turns itself off after %d days.', 'pixelated-origin-lock' ),
+				HtaccessDebug::DAYS
+			)
+		) . '</p>';
+
+		if ( ! HtaccessDebug::applies() ) {
+			echo '<p class="pxol-disabled-reason"><span class="dashicons dashicons-lock"></span> ' . esc_html__( 'Not used with your settings: blocking happens inside WordPress (Settings > Method), so the plugin does not write or restore .htaccess. This is always the case on Nginx, where the rules are added by your host.', 'pixelated-origin-lock' ) . '</p>';
+		} elseif ( ! Settings::uses_key( (string) $settings['method'] ) ) {
+			echo '<p class="description">' . esc_html__( 'With the IP address check on its own, Origin Lock\'s rules hold no secret, but the rest of the file is still sent as it is.', 'pixelated-origin-lock' ) . '</p>';
+		}
+		if ( ! $settings['email_alerts'] ) {
+			echo '<p class="description">' . esc_html__( 'Email alerts are off (Settings > Email alerts), so nothing will be sent until they are turned back on.', 'pixelated-origin-lock' ) . '</p>';
+		}
+
+		echo '<table class="widefat striped pxol-table"><tbody><tr><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th><td>';
+		echo esc_html(
+			$on
+				/* translators: %s: date and time */
+				? sprintf( __( 'On until %s', 'pixelated-origin-lock' ), HtaccessDebug::date( HtaccessDebug::until() ) )
+				: __( 'Off', 'pixelated-origin-lock' )
+		);
+		echo '</td></tr></tbody></table><p>';
+		if ( $on ) {
+			self::button( 'pxol_htaccess_debug', __( 'Turn off .htaccess debug mode', 'pixelated-origin-lock' ), 'primary' );
+		} elseif ( HtaccessDebug::applies() ) {
+			self::button( 'pxol_htaccess_debug', __( 'Turn on .htaccess debug mode', 'pixelated-origin-lock' ), 'secondary', array( 'pxol_on' => '1' ), __( 'Turn on .htaccess debug mode? For the next 7 days, alert emails about restored .htaccess rules will include a copy of the file, which can hold sensitive settings. Turn it off as soon as you have found the cause.', 'pixelated-origin-lock' ) );
+		}
 		echo '</p></div>';
 	}
 

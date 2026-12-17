@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.6.1
+Stable tag: 0.7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -14,13 +14,13 @@ Only allow requests that come through Cloudflare. Everything else gets a 403.
 
 If someone finds your server's real IP address, they can skip Cloudflare's firewall, bot protection and DDoS protection entirely. This plugin closes that gap: requests that did not come through your Cloudflare setup are refused.
 
-* Recognise Cloudflare traffic by a secret header (recommended) or by Cloudflare's IP ranges.
+* Recognise Cloudflare traffic by a secret header, by Cloudflare's IP ranges, or both together (recommended).
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
 * Optional automatic key management and daily rotation through the Cloudflare API.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
-* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key and turn automatic updates on or off, for people allowed to manage the plugin.
+* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
 
 == External services ==
 
@@ -41,6 +41,8 @@ Add `define( 'PXOL_EMERGENCY_DISABLE', true );` to wp-config.php. If .htaccess b
 = What happens if something removes the .htaccess rules? =
 
 Once an hour the plugin checks that its rules are in place. If they were removed or edited, it puts them back, shows a notice and emails the people who manage the plugin (at most once every six hours per problem). To turn protection off on purpose, use "Turn off" on the dashboard rather than editing the file.
+
+To find out what keeps changing the file, turn on ".htaccess debug mode" (Settings > .htaccess). The next email includes a copy of the file as it was before the fix, with Origin Lock's keys removed. The copy can hold other sensitive settings, so turn the mode off once you have found the cause; it turns itself off after 7 days.
 
 = How do I remove everything? =
 
@@ -63,6 +65,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
+* New: ".htaccess debug mode" (Settings > .htaccess). While on, emails about restored .htaccess rules attach a copy of the file as it was before the fix, with Origin Lock's keys removed, and start with a warning to turn the mode off. It turns itself off after 7 days. Also available to AI assistants as the set-htaccess-debug ability.
+* New: the Origin Lock menu shows a count when messages are waiting on its dashboard.
+* Fixed: an .htaccess file saved with Windows line endings was reported as edited and restored.
+* Fixed: the icon on "Validate your changes" (and other buttons with icons) could disappear when another plugin or the theme coloured WordPress icons. Button icons now always use the button's text colour.
 
 = 0.6.1 =
 * Fixed: the icon on "Validate your changes" (and other buttons with icons) could disappear when another plugin or the theme coloured WordPress icons. Button icons now always use the button's text colour.
