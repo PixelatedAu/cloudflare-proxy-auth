@@ -3,6 +3,8 @@
  * Admin screens.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Admin;
@@ -27,12 +29,34 @@ final class Admin {
 	public const PAGE_LOGS      = 'pxol-logs';
 
 	/**
+	 * The copyright line at the foot of Origin Lock's own pages (other admin
+	 * pages keep WordPress's text).
+	 *
+	 * @param string|mixed $text WordPress's footer text.
+	 * @return string|mixed
+	 */
+	public static function footer_text( $text ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || false === strpos( (string) $screen->id, 'pxol' ) ) {
+			return $text;
+		}
+		return sprintf(
+			/* translators: 1: plugin name, 2: version, 3: copyright holder */
+			esc_html__( '%1$s %2$s. Copyright © 2026 %3$s. Free software under the GNU General Public License v3 or later.', 'pixelated-origin-lock' ),
+			esc_html__( 'Pixelated Origin Lock for Cloudflare®', 'pixelated-origin-lock' ),
+			esc_html( VERSION ),
+			'<a href="https://pixelated.com.au" target="_blank" rel="noopener">Pixelated</a>'
+		);
+	}
+
+	/**
 	 * Hook everything up.
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
+		add_filter( 'admin_footer_text', array( self::class, 'footer_text' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( self::class, 'action_links' ) );
 		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
 		PluginsScreen::register();

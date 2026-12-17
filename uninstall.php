@@ -3,6 +3,8 @@
  * Uninstall: removes all plugin data.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;

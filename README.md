@@ -100,6 +100,12 @@ The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisi
 - Opt-in reporting of unexpected errors to Pixelated. The `pxol_unexpected_error` action already fires with the log entry ID and exception.
 - Multisite support.
 
+## Copyright and licence
+
+Copyright (C) 2026 Pixelated (ABN 63 404 386 031). All of the plugin's code is owned by Pixelated.
+
+Released under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
+
 ---
 
 Cloudflare® is a registered trademark of Cloudflare, Inc. This plugin is not made, endorsed or supported by Cloudflare, Inc.

@@ -24,6 +24,8 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 
 Cloudflare® is a registered trademark of Cloudflare, Inc. This plugin is not made, endorsed or supported by Cloudflare, Inc.
 
+Copyright (C) 2026 Pixelated (ABN 63 404 386 031). Released under the GNU General Public License v3 or later.
+
 == External services ==
 
 This plugin connects to Cloudflare, Inc. services:
@@ -75,6 +77,7 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * New: the Origin Lock menu shows a count when messages are waiting on its dashboard.
 * New: a changelog on the Origin Lock dashboard, with the changes most likely to affect you highlighted. After an update, a dashboard message lists what changed in the new version.
 * Changed: new menu icon (a cloud with a padlock).
+* Changed: copyright notices (Pixelated, ABN 63 404 386 031) in the plugin's files and at the foot of its pages.
 * Changed: the product name is written Cloudflare® where it appears, with a trademark notice in the readme.
 * **Fixed:** about an hour after each key rotation, Origin Lock reported its own .htaccess rules as "edited by someone or something other than the plugin", restored them and sent an alert email. The old key's grace period ending now updates the rules straight away.
 * Fixed: an .htaccess file saved with Windows line endings was reported as edited and restored.

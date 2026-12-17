@@ -3,6 +3,8 @@
  * .htaccess debug mode and the admin menu count.
  *
  * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
  */
 
 namespace Pixelated\OriginLock\Tests;

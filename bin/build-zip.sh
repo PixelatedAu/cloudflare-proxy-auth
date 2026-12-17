@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Pixelated (ABN 63 404 386 031). Licensed under GPL-3.0-or-later.
 # Build an installable zip in build/pixelated-origin-lock.zip, excluding files in .distignore.
 set -euo pipefail
 cd "$(dirname "$0")/.."
