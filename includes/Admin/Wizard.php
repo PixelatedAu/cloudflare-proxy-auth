@@ -54,7 +54,7 @@ final class Wizard {
 	 */
 	public static function steps(): array {
 		$steps = self::all_steps();
-		if ( Settings::METHOD_IP === Settings::get( 'method' ) && self::chosen( 'method' ) ) {
+		if ( ! Settings::uses_key() && self::chosen( 'method' ) ) {
 			unset( $steps['key'] );
 		}
 		return $steps;

@@ -108,7 +108,7 @@ final class DashboardWidget {
 			__( 'Method', 'pixelated-origin-lock' )      => $options[ 'method_' . $settings['method'] ]['title'],
 			__( 'Blocking in', 'pixelated-origin-lock' ) => $options[ 'layer_' . $settings['layer'] ]['title'],
 		);
-		if ( Settings::METHOD_KEY === $settings['method'] ) {
+		if ( Settings::uses_key( (string) $settings['method'] ) ) {
 			$keys = KeyManager::state();
 			if ( ! KeyManager::has_key() ) {
 				$rows[ __( 'Key', 'pixelated-origin-lock' ) ] = __( 'Not created yet', 'pixelated-origin-lock' );

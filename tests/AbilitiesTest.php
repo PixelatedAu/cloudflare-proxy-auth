@@ -64,7 +64,7 @@ class AbilitiesTest extends TestCase {
 	 */
 	public function test_registered() {
 		$this->assertTrue( wp_has_ability_category( Abilities::CATEGORY ) );
-		foreach ( array( Abilities::GET_STATUS, Abilities::RUN_CHECKS, Abilities::GET_LOG, Abilities::PAUSE, Abilities::RESUME, Abilities::ROTATE_KEY, Abilities::AUTO_UPDATES ) as $name ) {
+		foreach ( array( Abilities::GET_STATUS, Abilities::RUN_CHECKS, Abilities::GET_LOG, Abilities::PAUSE, Abilities::RESUME, Abilities::ROTATE_KEY, Abilities::AUTO_UPDATES, Abilities::HTACCESS_DEBUG ) as $name ) {
 			$ability = wp_get_ability( $name );
 			$this->assertNotNull( $ability, $name );
 			$this->assertSame( Abilities::CATEGORY, $ability->get_category() );
@@ -214,5 +214,23 @@ class AbilitiesTest extends TestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( 'pxol_auto_updates_unavailable', $result->get_error_code() );
 		$this->assertNull( $this->run_ability( Abilities::GET_STATUS )['auto_updates'] );
+	}
+
+	/**
+	 * .htaccess debug mode through the ability: only with the .htaccess layer.
+	 */
+	public function test_set_htaccess_debug() {
+		Settings::update( array( 'layer' => Settings::LAYER_PHP ) );
+		$result = $this->run_ability( Abilities::HTACCESS_DEBUG, array( 'enabled' => true ) );
+		$this->assertWPError( $result );
+		$this->assertSame( 'pxol_htaccess_debug_not_used', $result->get_error_code() );
+
+		$this->enforce_htaccess();
+		$status = $this->run_ability( Abilities::HTACCESS_DEBUG, array( 'enabled' => true ) );
+		$this->assertNotNull( $status['htaccess_debug_until'] );
+		$this->assertTrue( wp_get_ability( Abilities::HTACCESS_DEBUG )->get_meta()['annotations']['destructive'] );
+
+		$status = $this->run_ability( Abilities::HTACCESS_DEBUG, array( 'enabled' => false ) );
+		$this->assertNull( $status['htaccess_debug_until'] );
 	}
 }

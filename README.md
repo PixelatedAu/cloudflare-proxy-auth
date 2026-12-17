@@ -8,7 +8,9 @@ Plugin slug: `pixelated-origin-lock` · Requires WordPress 6.5+ and PHP 8.1+.
 
 You choose **how** Cloudflare traffic is recognised and **where** it is enforced. The setup wizard recommends the best combination for your server and explains each option's pros and cons.
 
-| | Secret header (key) — recommended | Cloudflare IP addresses |
+The two checks can be used on their own or together. **Both together is recommended** (when the server sees Cloudflare's real addresses): a request must come from a Cloudflare IP address *and* carry the secret header, so the key alone is not enough to reach the server and other Cloudflare customers cannot get through.
+
+| | Secret header (key) | Cloudflare IP addresses |
 |---|---|---|
 | **How** | Cloudflare adds a secret header (`X-Origin-Auth` by default) via a Request Header Transform Rule | Only Cloudflare's published IP ranges are allowed |
 | **Strength** | Only *your* Cloudflare zone knows the key | Any Cloudflare customer can reach your origin |
@@ -38,6 +40,8 @@ In .htaccess mode the WordPress check still runs as a backup and warns you if th
   - Emergency switch: `define( 'PXOL_EMERGENCY_DISABLE', true );` in `wp-config.php`.
   - WP-CLI: `wp origin-lock off`.
 - **Self-repair with alerts**: if the `.htaccess` rules are removed or edited by something else, the hourly check puts them back, shows a dashboard notice and emails everyone who can manage the plugin (the chosen users/roles, or all administrators). At most one email per problem every six hours; can be turned off in Settings. Filter: `pxol_alert_recipients`.
+- **.htaccess debug mode** (Settings > .htaccess): to find what keeps changing `.htaccess`, turn it on and the next self-repair email attaches a copy of the file as it was before the fix. Origin Lock's keys (current, new and previous) are replaced with labels and any other header-check values are removed; the rest of the file is sent as it is, so the email is HTML with a red box asking to turn the mode off, it shows on the dashboard while on, and it turns itself off after 7 days. Only applies when blocking in `.htaccess` (never on Nginx or with blocking inside WordPress). Line-ending changes (CRLF) are no longer reported as edits.
+- **Menu count**: the Origin Lock admin menu shows a count bubble (like plugin updates) when dashboard messages are waiting.
 - **Key only sent to this site**: the Cloudflare header rule matches the site's exact hostnames (site and WordPress address, each with its `www.`/bare counterpart), so other servers in the same zone never receive the key. The list is editable in Settings; filter `pxol_default_rule_hosts`.
 - **Locked for other administrators** (when Settings > Access names chosen users or roles): Origin Lock stays on everyone's Plugins screen, but other administrators see "Managed by ..." (role names and people's first and last names, never login usernames) in place of its links. They cannot deactivate it (single, bulk or REST API), update it, replace it by uploading a zip, change its automatic updates or open it in the plugin file editor. Automatic updates still run, and the Access tab recommends turning them on. This works inside WordPress; file, database or WP-CLI access can still change the plugin. A must-use loader left by 0.5.0 is removed automatically.
 - **Pause instead of deactivating**: pause blocking for 10 or 30 minutes, 1, 2, 4, 6, 12 or 24 hours, or until resumed (dashboard, the deactivation dialog, or `wp origin-lock pause --minutes=30` / `resume`). The `.htaccess` rules are removed while paused and put back automatically; requests that would have been blocked are logged.
@@ -73,6 +77,7 @@ On WordPress 6.9 and later the plugin registers abilities in the `pixelated-orig
 | `pixelated-origin-lock/resume` | Ends a pause | idempotent |
 | `pixelated-origin-lock/rotate-key` | Rotates the key through the Cloudflare API (automatic key only) | |
 | `pixelated-origin-lock/set-auto-updates` | Turns automatic updates for the plugin on or off (`enabled`) | idempotent |
+| `pixelated-origin-lock/set-htaccess-debug` | Turns .htaccess debug mode on (for 7 days) or off (`enabled`); `.htaccess` layer only | destructive, idempotent |
 
 Errors come back as `WP_Error` with a `pxol_<code>` code, a plain-language message and the fix steps in `data.fix`. To turn the abilities off: `add_filter( 'pxol_abilities_enabled', '__return_false' );`.
 

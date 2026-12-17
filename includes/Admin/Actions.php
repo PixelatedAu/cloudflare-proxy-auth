@@ -18,6 +18,7 @@ use Pixelated\OriginLock\Configurator;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
+use Pixelated\OriginLock\HtaccessDebug;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Notices;
@@ -58,6 +59,7 @@ final class Actions {
 		'pxol_pause'            => 'pause',
 		'pxol_resume'           => 'resume',
 		'pxol_auto_updates'     => 'auto_updates',
+		'pxol_htaccess_debug'   => 'htaccess_debug',
 	);
 
 	/**
@@ -147,7 +149,13 @@ final class Actions {
 		$before  = Settings::all();
 
 		self::assert_no_self_lockout( $changes, $before );
-		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
+		if ( array_key_exists( 'method', $changes ) ) {
+			$changes['method'] = self::method_value( $changes['method'] );
+			if ( '' === $changes['method'] ) {
+				throw new OriginLockException( 'method_required' );
+			}
+		}
+		if ( isset( $changes['method'] ) && Settings::uses_ip( $changes['method'] ) && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
 		if ( Settings::MODE_OFF !== $before['mode'] && isset( $changes['header_name'] ) && $changes['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_MANUAL === $before['key_source'] ) {
@@ -438,6 +446,27 @@ final class Actions {
 	}
 
 	/**
+	 * Turn .htaccess debug mode on or off.
+	 */
+	private static function htaccess_debug(): void {
+		$on = ! empty( $_POST['pxol_on'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		if ( $on ) {
+			HtaccessDebug::enable();
+			Notices::flash(
+				'warning',
+				sprintf(
+					/* translators: %s: date and time */
+					__( '.htaccess debug mode is on until %s. The next email about restored .htaccess rules will include a copy of the file. Turn it off as soon as you have found the cause.', 'pixelated-origin-lock' ),
+					HtaccessDebug::date( HtaccessDebug::until() )
+				)
+			);
+			return;
+		}
+		HtaccessDebug::disable( 'by ' . wp_get_current_user()->user_login );
+		Notices::flash( 'success', __( '.htaccess debug mode is off. Alert emails no longer include a copy of .htaccess.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
 	 * End a pause.
 	 */
 	private static function resume(): void {
@@ -493,17 +522,23 @@ final class Actions {
 				$posted[ $field ] = array(); // Nothing ticked means "all administrators".
 			}
 		}
-		$changes  = array_filter( $posted, static fn( $value ) => null !== $value );
+		$changes = array_filter( $posted, static fn( $value ) => null !== $value );
+		if ( array_key_exists( 'method', $changes ) ) {
+			$changes['method'] = self::method_value( $changes['method'] );
+			if ( '' === $changes['method'] ) {
+				unset( $changes['method'] ); // Nothing ticked: no choice made.
+			}
+		}
 		$required = Wizard::required_field( $step );
 
 		// Going forward needs the step's choice; going back keeps whatever was picked.
 		if ( ! $back && '' !== $required && ! isset( $changes[ $required ] ) ) {
 			throw new OriginLockException( 'wizard_choice_required' );
 		}
-		if ( isset( $changes['method'] ) && Settings::METHOD_IP === $changes['method'] && Detector::ip_method_blocked() ) {
+		if ( isset( $changes['method'] ) && Settings::uses_ip( $changes['method'] ) && Detector::ip_method_blocked() ) {
 			throw new OriginLockException( 'ip_method_unavailable' );
 		}
-		if ( 'connect' === $step && ! $back && Settings::METHOD_KEY === Settings::get( 'method' ) && ! KeyManager::has_key() ) {
+		if ( 'connect' === $step && ! $back && Settings::uses_key() && ! KeyManager::has_key() ) {
 			throw new OriginLockException( 'key_missing' );
 		}
 		self::assert_no_self_lockout( $changes, Settings::all() );
@@ -533,7 +568,7 @@ final class Actions {
 		$allowed = array_keys( Settings::defaults() );
 		$out     = array();
 		foreach ( $declared as $field ) {
-			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until' ), true ) ) {
+			if ( ! in_array( $field, $allowed, true ) || in_array( $field, array( 'mode', 'paused_until', 'htaccess_debug_until' ), true ) ) {
 				continue;
 			}
 			$value = $posted[ $field ] ?? null;
@@ -544,6 +579,19 @@ final class Actions {
 			$out[ $field ] = $value;
 		}
 		return $out;
+	}
+
+	/**
+	 * A posted method: the ticked checks ("key", "ip") as key, ip or both,
+	 * or '' when none is ticked.
+	 *
+	 * @param mixed $value Posted value.
+	 */
+	private static function method_value( $value ): string {
+		if ( is_array( $value ) ) {
+			return Settings::method_from_parts( $value );
+		}
+		return is_string( $value ) ? $value : '';
 	}
 
 	/**

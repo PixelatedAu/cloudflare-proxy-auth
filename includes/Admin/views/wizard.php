@@ -70,12 +70,9 @@ switch ( $pxol_step ) {
 
 	case 'method':
 		$pxol_heading( 'method', __( 'How should Cloudflare traffic be recognised?', 'pixelated-origin-lock' ) );
-		$pxol_ip_blocked = $pxol_recommend['ip_available'] ? '' : __( 'Not available: your server has not been configured to support this method.', 'pixelated-origin-lock' );
-		$pxol_selected   = Wizard::selected( 'method', '' === $pxol_ip_blocked ? array( Settings::METHOD_KEY, Settings::METHOD_IP ) : array( Settings::METHOD_KEY ) );
+		$pxol_selected = Wizard::selected( 'method', $pxol_recommend['ip_available'] ? array( Settings::METHOD_KEY, Settings::METHOD_IP, Settings::METHOD_BOTH ) : array( Settings::METHOD_KEY ) );
 		$pxol_nav( 'method', array( 'method' ) );
-		View::choice( 'method', Settings::METHOD_KEY, $pxol_selected, 'method_key', true, '', true );
-		View::choice( 'method', Settings::METHOD_IP, $pxol_selected, 'method_ip', false, $pxol_ip_blocked, true );
-		echo '<p class="pxol-reason">' . esc_html( $pxol_recommend['reasons']['method'] ) . '</p>';
+		View::method_choices( $pxol_selected, $pxol_recommend );
 		$pxol_buttons();
 		break;
 
@@ -86,7 +83,7 @@ switch ( $pxol_step ) {
 		if ( ! $pxol_recommend['htaccess_available'] ) {
 			/* translators: %s: web server name */
 			$pxol_disabled = sprintf( __( 'Not available: %s does not read .htaccess files.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
-		} elseif ( Settings::METHOD_IP === $pxol_settings['method'] && ! Environment::supports_htaccess_require( $pxol_server ) ) {
+		} elseif ( Settings::uses_ip( (string) $pxol_settings['method'] ) && ! Environment::supports_htaccess_require( $pxol_server ) ) {
 			/* translators: %s: web server name */
 			$pxol_disabled = sprintf( __( 'Not available with the IP method: %s cannot use "Require ip" rules in .htaccess.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
 		}
@@ -114,7 +111,7 @@ switch ( $pxol_step ) {
 		break;
 
 	case 'connect':
-		if ( Settings::METHOD_IP === $pxol_settings['method'] ) {
+		if ( ! Settings::uses_key( (string) $pxol_settings['method'] ) ) {
 			$pxol_heading( 'connect', __( 'Cloudflare\'s IP addresses', 'pixelated-origin-lock' ) );
 			View::ip_section();
 		} elseif ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ) {
@@ -125,7 +122,7 @@ switch ( $pxol_step ) {
 			$pxol_heading( 'connect', __( 'Add your key in Cloudflare', 'pixelated-origin-lock' ) );
 			View::key_setup();
 		}
-		$pxol_ready = Settings::METHOD_IP === $pxol_settings['method'] || ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ? Connector::connected() : KeyManager::has_key() );
+		$pxol_ready = ! Settings::uses_key( (string) $pxol_settings['method'] ) || ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ? Connector::connected() : KeyManager::has_key() );
 		$pxol_nav( 'connect', array() );
 		echo '<p class="pxol-wizard-nav">';
 		echo '<button type="submit" class="button" name="pxol_direction" value="back" formnovalidate>' . esc_html__( 'Back', 'pixelated-origin-lock' ) . '</button> ';
@@ -146,7 +143,7 @@ switch ( $pxol_step ) {
 	case 'activate':
 		$pxol_heading( 'activate', __( 'Turn it on', 'pixelated-origin-lock' ) );
 		$pxol_browser = Probe::observe( $_SERVER ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only observation.
-		if ( Settings::METHOD_KEY === $pxol_settings['method'] ) {
+		if ( Settings::uses_key( (string) $pxol_settings['method'] ) ) {
 			if ( '' !== $pxol_browser['key_slot'] ) {
 				echo '<p class="pxol-badge pxol-badge-good">' . esc_html__( 'Your own request to this page carried the correct key. Cloudflare is set up correctly.', 'pixelated-origin-lock' ) . '</p>';
 			} elseif ( $pxol_browser['via_cloudflare'] ) {

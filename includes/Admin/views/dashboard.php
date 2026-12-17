@@ -54,7 +54,7 @@ $pxol_modes     = array(
 		<table class="widefat striped pxol-table"><tbody>
 			<tr><th><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'method_' . $pxol_settings['method'] ]['title'] ); ?></td></tr>
 			<tr><th><?php esc_html_e( 'Blocking in', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'layer_' . $pxol_settings['layer'] ]['title'] ); ?></td></tr>
-			<?php if ( Settings::METHOD_KEY === $pxol_settings['method'] ) : ?>
+			<?php if ( Settings::uses_key( (string) $pxol_settings['method'] ) ) : ?>
 				<tr><th><?php esc_html_e( 'Key', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( KeyManager::has_key() ? $pxol_options[ 'source_' . $pxol_settings['key_source'] ]['title'] : __( 'Not created yet', 'pixelated-origin-lock' ) ); ?></td></tr>
 			<?php endif; ?>
 			<tr><th><?php esc_html_e( 'Server addresses allowed', 'pixelated-origin-lock' ); ?></th><td><code><?php echo esc_html( implode( ', ', array_merge( array( '127.0.0.1', '::1' ), $pxol_settings['server_ips'] ) ) ); ?></code></td></tr>

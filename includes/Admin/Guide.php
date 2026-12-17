@@ -54,6 +54,19 @@ final class Guide {
 					__( 'Cloudflare occasionally changes its IP list; the plugin refreshes it weekly, but a stale list can block traffic from new Cloudflare addresses.', 'pixelated-origin-lock' ),
 				),
 			),
+			'method_both'    => array(
+				'title' => __( 'Secret header and Cloudflare IP addresses', 'pixelated-origin-lock' ),
+				'what'  => __( 'Your server only answers requests that come from Cloudflare\'s IP address ranges and also carry the secret header.', 'pixelated-origin-lock' ),
+				'why'   => __( 'Each check covers the other\'s weak spot: the header stops other Cloudflare customers, and the IP check means a leaked key is useless from anywhere outside Cloudflare.', 'pixelated-origin-lock' ),
+				'pros'  => array(
+					__( 'Strongest option: a request needs both the right network and the right secret.', 'pixelated-origin-lock' ),
+					__( 'If the key ever leaks (for example in a log or backup), it cannot be used to reach the server directly.', 'pixelated-origin-lock' ),
+				),
+				'cons'  => array(
+					__( 'Has the setup of both: a rule in Cloudflare for the header, and an up-to-date list of Cloudflare\'s IP addresses.', 'pixelated-origin-lock' ),
+					__( 'Not available where the server replaces Cloudflare\'s address with the visitor\'s (LiteSpeed "Use Client IP in Header", mod_remoteip) or sits behind a load balancer.', 'pixelated-origin-lock' ),
+				),
+			),
 			'layer_htaccess' => array(
 				'title' => __( '.htaccess (web server)', 'pixelated-origin-lock' ),
 				'what'  => __( 'The plugin writes rules at the top of your .htaccess file. Apache or LiteSpeed checks every request against them before WordPress starts.', 'pixelated-origin-lock' ),
@@ -141,7 +154,7 @@ final class Guide {
 
 		$ip_available      = ! Detector::ip_method_blocked();
 		$reasons['method'] = $ip_available
-			? __( 'The secret header is recommended on every server: with IP addresses alone, anyone using Cloudflare could reach your server.', 'pixelated-origin-lock' )
+			? __( 'Using both is recommended: the secret header stops anyone else using Cloudflare, and the IP check means the key alone is not enough to reach your server. Avoid IP addresses on their own, because anyone using Cloudflare could get through.', 'pixelated-origin-lock' )
 			: __( 'The secret header is the only option here, because your server replaces Cloudflare\'s address with the visitor\'s, so IP checks would block everyone.', 'pixelated-origin-lock' );
 
 		$htaccess_available = Environment::supports_htaccess( $server );
@@ -176,7 +189,7 @@ final class Guide {
 		}
 
 		return array(
-			'method'             => Settings::METHOD_KEY,
+			'method'             => $ip_available ? Settings::METHOD_BOTH : Settings::METHOD_KEY,
 			'layer'              => $layer,
 			'key_source'         => $source,
 			'ip_available'       => $ip_available,

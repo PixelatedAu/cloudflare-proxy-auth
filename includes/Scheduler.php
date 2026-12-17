@@ -41,7 +41,7 @@ final class Scheduler {
 	 * Run due tasks. Each task is isolated so one failure does not stop the rest.
 	 */
 	public static function tick(): void {
-		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'repair_htaccess', 'check_certificate' ) as $task ) {
+		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'expire_htaccess_debug', 'repair_htaccess', 'check_certificate' ) as $task ) {
 			try {
 				self::$task();
 			} catch ( OriginLockException $e ) {
@@ -80,7 +80,7 @@ final class Scheduler {
 	 */
 	public static function rotate_key(): void {
 		$settings = Settings::all();
-		if ( Settings::KEY_SOURCE_API !== $settings['key_source'] || ! $settings['rotate_daily'] || Settings::METHOD_KEY !== $settings['method'] ) {
+		if ( Settings::KEY_SOURCE_API !== $settings['key_source'] || ! $settings['rotate_daily'] || ! Settings::uses_key( (string) $settings['method'] ) ) {
 			return;
 		}
 		$keys = KeyManager::state();
@@ -134,6 +134,13 @@ final class Scheduler {
 	}
 
 	/**
+	 * Turn .htaccess debug mode off once its time is up.
+	 */
+	public static function expire_htaccess_debug(): void {
+		HtaccessDebug::maybe_expire();
+	}
+
+	/**
 	 * Put the .htaccess block back if something removed or changed it.
 	 */
 	public static function repair_htaccess(): void {
@@ -169,7 +176,7 @@ final class Scheduler {
 				)
 			);
 		}
-		Notifier::htaccess_repaired( $what, $restored, $path );
+		Notifier::htaccess_repaired( $what, $restored, $path, $contents );
 	}
 
 	/**
