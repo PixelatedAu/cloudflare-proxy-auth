@@ -349,6 +349,7 @@ final class Abilities {
 				'source'       => (string) $settings['key_source'],
 				'set'          => KeyManager::has_key(),
 				'last_rotated' => $keys['rotated_at'] ? gmdate( 'c', (int) $keys['rotated_at'] ) : null,
+				'rotates'      => Settings::KEY_SOURCE_API === $settings['key_source'] && $settings['rotate_daily'] ? Settings::rotation_label() : null,
 			),
 			'cloudflare_connected' => Connector::connected(),
 			'zone'                 => (string) $settings['cf_zone_name'],
@@ -575,6 +576,10 @@ final class Abilities {
 						'source'       => array( 'type' => 'string' ),
 						'set'          => array( 'type' => 'boolean' ),
 						'last_rotated' => $nullable_string,
+						'rotates'      => array(
+							'type'        => array( 'string', 'null' ),
+							'description' => 'How often the key is changed automatically, e.g. "every day"; null when it is not.',
+						),
 					),
 				),
 				'cloudflare_connected' => array( 'type' => 'boolean' ),

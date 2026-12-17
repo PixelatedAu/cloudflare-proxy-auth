@@ -33,7 +33,7 @@ final class Guide {
 					__( 'Strongest option: other Cloudflare customers cannot get through, even though they use the same Cloudflare network.', 'pixelated-origin-lock' ),
 					__( 'Works on every host, including LiteSpeed with "Use Client IP in Header" and servers behind load balancers.', 'pixelated-origin-lock' ),
 					__( 'Nothing to update when Cloudflare adds new IP addresses.', 'pixelated-origin-lock' ),
-					__( 'Can be rotated daily automatically through the Cloudflare API.', 'pixelated-origin-lock' ),
+					__( 'Can be changed automatically through the Cloudflare API, every day by default.', 'pixelated-origin-lock' ),
 				),
 				'cons'  => array(
 					__( 'Needs one rule in Cloudflare (the plugin can create it for you).', 'pixelated-origin-lock' ),
@@ -98,8 +98,8 @@ final class Guide {
 			),
 			'source_api'     => array(
 				'title' => __( 'Automatic key (Cloudflare API)', 'pixelated-origin-lock' ),
-				'what'  => __( 'You give the plugin a Cloudflare API token limited to this domain. The plugin creates the header rule in Cloudflare and changes the key every day.', 'pixelated-origin-lock' ),
-				'why'   => __( 'A key that changes daily is useless to anyone who sees it, and nothing has to be copied by hand.', 'pixelated-origin-lock' ),
+				'what'  => __( 'You give the plugin a Cloudflare API token limited to this domain. The plugin creates the header rule in Cloudflare and changes the key regularly (every day by default).', 'pixelated-origin-lock' ),
+				'why'   => __( 'A key that changes regularly soon becomes useless to anyone who sees it, and nothing has to be copied by hand.', 'pixelated-origin-lock' ),
 				'pros'  => array(
 					__( 'No copying and pasting; the rule is created for you.', 'pixelated-origin-lock' ),
 					__( 'Daily rotation limits the damage if the key ever leaks (for example in a server log or backup).', 'pixelated-origin-lock' ),
@@ -185,7 +185,7 @@ final class Guide {
 			$reasons['key_source'] = __( 'A manual key is recommended because your server cannot reach the Cloudflare API.', 'pixelated-origin-lock' );
 		} else {
 			$source                = Settings::KEY_SOURCE_API;
-			$reasons['key_source'] = __( 'The automatic key is recommended: it sets up Cloudflare for you and changes the key daily.', 'pixelated-origin-lock' );
+			$reasons['key_source'] = __( 'The automatic key is recommended: it sets up Cloudflare for you and changes the key regularly.', 'pixelated-origin-lock' );
 		}
 
 		return array(

@@ -198,7 +198,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<p><?php esc_html_e( 'Your server does not use .htaccess. For the strongest protection on Nginx, ask your host to add this inside the site\'s server { } block:', 'pixelated-origin-lock' ); ?></p>
 		<?php
 		View::code_block( Rules::nginx( $pxol_settings['method'], $pxol_settings['header_name'], KeyManager::active() ? KeyManager::active() : 'YOUR-KEY', IpRanges::all(), $pxol_settings['server_ips'] ) );
-		echo '<p class="description">' . esc_html__( 'Note: Nginx rules cannot follow daily key rotation. Use a manual key if you add the key rule to Nginx.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Note: Nginx rules cannot follow automatic key rotation. Use a manual key if you add the key rule to Nginx.', 'pixelated-origin-lock' ) . '</p>';
 		?>
 	<?php endif; ?>
 </div>

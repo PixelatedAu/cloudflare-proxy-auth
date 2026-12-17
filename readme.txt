@@ -17,7 +17,7 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Recognise Cloudflare traffic by a secret header, by Cloudflare's IP ranges, or both together (recommended).
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
-* Optional automatic key management and daily rotation through the Cloudflare API.
+* Optional automatic key management and rotation through the Cloudflare API, every day by default or at an interval you choose.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
@@ -69,6 +69,7 @@ Yes, with the secret header method. The plugin detects that setting and explains
 = 0.7.0 =
 * New: the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
 * New: ".htaccess debug mode" (Settings > .htaccess). While on, emails about restored .htaccess rules attach a copy of the file as it was before the fix, with Origin Lock's keys removed, and start with a warning to turn the mode off (in both the HTML and plain-text versions of the email). It turns itself off after 7 days. Also available to AI assistants as the set-htaccess-debug ability.
+* New: choose how often the automatic key changes, from every hour to every 90 days (hours, days or weeks). Every day stays the default and the recommendation. Also reported by the get-status ability.
 * New: the Origin Lock menu shows a count when messages are waiting on its dashboard.
 * Fixed: about an hour after each key rotation, Origin Lock reported its own .htaccess rules as "edited by someone or something other than the plugin", restored them and sent an alert email. The old key's grace period ending now updates the rules straight away.
 * Fixed: an .htaccess file saved with Windows line endings was reported as edited and restored.

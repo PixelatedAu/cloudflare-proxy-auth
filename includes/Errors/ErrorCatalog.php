@@ -276,8 +276,8 @@ final class ErrorCatalog {
 			),
 			'rotation_failing'             => array(
 				'severity'    => 'error',
-				'title'       => __( 'Daily key rotation has been failing', 'pixelated-origin-lock' ),
-				'explanation' => __( 'The key has not been rotated for {hours} hours because Cloudflare updates keep failing. Your site is still protected by the current key, but it is no longer being changed daily.', 'pixelated-origin-lock' ),
+				'title'       => __( 'Automatic key rotation has been failing', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The key has not been rotated for {hours} hours because Cloudflare updates keep failing. Your site is still protected by the current key, but it is no longer being changed as often as you chose.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Check the Cloudflare API errors in the log.', 'pixelated-origin-lock' ),
 					__( 'Use "Test connection" in the Cloudflare section to confirm the token still works.', 'pixelated-origin-lock' ),
@@ -568,6 +568,15 @@ final class ErrorCatalog {
 				'explanation' => __( 'Origin Lock needs at least one way to recognise traffic from Cloudflare: the secret header, Cloudflare\'s IP addresses, or both. Nothing was changed.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Tick "Secret header (key)", "Cloudflare IP addresses" or both (recommended), then save.', 'pixelated-origin-lock' ),
+				),
+			),
+			'rotation_interval_invalid'    => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Choose how often to change the key', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The key can be changed automatically as often as every hour or as rarely as every 90 days, using a whole number. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Enter a whole number of 1 or more, choose hours, days or weeks, and keep the total between 1 hour and 90 days (for example, up to 2160 hours or 12 weeks).', 'pixelated-origin-lock' ),
+					__( 'Every day is recommended for most sites.', 'pixelated-origin-lock' ),
 				),
 			),
 			'wizard_choice_required'       => array(
