@@ -3,7 +3,7 @@
  * Encryption for stored secrets.
  *
  * @package Pixelated\OriginLock
- * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
  * @license   GPL-3.0-or-later
  */
 

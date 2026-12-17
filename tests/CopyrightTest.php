@@ -3,7 +3,7 @@
  * Copyright notices.
  *
  * @package Pixelated\OriginLock
- * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
  * @license   GPL-3.0-or-later
  */
 
@@ -31,10 +31,13 @@ class CopyrightTest extends TestCase {
 		);
 		$this->assertGreaterThan( 40, count( $files ) );
 		foreach ( $files as $file ) {
-			$this->assertStringContainsString( '2026 Pixelated (ABN 63 404 386 031)', (string) file_get_contents( $file ), str_replace( $root . '/', '', $file ) );
+			$contents = (string) file_get_contents( $file );
+			$name     = str_replace( $root . '/', '', $file );
+			$this->assertStringContainsString( '2026 Pixelated (https://pixelated.com.au', $contents, $name );
+			$this->assertStringContainsString( '63 404 386 031', $contents, $name );
 		}
 		$this->assertStringContainsString( 'GNU General Public License', (string) file_get_contents( $root . '/pixelated-origin-lock.php' ) );
-		$this->assertStringContainsString( 'ABN 63 404 386 031', (string) file_get_contents( $root . '/readme.txt' ) );
+		$this->assertStringContainsString( 'Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031', (string) file_get_contents( $root . '/readme.txt' ) );
 	}
 
 	/**

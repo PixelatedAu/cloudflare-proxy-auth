@@ -1,6 +1,6 @@
 /*!
  * Pixelated Origin Lock admin helpers: copy buttons, show/hide secrets, confirmations.
- * Copyright (C) 2026 Pixelated (ABN 63 404 386 031). Licensed under GPL-3.0-or-later.
+ * Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031. Licensed under GPL-3.0-or-later.
  */
 ( function () {
 	'use strict';

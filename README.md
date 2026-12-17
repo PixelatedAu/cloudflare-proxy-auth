@@ -102,7 +102,7 @@ The code lives in `includes/` (PSR-4, namespace `Pixelated\OriginLock`). Multisi
 
 ## Copyright and licence
 
-Copyright (C) 2026 Pixelated (ABN 63 404 386 031). All of the plugin's code is owned by Pixelated.
+Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031. All of the plugin's code is owned by Pixelated.
 
 Released under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE).
 

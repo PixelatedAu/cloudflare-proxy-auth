@@ -12,7 +12,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       pixelated-origin-lock
  *
- * Copyright (C) 2026 Pixelated (ABN 63 404 386 031).
+ * Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031.
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -28,7 +28,7 @@
  * with this program. If not, see <https://www.gnu.org/licenses/>.
  *
  * @package   Pixelated\OriginLock
- * @copyright 2026 Pixelated (ABN 63 404 386 031)
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
  * @license   GPL-3.0-or-later
  */
 
