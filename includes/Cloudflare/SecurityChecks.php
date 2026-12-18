@@ -35,9 +35,20 @@ final class SecurityChecks {
 	public const NOT_CHECKED = 'not_checked';
 
 	/**
-	 * Insight classes the plugin's own checks already cover.
+	 * Insight classes the plugin's own checks already cover (pattern =>
+	 * check id): skipped when that check is shown, to avoid doubles.
 	 */
-	private const COVERED = '/always_use_https|hsts|min_tls|ssl_mode|ssl_tls_mode/';
+	private const COVERED = array(
+		'/always_use_https/'               => 'always-https',
+		'/hsts/'                           => 'hsts',
+		'/min_tls|tls_version|tls_1_[01]/' => 'min-tls',
+	);
+
+	/**
+	 * Cloudflare's Security Insights page (account level: the zone's own
+	 * Security pages do not list the findings).
+	 */
+	public const INSIGHTS_URL = 'https://dash.cloudflare.com/?to=/:account/security-center';
 
 	/**
 	 * Read everything now and remember it. Never throws.
@@ -127,9 +138,29 @@ final class SecurityChecks {
 				'severity' => strtolower( substr( (string) ( $issue['severity'] ?? '' ), 0, 20 ) ),
 				'text'     => substr( wp_strip_all_tags( (string) ( $issue['resolve_text'] ?? '' ) ), 0, 400 ),
 				'detail'   => substr( wp_strip_all_tags( (string) ( $issue['payload']['offending_text'] ?? '' ) ), 0, 200 ),
+				'subject'  => substr( wp_strip_all_tags( (string) ( $issue['subject'] ?? '' ) ), 0, 120 ),
+				'link'     => self::resolve_link( (string) ( $issue['resolve_link'] ?? '' ) ),
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Cloudflare's link to the fix, kept only when it points into
+	 * Cloudflare's dashboard or documentation.
+	 *
+	 * @param string $link resolve_link from the finding.
+	 */
+	public static function resolve_link( string $link ): string {
+		$link = trim( $link );
+		if ( str_starts_with( $link, '/?to=' ) || ( str_starts_with( $link, '/' ) && preg_match( '#:(account|zone)\b#', $link ) ) ) {
+			$link = 'https://dash.cloudflare.com' . ( str_starts_with( $link, '/?to=' ) ? '' : '/?to=' ) . $link;
+		}
+		$parts = wp_parse_url( $link );
+		if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' ) || ! in_array( $parts['host'] ?? '', array( 'dash.cloudflare.com', 'developers.cloudflare.com' ), true ) ) {
+			return '';
+		}
+		return substr( esc_url_raw( $link ), 0, 400 );
 	}
 
 	/**
@@ -175,7 +206,11 @@ final class SecurityChecks {
 	 *
 	 * @param array<string, mixed>|null $data     Last result (defaults to last()).
 	 * @param array<string, mixed>|null $activity Cloudflare activity snapshot (defaults to Activity::last()).
-	 * @return array<int, array{id: string, status: string, title: string, meaning: string, link: string, page: string, hidden: bool}>
+	 * link is the DashboardLinks key of the page where it is fixed; url
+	 * (with url_label) links Cloudflare's own finding: its fix link, or
+	 * Security Insights; page is a plugin page: "activity" or "permissions".
+	 *
+	 * @return array<int, array{id: string, status: string, title: string, meaning: string, link: string, url: string, url_label: string, page: string, hidden: bool}>
 	 */
 	public static function checks( ?array $data = null, ?array $activity = null ): array {
 		$data     = $data ?? self::last();
@@ -184,14 +219,16 @@ final class SecurityChecks {
 			return array();
 		}
 		$checks = array();
-		$add    = static function ( string $id, string $status, string $title, string $meaning, string $link = '', string $page = '' ) use ( &$checks ) {
+		$add    = static function ( string $id, string $status, string $title, string $meaning, string $link = '', string $page = '', string $url = '', string $url_label = '' ) use ( &$checks ) {
 			$checks[] = array(
-				'id'      => $id,
-				'status'  => $status,
-				'title'   => $title,
-				'meaning' => $meaning,
-				'link'    => $link,
-				'page'    => $page,
+				'id'        => $id,
+				'status'    => $status,
+				'title'     => $title,
+				'meaning'   => $meaning,
+				'link'      => $link,
+				'url'       => $url,
+				'url_label' => $url_label,
+				'page'      => $page,
 			);
 		};
 
@@ -262,12 +299,20 @@ final class SecurityChecks {
 		}
 
 		// Cloudflare's own findings.
+		$ids  = array_column( $checks, 'id' );
+		$seen = array();
 		foreach ( is_array( $data['insights'] ?? null ) ? $data['insights'] : array() as $insight ) {
-			if ( preg_match( self::COVERED, $insight['class'] ) ) {
-				continue;
+			foreach ( self::COVERED as $pattern => $check_id ) {
+				if ( preg_match( $pattern, $insight['class'] ) && in_array( $check_id, $ids, true ) ) {
+					continue 2;
+				}
 			}
-			$copy = self::insight_copy( $insight );
-			$add( 'cf-' . $insight['class'], $copy['status'], $copy['title'], $copy['meaning'], $copy['link'] );
+			if ( isset( $seen[ $insight['class'] ] ) ) {
+				continue; // The same finding for several hostnames: once is enough.
+			}
+			$seen[ $insight['class'] ] = true;
+			$copy                      = self::insight_copy( $insight );
+			$add( 'cf-' . $insight['class'], $copy['status'], $copy['title'], $copy['meaning'], $copy['link'], '', $copy['url'], $copy['url_label'] );
 		}
 
 		// What could not be checked.
@@ -288,9 +333,10 @@ final class SecurityChecks {
 				sprintf( __( 'Not checked: %s', 'pixelated-origin-lock' ), $text[0] ),
 				'no_permission' === $error
 					/* translators: %s: Cloudflare permission name, e.g. "Zone WAF" */
-					? sprintf( __( 'The API token is not allowed to read this. Blocking is not affected. To include it, edit the token in Cloudflare and add the permission Zone > %s > Read.', 'pixelated-origin-lock' ), $text[1] )
+					? sprintf( __( 'The API token does not have the Zone > %s > Read permission. Blocking is not affected.', 'pixelated-origin-lock' ), $text[1] )
 					: __( 'Cloudflare could not be asked. The plugin tries again tomorrow, or choose "Check now".', 'pixelated-origin-lock' ),
-				'no_permission' === $error ? DashboardLinks::API_TOKENS : ''
+				'',
+				'no_permission' === $error ? 'permissions' : ''
 			);
 		}
 
@@ -305,68 +351,131 @@ final class SecurityChecks {
 	}
 
 	/**
-	 * Our words for a Security Insights finding; Cloudflare's own text for
-	 * findings the plugin does not know.
+	 * Our words for a Security Insights finding. Known findings, and families
+	 * of findings recognised by their class name, get plain wording and the
+	 * Cloudflare page where they are fixed; anything else gets Cloudflare's
+	 * own text. Cloudflare's own fix link is used when it sent one.
 	 *
-	 * @param array{class: string, severity: string, text: string, detail: string} $insight Finding.
-	 * @return array{status: string, title: string, meaning: string, link: string}
+	 * @param array<string, string> $insight Finding (class, severity, text, detail, subject, link).
+	 * @return array{status: string, title: string, meaning: string, link: string, url: string, url_label: string}
 	 */
 	private static function insight_copy( array $insight ): array {
-		switch ( $insight['class'] ) {
-			case 'manage_bot_fight_mode':
-				return array(
-					'status'  => self::OPTIONAL,
-					'title'   => __( 'Bot Fight Mode is off', 'pixelated-origin-lock' ),
-					'meaning' => __( 'Bot Fight Mode challenges known bots for free. It cannot be turned off for single addresses, so it can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack. Turn it on only if you can live with that.', 'pixelated-origin-lock' ),
-					'link'    => DashboardLinks::SECURITY_CONFIG,
-				);
-			case 'security_txt_not_enabled':
-				return array(
-					'status'  => self::OPTIONAL,
-					'title'   => __( 'No security.txt file', 'pixelated-origin-lock' ),
-					'meaning' => __( 'A security.txt file tells researchers how to report a security problem with your site. Cloudflare can serve one for you.', 'pixelated-origin-lock' ),
-					'link'    => DashboardLinks::SECURITY_CONFIG,
-				);
-			case 'spf_record_missing':
-				return array(
-					'status'  => self::LOOK,
-					'title'   => __( 'No SPF email record', 'pixelated-origin-lock' ),
-					'meaning' => __( 'Without SPF, anyone can send email that claims to come from your domain, and WordPress\'s own emails are more likely to land in spam. If the domain sends no email at all, publish "v=spf1 -all".', 'pixelated-origin-lock' ),
-					'link'    => DashboardLinks::DNS,
-				);
-			case 'spf_record_too_many_lookups':
-				return array(
-					'status'  => self::LOOK,
-					'title'   => __( 'Your SPF email record needs too many lookups', 'pixelated-origin-lock' ),
-					'meaning' => __( 'Mail servers stop after 10 DNS lookups, so checks on email from your domain fail and it may land in spam. Remove services you no longer send email through from the record.', 'pixelated-origin-lock' ) . ( '' !== $insight['detail'] ? ' ' . sprintf( /* translators: %s: part of the record */ __( 'Cloudflare points at: %s', 'pixelated-origin-lock' ), $insight['detail'] ) : '' ),
-					'link'    => DashboardLinks::DNS,
-				);
-			case 'dmarc_record_missing':
-				return array(
-					'status'  => self::LOOK,
-					'title'   => __( 'No DMARC email record', 'pixelated-origin-lock' ),
-					'meaning' => __( 'DMARC tells mail servers what to do with email that claims to come from your domain but fails its checks, which makes your domain harder to use for phishing.', 'pixelated-origin-lock' ),
-					'link'    => DashboardLinks::DNS,
-				);
+		$issue_class = $insight['class'];
+		$copy        = self::known_insight( $issue_class, (string) ( $insight['detail'] ?? '' ) );
+		if ( ! $copy ) {
+			$text = trim( (string) preg_replace( '/\s+/', ' ', (string) ( $insight['text'] ?? '' ) ) );
+			if ( preg_match( '/^.{1,240}?[.!?](\s|$)/', $text, $m ) ) {
+				$text = trim( $m[0] );
+			}
+			$copy = array(
+				'status'  => 'low' === $insight['severity'] ? self::OPTIONAL : self::LOOK,
+				'title'   => self::class_title( $issue_class ),
+				'meaning' => '' !== $text ? $text : __( 'Cloudflare\'s Security Insights lists this as something to review. Its page in Cloudflare explains the risk and the recommended fix.', 'pixelated-origin-lock' ),
+				'link'    => self::fix_page( $issue_class ),
+			);
 		}
-		$text = trim( (string) preg_replace( '/\s+/', ' ', $insight['text'] ) );
-		if ( preg_match( '/^.{1,240}?[.!?](\s|$)/', $text, $m ) ) {
-			$text = trim( $m[0] );
+		$subject = (string) ( $insight['subject'] ?? '' );
+		if ( '' !== $subject && ! in_array( $subject, array( (string) Settings::get( 'cf_zone_name' ), (string) Settings::get( 'cf_zone_id' ) ), true ) ) {
+			/* translators: %s: hostname or item Cloudflare found the problem on */
+			$copy['meaning'] .= ' ' . sprintf( __( 'Found on: %s.', 'pixelated-origin-lock' ), $subject );
 		}
-		$title = ucfirst( str_replace( '_', ' ', $insight['class'] ) );
-		return array(
-			'status'  => 'low' === $insight['severity'] ? self::OPTIONAL : self::LOOK,
-			'title'   => $title,
-			'meaning' => '' !== $text ? $text : __( 'Cloudflare suggests a change. Open Security in Cloudflare for the details.', 'pixelated-origin-lock' ),
-			'link'    => DashboardLinks::SECURITY,
-		);
+		// Always a way to Cloudflare's own explanation: its fix link, or Security Insights.
+		$own               = (string) ( $insight['link'] ?? '' );
+		$copy['url']       = '' !== $own ? $own : self::INSIGHTS_URL;
+		$copy['url_label'] = '' !== $own ? __( 'See Cloudflare\'s recommendation', 'pixelated-origin-lock' ) : __( 'Open Security Insights in Cloudflare', 'pixelated-origin-lock' );
+		return $copy;
 	}
 
 	/**
-	 * How many checks need a look and are not hidden.
+	 * Wording for findings the plugin knows, or null.
+	 *
+	 * @param string $issue_class Issue class.
+	 * @param string $detail Part of a record Cloudflare points at.
+	 * @return array{status: string, title: string, meaning: string, link: string}|null
 	 */
-	public static function attention(): int {
-		return count( array_filter( self::checks(), static fn( $c ) => self::LOOK === $c['status'] && ! $c['hidden'] ) );
+	private static function known_insight( string $issue_class, string $detail ): ?array {
+		$copy = static fn( string $status, string $title, string $meaning, string $link ) => array(
+			'status'  => $status,
+			'title'   => $title,
+			'meaning' => $meaning,
+			'link'    => $link,
+		);
+		switch ( $issue_class ) {
+			case 'manage_bot_fight_mode':
+				return $copy( self::OPTIONAL, __( 'Bot Fight Mode is off', 'pixelated-origin-lock' ), __( 'Bot Fight Mode challenges known bots for free. It cannot be turned off for single addresses, so it can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack. Turn it on only if you can live with that.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG );
+			case 'security_txt_not_enabled':
+				return $copy( self::OPTIONAL, __( 'No security.txt file', 'pixelated-origin-lock' ), __( 'A security.txt file tells researchers how to report a security problem with your site. Cloudflare can serve one for you.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG );
+			case 'spf_record_missing':
+				return $copy( self::LOOK, __( 'No SPF email record', 'pixelated-origin-lock' ), __( 'Without SPF, anyone can send email that claims to come from your domain, and WordPress\'s own emails are more likely to land in spam. If the domain sends no email at all, publish "v=spf1 -all".', 'pixelated-origin-lock' ), DashboardLinks::DNS );
+			case 'spf_record_too_many_lookups':
+				return $copy(
+					self::LOOK,
+					__( 'Your SPF email record needs too many lookups', 'pixelated-origin-lock' ),
+					__( 'Mail servers stop after 10 DNS lookups, so checks on email from your domain fail and it may land in spam. Remove services you no longer send email through from the record.', 'pixelated-origin-lock' ) . ( '' !== $detail ? ' ' . sprintf( /* translators: %s: part of the record */ __( 'Cloudflare points at: %s', 'pixelated-origin-lock' ), $detail ) : '' ),
+					DashboardLinks::DNS
+				);
+			case 'dmarc_record_missing':
+				return $copy( self::LOOK, __( 'No DMARC email record', 'pixelated-origin-lock' ), __( 'DMARC tells mail servers what to do with email that claims to come from your domain but fails its checks, which makes your domain harder to use for phishing.', 'pixelated-origin-lock' ), DashboardLinks::DNS );
+			case 'tls_ecdsa_p256':
+				return $copy( self::OPTIONAL, __( 'About the certificate Cloudflare shows visitors (ECDSA P-256)', 'pixelated-origin-lock' ), __( 'Cloudflare flags the type of key on the certificate it shows visitors for this domain: ECDSA with the P-256 curve. Cloudflare renews the certificates it manages (Universal and Advanced) itself; if you uploaded your own certificate, check it under Edge Certificates. Cloudflare\'s recommendation says whether anything needs doing.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS );
+		}
+		$families = array(
+			'/tls_version|min_tls|tls_1_[01]/' => array( self::OPTIONAL, __( 'Old TLS versions are allowed', 'pixelated-origin-lock' ), __( 'Some addresses on this domain accept TLS 1.0 or 1.1, which browsers stopped using years ago and which have known weaknesses. Set Minimum TLS Version to TLS 1.2 under Edge Certificates; real visitors are not affected.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
+			'/always_use_https/'               => array( self::LOOK, __( 'Always Use HTTPS is off', 'pixelated-origin-lock' ), __( 'Visitors who type http:// stay on an unencrypted page, where logins and forms can be read in transit. Turn on Always Use HTTPS under Edge Certificates.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
+			'/hsts/'                           => array( self::OPTIONAL, __( 'HSTS is off', 'pixelated-origin-lock' ), __( 'HSTS makes browsers always use HTTPS for this site. Turn it on only once HTTPS works everywhere, subdomains included: browsers remember it for months, so it is hard to undo.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
+			'/unproxied|proxy/'                => array( self::LOOK, __( 'A DNS record bypasses Cloudflare', 'pixelated-origin-lock' ), __( 'A DNS record is set to "DNS only" (grey cloud), so its address is public and requests to it skip Cloudflare. If it points at this server, anyone can find the server\'s address. Turn on the proxy (orange cloud) for it in DNS, or remove it if it is not needed.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
+			'/dangling/'                       => array( self::LOOK, __( 'A DNS record points at something that no longer exists', 'pixelated-origin-lock' ), __( 'Someone else could claim what it points at and serve their own content on your subdomain. Remove the record in DNS if you no longer use it.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
+			'/spf/'                            => array( self::LOOK, __( 'Your SPF email record needs attention', 'pixelated-origin-lock' ), __( 'SPF lists the servers allowed to send email for your domain. A problem with it lets others send email in your name and makes your own email more likely to land in spam.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
+			'/dmarc/'                          => array( self::LOOK, __( 'Your DMARC email record needs attention', 'pixelated-origin-lock' ), __( 'DMARC tells mail servers what to do with email that claims to come from your domain but fails its checks. As it is, spoofed email is not blocked.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
+			'/mfa|two_factor|2fa/'             => array( self::LOOK, __( 'A Cloudflare account member does not use two-factor login', 'pixelated-origin-lock' ), __( 'Anyone who learns their password can change your Cloudflare settings, including turning off this protection. Ask them to turn on two-factor authentication in their Cloudflare profile.', 'pixelated-origin-lock' ), '' ),
+			'/managed_rule|waf/'               => array( self::OPTIONAL, __( 'Cloudflare\'s managed security rules are not in use', 'pixelated-origin-lock' ), __( 'Cloudflare\'s managed rules block known attacks on WordPress and its plugins. They come with paid plans.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_RULES ),
+			'/bot/'                            => array( self::OPTIONAL, __( 'A bot protection setting is off', 'pixelated-origin-lock' ), __( 'Cloudflare suggests a change to how it handles bots. Bot protection can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack, so test after turning it on.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG ),
+		);
+		foreach ( $families as $pattern => $entry ) {
+			if ( preg_match( $pattern, $issue_class ) ) {
+				return $copy( ...$entry );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The Cloudflare page for a finding the plugin has no words for, from
+	 * its class name; '' for Security Insights itself.
+	 *
+	 * @param string $issue_class Issue class.
+	 */
+	private static function fix_page( string $issue_class ): string {
+		$pages = array(
+			'/dns|record|cname|_mx|dkim/'        => DashboardLinks::DNS,
+			'/tls|ssl|cert|https/'               => DashboardLinks::EDGE_CERTS,
+			'/rule|skip|ddos|leaked|rate_limit/' => DashboardLinks::SECURITY_RULES,
+		);
+		foreach ( $pages as $pattern => $link ) {
+			if ( preg_match( $pattern, $issue_class ) ) {
+				return $link;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * A readable title from a class name: tls_ecdsa_p256 => "TLS ECDSA P-256".
+	 *
+	 * @param string $issue_class Issue class.
+	 */
+	public static function class_title( string $issue_class ): string {
+		$upper = array( 'tls', 'ssl', 'dns', 'spf', 'dmarc', 'dkim', 'hsts', 'ecdsa', 'rsa', 'api', 'mfa', 'waf', 'ip', 'ddos', 'cname', 'mx', 'casb', 'rdp', 'txt', 'ai' );
+		$words = array_map(
+			static function ( string $word ) use ( $upper ): string {
+				if ( in_array( $word, $upper, true ) ) {
+					return strtoupper( $word );
+				}
+				return preg_match( '/^p(\d{3})$/', $word, $m ) ? 'P-' . $m[1] : $word;
+			},
+			explode( '_', $issue_class )
+		);
+		return ucfirst( implode( ' ', $words ) );
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -72,11 +72,19 @@ Yes, with the secret header method. The plugin detects that setting and explains
 
 == Changelog ==
 
+= 0.8.1 =
+* **New:** Token permissions (Settings > Key and Cloudflare) lists every permission the API token can have, what each is for, whether it works, and the steps to add a missing one. "Check permissions" checks them again. Every message about a missing permission now links there instead of giving its own steps.
+* **Changed:** the number on the Origin Lock menu now counts only the messages at the top of the Origin Lock dashboard. Security checks that need a look no longer add to it.
+* Changed: Cloudflare's own security findings are described in plain words, including old TLS versions, DNS records that bypass Cloudflare, email records, two-factor login and the certificate key type (ECDSA P-256). Each links to the Cloudflare page where it is fixed and to Cloudflare's own recommendation.
+* Changed: hiding or showing a security check no longer reloads the page.
+* Fix: findings the plugin did not know linked to a Cloudflare page that did not list them. They now open Security Insights, where Cloudflare lists them.
+* Fix: Cloudflare's "old TLS versions" finding no longer repeats the plugin's own "Oldest TLS version allowed" check.
+
 = 0.8.0 =
 * **New:** Cloudflare activity (Origin Lock > Cloudflare activity): what Cloudflare blocked or challenged on your site in the last 24 hours and 7 days, sorted into kinds (logins, admin and uploads; probes for private files; known attacks; everything else), with the top addresses, rules and countries and the latest blocks. Read-only, and visitors' IP addresses are never read or stored.
 * **New:** "Why was this blocked?": paste the Ray ID from Cloudflare's block page to see which Cloudflare feature or rule blocked the request, which part of the site it hit, and what to do if it was a mistake.
-* **New:** Cloudflare security checks on the Origin Lock dashboard, read every day: Always Use HTTPS, the oldest TLS version allowed, HSTS, whether a custom security rule protects the WordPress login page, blocks on the WordPress admin or media uploads, and Cloudflare's own Security Insights findings (such as missing SPF or DMARC email records), each in plain words with a link to the right Cloudflare page. Checks show "Needs a look", "Optional", "OK" or "Not checked"; those that need a look count in the menu bubble. Hide a check that does not apply to your site.
-* **Changed:** the new features need extra read-only API token permissions, all now in the "Create the token" link: Zone > Analytics > Read (Cloudflare activity), Zone > Zone WAF > Read and Zone > Security Center Insights > Read (security checks). Existing tokens keep working for blocking; anything a token cannot read is shown as "Not checked", with how to add the permission.
+* **New:** Cloudflare security checks on the Origin Lock dashboard, read every day: Always Use HTTPS, the oldest TLS version allowed, HSTS, whether a custom security rule protects the WordPress login page, blocks on the WordPress admin or media uploads, and Cloudflare's own Security Insights findings (such as missing SPF or DMARC email records), each in plain words with a link to the right Cloudflare page. Checks show "Needs a look", "Optional", "OK" or "Not checked". Hide a check that does not apply to your site.
+* **Changed:** Cloudflare activity and the security checks need three more read-only permissions on the API token. Blocking works without them. Token permissions (Settings > Key and Cloudflare) shows which ones are missing and how to add them.
 * New: the dashboard widget shows how many requests Cloudflare blocked in the last 24 hours.
 * New: AI assistants can read Cloudflare activity, look up Ray IDs and read the security checks with the get-cloudflare-activity, lookup-ray-id and get-security-checks abilities. run-checks also re-reads the security checks.
 

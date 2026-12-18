@@ -10,8 +10,6 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
-use Pixelated\OriginLock\Cloudflare\SecurityChecks;
-use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Notices;
@@ -103,20 +101,31 @@ final class Admin {
 	}
 
 	/**
-	 * How many messages wait on the Origin Lock dashboard: its notices, the
-	 * emergency switch, and the token permission hint unless this person
-	 * closed or ignored it.
+	 * The messages at the top of the Origin Lock dashboard, in order: the
+	 * "not set up yet" prompt, the emergency switch, then the notices. The
+	 * dashboard shows exactly these and the menu bubble counts them (all
+	 * but the setup prompt), so the two always match.
+	 *
+	 * @return array<int, string|array<string, mixed>> 'setup', 'emergency', or a notice entry.
+	 */
+	public static function top_messages(): array {
+		$messages = array();
+		if ( ! Settings::get( 'wizard_completed' ) && Settings::MODE_OFF === Settings::get( 'mode' ) ) {
+			$messages[] = 'setup';
+		}
+		if ( Guard::bypassed() ) {
+			$messages[] = 'emergency';
+		}
+		return array_merge( $messages, Notices::rendered() );
+	}
+
+	/**
+	 * How many messages wait at the top of the Origin Lock dashboard. The
+	 * "not set up yet" prompt is an invitation, not a message, so a fresh
+	 * install shows no number.
 	 */
 	public static function attention_count(): int {
-		$count = count( Notices::rendered() ) + SecurityChecks::attention();
-		if ( Guard::bypassed() ) {
-			++$count;
-		}
-		$mode = SslMode::last();
-		if ( $mode && 'no_permission' === ( $mode['error'] ?? '' ) && ! Hints::hidden( Hints::SSL_PERMISSION, (int) $mode['time'] ) ) {
-			++$count;
-		}
-		return $count;
+		return count( array_filter( self::top_messages(), static fn( $m ) => 'setup' !== $m ) );
 	}
 
 	/**

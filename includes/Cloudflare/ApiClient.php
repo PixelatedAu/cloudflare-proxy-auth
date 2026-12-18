@@ -285,7 +285,7 @@ final class ApiClient {
 			/* translators: %s: SSL/TLS mode */
 			$add( $l_ssl, 'pass', sprintf( __( 'Yes. Cloudflare\'s SSL/TLS mode for this domain is %s.', 'pixelated-origin-lock' ), SslMode::label( $ssl['value'] ) ) );
 		} elseif ( 'no_permission' === $ssl['error'] ) {
-			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: add the permission Zone > Zone Settings > Read to the token so the plugin can check that Cloudflare verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
+			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: Token permissions (Settings > Key and Cloudflare) shows how to add Zone > Zone Settings > Read, so the plugin can check that Cloudflare verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
 		} else {
 			$add( $l_ssl, 'warn', __( 'Cloudflare did not return the SSL/TLS mode. This is optional and does not affect blocking.', 'pixelated-origin-lock' ), $ssl['detail'] );
 		}

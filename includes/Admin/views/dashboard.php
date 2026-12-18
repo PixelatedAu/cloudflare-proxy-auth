@@ -10,7 +10,6 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Cloudflare\Detector;
-use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
@@ -32,18 +31,7 @@ $pxol_modes     = array(
 ?>
 <h1><?php esc_html_e( 'Origin Lock for Cloudflare®', 'pixelated-origin-lock' ); ?></h1>
 
-<?php if ( ! $pxol_settings['wizard_completed'] && Settings::MODE_OFF === $pxol_settings['mode'] ) : ?>
-	<div class="notice notice-info pxol-cta">
-		<p><strong><?php esc_html_e( 'Not set up yet.', 'pixelated-origin-lock' ); ?></strong> <?php esc_html_e( 'The setup wizard checks your server, recommends the best options and turns protection on safely, step by step.', 'pixelated-origin-lock' ); ?></p>
-		<p><a class="button button-primary" href="<?php echo esc_url( Admin::url( Admin::PAGE_WIZARD ) ); ?>"><?php esc_html_e( 'Start the setup wizard', 'pixelated-origin-lock' ); ?></a></p>
-	</div>
-<?php endif; ?>
-
-<?php if ( Guard::bypassed() ) : ?>
-	<div class="notice notice-warning"><p><strong><?php esc_html_e( 'Emergency switch is on.', 'pixelated-origin-lock' ); ?></strong> <?php esc_html_e( 'PXOL_EMERGENCY_DISABLE is set in wp-config.php, so nothing is blocked and the .htaccess rules have been removed. Remove that line to turn protection back on.', 'pixelated-origin-lock' ); ?></p></div>
-<?php endif; ?>
-
-<?php View::problems(); ?>
+<?php View::top_messages(); ?>
 
 <div class="pxol-grid">
 	<div class="pxol-card">

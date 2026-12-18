@@ -41,29 +41,30 @@ final class Actions {
 	 * @var array<string, string>
 	 */
 	private const ACTIONS = array(
-		'pxol_detect'           => 'detect',
-		'pxol_save_settings'    => 'save_settings',
-		'pxol_generate_key'     => 'generate_key',
-		'pxol_save_token'       => 'save_token',
-		'pxol_forget_token'     => 'forget_token',
-		'pxol_cf_test'          => 'cf_test',
-		'pxol_cf_deploy'        => 'cf_deploy',
-		'pxol_rotate_now'       => 'rotate_now',
-		'pxol_apply'            => 'apply',
-		'pxol_refresh_ips'      => 'refresh_ips',
-		'pxol_accept_ips'       => 'accept_ips',
-		'pxol_restore_htaccess' => 'restore_htaccess',
-		'pxol_purge_logs'       => 'purge_logs',
-		'pxol_clear_logs'       => 'clear_logs',
-		'pxol_dismiss'          => 'dismiss',
-		'pxol_hint'             => 'hint',
-		'pxol_wizard'           => 'wizard',
-		'pxol_pause'            => 'pause',
-		'pxol_resume'           => 'resume',
-		'pxol_auto_updates'     => 'auto_updates',
-		'pxol_htaccess_debug'   => 'htaccess_debug',
-		'pxol_refresh_activity' => 'refresh_activity',
-		'pxol_check_visibility' => 'check_visibility',
+		'pxol_detect'            => 'detect',
+		'pxol_save_settings'     => 'save_settings',
+		'pxol_generate_key'      => 'generate_key',
+		'pxol_save_token'        => 'save_token',
+		'pxol_forget_token'      => 'forget_token',
+		'pxol_cf_test'           => 'cf_test',
+		'pxol_cf_deploy'         => 'cf_deploy',
+		'pxol_rotate_now'        => 'rotate_now',
+		'pxol_apply'             => 'apply',
+		'pxol_refresh_ips'       => 'refresh_ips',
+		'pxol_accept_ips'        => 'accept_ips',
+		'pxol_restore_htaccess'  => 'restore_htaccess',
+		'pxol_purge_logs'        => 'purge_logs',
+		'pxol_clear_logs'        => 'clear_logs',
+		'pxol_dismiss'           => 'dismiss',
+		'pxol_hint'              => 'hint',
+		'pxol_wizard'            => 'wizard',
+		'pxol_pause'             => 'pause',
+		'pxol_resume'            => 'resume',
+		'pxol_auto_updates'      => 'auto_updates',
+		'pxol_htaccess_debug'    => 'htaccess_debug',
+		'pxol_refresh_activity'  => 'refresh_activity',
+		'pxol_check_visibility'  => 'check_visibility',
+		'pxol_check_permissions' => 'check_permissions',
 	);
 
 	/**
@@ -78,6 +79,7 @@ final class Actions {
 	public static function register(): void {
 		add_action( 'wp_ajax_pxol_connect', array( self::class, 'connect_ajax' ) );
 		add_action( 'wp_ajax_pxol_hint', array( self::class, 'hint_ajax' ) );
+		add_action( 'wp_ajax_pxol_check_visibility', array( self::class, 'check_visibility_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
 				'admin_post_' . $action,
@@ -151,6 +153,26 @@ final class Actions {
 		} elseif ( 'no_permission' !== $error ) {
 			Notices::flash( 'warning', __( 'Cloudflare could not be asked just now. The details are below.', 'pixelated-origin-lock' ) );
 		}
+	}
+
+	/**
+	 * Read everything that needs an optional permission again, then report
+	 * which permissions are still missing.
+	 */
+	private static function check_permissions(): string {
+		\Pixelated\OriginLock\Cloudflare\SslMode::check();
+		\Pixelated\OriginLock\Cloudflare\SecurityChecks::refresh();
+		\Pixelated\OriginLock\Cloudflare\Activity::refresh();
+		$missing = \Pixelated\OriginLock\Cloudflare\TokenPermissions::missing();
+		if ( $missing ) {
+			/* translators: %s: list of permissions */
+			Notices::flash( 'warning', sprintf( __( 'Still missing: %s. Blocking is not affected.', 'pixelated-origin-lock' ), implode( ', ', array_column( $missing, 'name' ) ) ) );
+		} elseif ( array_filter( \Pixelated\OriginLock\Cloudflare\TokenPermissions::all(), static fn( $p ) => 'ok' !== $p['status'] ) ) {
+			Notices::flash( 'warning', __( 'Cloudflare could not be asked about every permission just now. Try again in a few minutes.', 'pixelated-origin-lock' ) );
+		} else {
+			Notices::flash( 'success', __( 'Every permission works.', 'pixelated-origin-lock' ) );
+		}
+		return \Pixelated\OriginLock\Cloudflare\TokenPermissions::url();
 	}
 
 	/**
@@ -529,6 +551,22 @@ final class Actions {
 		$time = isset( $_POST['pxol_check_time'] ) ? absint( $_POST['pxol_check_time'] ) : 0;
 		// phpcs:enable
 		Hints::dismiss( $key, $how, $time );
+	}
+
+	/**
+	 * Hide or show a security check without reloading the page; answers
+	 * with the card as it now looks.
+	 */
+	public static function check_visibility_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_check_visibility', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$id   = isset( $_POST['pxol_check'] ) ? sanitize_key( wp_unslash( $_POST['pxol_check'] ) ) : '';
+		$hide = ! empty( $_POST['pxol_hide'] );
+		\Pixelated\OriginLock\Cloudflare\SecurityChecks::set_hidden( $id, $hide );
+		ob_start();
+		View::security_checks_card();
+		wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
 	}
 
 	/**

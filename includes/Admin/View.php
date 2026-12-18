@@ -19,6 +19,7 @@ use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
+use Pixelated\OriginLock\Cloudflare\TokenPermissions;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Changelog;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
@@ -85,11 +86,13 @@ final class View {
 		if ( ! empty( $entry['fix'] ) ) {
 			echo '<p class="pxol-fix-heading">' . esc_html__( 'How to fix it:', 'pixelated-origin-lock' ) . '</p><ol class="pxol-fix">';
 			foreach ( $entry['fix'] as $step ) {
-				echo '<li>' . esc_html( $step ) . '</li>';
+				echo '<li>' . self::place_links( esc_html( $step ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped, then links added.
 			}
 			echo '</ol>';
 		}
-		if ( ! empty( $entry['link'] ) ) {
+		if ( 'permissions' === ( $entry['link'] ?? '' ) ) {
+			echo '<p>' . TokenPermissions::link() . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		} elseif ( ! empty( $entry['link'] ) ) {
 			echo '<p>' . DashboardLinks::html( (string) $entry['link'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		}
 		if ( ! empty( $entry['technical'] ) ) {
@@ -112,6 +115,28 @@ final class View {
 	}
 
 	/**
+	 * Turns the plugin's place names in escaped text (changelog items,
+	 * error steps) into links, so readme.txt stays plain text but the
+	 * admin can jump straight there.
+	 *
+	 * @param string $html Escaped text.
+	 */
+	public static function place_links( string $html ): string {
+		$places = array(
+			'Token permissions (Settings > Key and Cloudflare)' => TokenPermissions::url(),
+			'Settings > Key and Cloudflare'     => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'key' ) ),
+			'Origin Lock > Cloudflare activity' => Admin::url( Admin::PAGE_ACTIVITY ),
+		);
+		$parts  = array();
+		foreach ( $places as $place => $url ) {
+			$key           = "\x00" . count( $parts ) . "\x00";
+			$parts[ $key ] = '<a href="' . esc_url( $url ) . '">' . esc_html( $place ) . '</a>';
+			$html          = str_replace( esc_html( $place ), $key, $html );
+		}
+		return strtr( $html, $parts );
+	}
+
+	/**
 	 * Numbered instruction items. An item is a string, or array( text, link key )
 	 * to add a direct link into the Cloudflare dashboard.
 	 *
@@ -128,16 +153,44 @@ final class View {
 	}
 
 	/**
+	 * The messages at the top of the dashboard (Admin::top_messages(), which
+	 * the menu bubble counts).
+	 */
+	public static function top_messages(): void {
+		foreach ( Admin::top_messages() as $entry ) {
+			if ( 'setup' === $entry ) {
+				echo '<div class="notice notice-info pxol-cta"><p><strong>' . esc_html__( 'Not set up yet.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The setup wizard checks your server, recommends the best options and turns protection on safely, step by step.', 'pixelated-origin-lock' ) . '</p>';
+				echo '<p><a class="button button-primary" href="' . esc_url( Admin::url( Admin::PAGE_WIZARD ) ) . '">' . esc_html__( 'Start the setup wizard', 'pixelated-origin-lock' ) . '</a></p></div>';
+				continue;
+			}
+			if ( 'emergency' === $entry ) {
+				echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Emergency switch is on.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'PXOL_EMERGENCY_DISABLE is set in wp-config.php, so nothing is blocked and the .htaccess rules have been removed. Remove that line to turn protection back on.', 'pixelated-origin-lock' ) . '</p></div>';
+				continue;
+			}
+			self::problem( $entry );
+		}
+	}
+
+	/**
 	 * Every active problem.
 	 */
 	public static function problems(): void {
 		foreach ( Notices::rendered() as $entry ) {
-			if ( Changelog::NOTICE === $entry['code'] ) {
-				self::update_notice( $entry );
-				continue;
-			}
-			self::error_entry( $entry, $entry['code'] );
+			self::problem( $entry );
 		}
+	}
+
+	/**
+	 * One notice.
+	 *
+	 * @param array<string, mixed> $entry Catalogue entry.
+	 */
+	private static function problem( array $entry ): void {
+		if ( Changelog::NOTICE === $entry['code'] ) {
+			self::update_notice( $entry );
+			return;
+		}
+		self::error_entry( $entry, $entry['code'] );
 	}
 
 	/**
@@ -193,7 +246,7 @@ final class View {
 			if ( isset( $labels[ $item['type'] ] ) ) {
 				echo '<span class="pxol-badge ' . esc_attr( $labels[ $item['type'] ][1] ) . '">' . esc_html( $labels[ $item['type'] ][0] ) . '</span> ';
 			}
-			echo esc_html( $item['text'] ) . '</li>';
+			echo self::place_links( esc_html( $item['text'] ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped, then links added.
 		}
 		echo '</ul>';
 	}
@@ -307,10 +360,20 @@ final class View {
 		$row    = static function ( array $check, bool $is_hidden ) use ( $badges ): void {
 			echo '<tr><td class="pxol-nowrap"><span class="pxol-badge ' . esc_attr( $badges[ $check['status'] ] ?? 'pxol-badge-off' ) . '">' . esc_html( SecurityChecks::status_label( $check['status'] ) ) . '</span></td>';
 			echo '<td><strong>' . esc_html( $check['title'] ) . '</strong><br>' . esc_html( $check['meaning'] );
+			$links = array();
 			if ( '' !== $check['link'] ) {
-				echo '<br>' . DashboardLinks::html( $check['link'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
-			} elseif ( 'activity' === $check['page'] ) {
-				echo '<br><a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Open Cloudflare activity', 'pixelated-origin-lock' ) . '</a>';
+				$links[] = DashboardLinks::html( $check['link'] );
+			}
+			if ( '' !== ( $check['url'] ?? '' ) ) {
+				$links[] = '<a class="pxol-cf-link" href="' . esc_url( $check['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $check['url_label'] ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
+			}
+			if ( 'activity' === $check['page'] ) {
+				$links[] = '<a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Open Cloudflare activity', 'pixelated-origin-lock' ) . '</a>';
+			} elseif ( 'permissions' === $check['page'] ) {
+				$links[] = TokenPermissions::link();
+			}
+			if ( $links ) {
+				echo '<br><span class="pxol-links">' . implode( ' ', $links ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			}
 			echo '</td><td class="pxol-nowrap">';
 			if ( SecurityChecks::OK !== $check['status'] ) {
@@ -327,8 +390,9 @@ final class View {
 			echo '</td></tr>';
 		};
 
-		echo '<div class="pxol-card pxol-wide" id="pxol-security-checks"><h2>' . esc_html__( 'Cloudflare security checks', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<div class="pxol-card pxol-wide pxol-security-checks" id="pxol-security-checks"><h2>' . esc_html__( 'Cloudflare security checks', 'pixelated-origin-lock' ) . '</h2>';
 		echo '<p class="description">' . esc_html__( 'How your Cloudflare settings protect this site, with Cloudflare\'s own findings. Read-only: changes are made in Cloudflare. Hide a check that does not apply to this site.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<div class="pxol-checks-body" aria-live="polite">';
 		if ( ! $last ) {
 			echo '<p>' . esc_html__( 'Not checked yet. Choose "Check now" to read your Cloudflare settings.', 'pixelated-origin-lock' ) . '</p>';
 		} elseif ( ! empty( $last['error'] ) ) {
@@ -350,8 +414,57 @@ final class View {
 			/* translators: %s: time since */
 			echo '<p class="description">' . esc_html( sprintf( __( 'Checked %s ago. Checked again every day.', 'pixelated-origin-lock' ), human_time_diff( (int) $last['time'] ) ) ) . '</p>';
 		}
-		echo '<p>';
+		echo '</div><p>';
 		self::check_now_button();
+		echo '</p></div>';
+	}
+
+	/**
+	 * "Token permissions": what each of the API token's permissions is for,
+	 * whether it works, and how to add a missing one. Every message about a
+	 * missing permission links here. Only when connected.
+	 */
+	public static function token_permissions_card(): void {
+		if ( ! Connector::connected() ) {
+			return;
+		}
+		$all     = TokenPermissions::all();
+		$missing = TokenPermissions::missing();
+		$badges  = array(
+			TokenPermissions::OK      => 'pxol-badge-good',
+			TokenPermissions::MISSING => 'pxol-badge-warn',
+			TokenPermissions::UNKNOWN => 'pxol-badge-off',
+		);
+		echo '<div class="pxol-card" id="' . esc_attr( TokenPermissions::ANCHOR ) . '"><h2>' . esc_html__( 'Token permissions', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Blocking needs only the first two permissions. The others are optional and only let the plugin read: they turn on the security checks, the SSL/TLS mode check and Cloudflare activity.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<table class="widefat striped pxol-table pxol-permissions"><thead><tr><th>' . esc_html__( 'Permission', 'pixelated-origin-lock' ) . '</th><th>' . esc_html__( 'Used for', 'pixelated-origin-lock' ) . '</th><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th></tr></thead><tbody>';
+		foreach ( $all as $permission ) {
+			echo '<tr><td class="pxol-nowrap"><strong>' . esc_html( $permission['name'] ) . '</strong><br><span class="description">' . esc_html( $permission['required'] ? __( 'Required', 'pixelated-origin-lock' ) : __( 'Optional', 'pixelated-origin-lock' ) ) . '</span></td>';
+			echo '<td>' . esc_html( $permission['purpose'] ) . '</td>';
+			echo '<td class="pxol-nowrap"><span class="pxol-badge ' . esc_attr( $badges[ $permission['status'] ] ) . '">' . esc_html( TokenPermissions::status_label( $permission['status'] ) ) . '</span></td></tr>';
+		}
+		echo '</tbody></table>';
+
+		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$adds = $missing ? $missing : array_values( array_filter( $all, static fn( $p ) => ! $p['required'] ) );
+		echo $missing ? '<h3>' . esc_html__( 'How to add the missing permissions', 'pixelated-origin-lock' ) . '</h3>' : '<details class="pxol-details"><summary>' . esc_html__( 'How to add a permission', 'pixelated-origin-lock' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped parts.
+		echo '<ol class="pxol-steps">';
+		$steps = array(
+			array( __( 'Log in to Cloudflare and go to your API tokens:', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
+			/* translators: %s: site hostname */
+			sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
+		);
+		foreach ( $adds as $permission ) {
+			/* translators: 1: text to search for, e.g. "Analytics", 2: the permission row, e.g. "Zone > Analytics" */
+			$steps[] = sprintf( __( 'Under Permissions, type "%1$s" in the "Search for permission groups..." field, and tick "Read" in the %2$s row.', 'pixelated-origin-lock' ), $permission['search'], preg_replace( '/ > Read$/', '', $permission['name'] ) );
+		}
+		$steps[] = __( 'Choose "Continue to summary", then "Update token". The token itself stays the same, so there is nothing to change here.', 'pixelated-origin-lock' );
+		$steps[] = __( 'Come back here and choose "Check permissions".', 'pixelated-origin-lock' );
+		self::step_items( $steps );
+		echo '</ol>';
+		echo $missing ? '' : '</details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup.
+		echo '<p>';
+		self::button( 'pxol_check_permissions', __( 'Check permissions', 'pixelated-origin-lock' ), $missing ? 'primary' : 'secondary', array(), false, 'update' );
 		echo '</p></div>';
 	}
 
@@ -765,24 +878,12 @@ final class View {
 		if ( Hints::hidden( Hints::SSL_PERMISSION, $check_time ) ) {
 			return;
 		}
-		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		echo '<div class="notice notice-warning inline pxol-hint">';
 		self::form_open( 'pxol_hint', array(), 'pxol-hint-form', 'pxol-hint-' . Hints::SSL_PERMISSION );
 		echo '<input type="hidden" name="pxol_hint" value="' . esc_attr( Hints::SSL_PERMISSION ) . '"><input type="hidden" name="pxol_check_time" value="' . esc_attr( (string) $check_time ) . '">';
 		echo '<button type="submit" name="pxol_how" value="close" class="notice-dismiss"><span class="screen-reader-text">' . esc_html__( 'Close until the next check', 'pixelated-origin-lock' ) . '</span></button>';
-		echo '<p><strong>' . esc_html__( 'Update the API token\'s permissions to check the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The token works for blocking, but Cloudflare did not let it read the SSL/TLS mode, so the plugin cannot tell whether Cloudflare verifies this server\'s certificate.', 'pixelated-origin-lock' ) . '</p>';
-		echo '<details class="pxol-details"><summary>' . esc_html__( 'How to update the token', 'pixelated-origin-lock' ) . '</summary><ol class="pxol-steps">';
-		self::step_items(
-			array(
-				array( __( 'Open API Tokens in Cloudflare (log in first if asked).', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
-				/* translators: %s: site hostname */
-				sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
-				__( 'Use the "Search for permission groups..." field and type in "Zone Settings", which will show you the row for Zone Settings. Check the "Read" checkbox.', 'pixelated-origin-lock' ),
-				__( 'Choose "Continue to summary", then "Update token". The token itself does not change, so there is nothing to update here.', 'pixelated-origin-lock' ),
-				__( 'Come back here and press "Validate your changes". The SSL/TLS mode is then shown above.', 'pixelated-origin-lock' ),
-			)
-		);
-		echo '</ol></details></form>';
+		echo '<p><strong>' . esc_html__( 'The API token cannot read the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'Blocking is not affected, but the plugin cannot tell whether Cloudflare verifies this server\'s certificate. Add the optional Zone > Zone Settings > Read permission to the token.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p>' . TokenPermissions::link( __( 'How to add the permission', 'pixelated-origin-lock' ) ) . '</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		// A form cannot sit inside another, so the buttons follow the hint's
 		// form; "Ignore" still submits it through the form attribute.
 		echo '<div class="pxol-hint-actions">';
@@ -1029,7 +1130,7 @@ final class View {
 		foreach ( $diagnosis['checks'] as $check ) {
 			$icon = $icons[ $check['status'] ] ?? $icons['skip'];
 			echo '<tr class="is-' . esc_attr( $check['status'] ) . '"><td><span class="dashicons dashicons-' . esc_attr( $icon[0] ) . '" title="' . esc_attr( $icon[1] ) . '"></span><span class="screen-reader-text">' . esc_html( $icon[1] ) . '</span></td>';
-			echo '<th>' . esc_html( $check['label'] ) . '</th><td>' . esc_html( $check['message'] );
+			echo '<th>' . esc_html( $check['label'] ) . '</th><td>' . self::place_links( esc_html( $check['message'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped, then links added.
 			if ( '' !== $check['detail'] ) {
 				echo '<br><span class="description">' . esc_html__( 'Cloudflare said:', 'pixelated-origin-lock' ) . '</span> <code>' . esc_html( $check['detail'] ) . '</code>';
 			}
