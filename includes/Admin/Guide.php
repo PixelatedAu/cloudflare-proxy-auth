@@ -158,6 +158,9 @@ final class Guide {
 		$reasons['method'] = $ip_available
 			? __( 'Using both is recommended: the secret header stops anyone else using Cloudflare®, and the IP check means the key alone is not enough to reach your server. Avoid IP addresses on their own, because anyone using Cloudflare® could get through.', 'pixelated-origin-lock' )
 			: __( 'The secret header is the only option here, because your server replaces the Cloudflare® address with the visitor\'s, so IP checks would block everyone.', 'pixelated-origin-lock' );
+		if ( Detector::ip_check_in_wordpress_only() ) {
+			$reasons['method'] .= ' ' . __( 'Your server replaces the Cloudflare® address with the visitor\'s, but keeps the original for WordPress, so the IP check is done in WordPress.', 'pixelated-origin-lock' );
+		}
 
 		$htaccess_available = Environment::supports_htaccess( $server );
 		if ( ! $htaccess_available ) {
@@ -179,6 +182,9 @@ final class Guide {
 			);
 			if ( Environment::OPENLITE === $server ) {
 				$reasons['layer'] .= ' ' . __( 'On OpenLiteSpeed, make sure "Auto Load from .htaccess" is on.', 'pixelated-origin-lock' );
+			}
+			if ( $ip_available && Detector::ip_check_in_wordpress_only() ) {
+				$reasons['layer'] .= ' ' . __( 'With both checks, .htaccess checks the secret header for every file and WordPress also checks the IP address, because your server replaces the Cloudflare® address before .htaccess runs.', 'pixelated-origin-lock' );
 			}
 		}
 

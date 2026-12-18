@@ -54,6 +54,9 @@ final class Configurator {
 			if ( $uses_ip && ! Environment::supports_htaccess_require( $server ) ) {
 				throw new OriginLockException( 'htaccess_ip_unsupported', array( 'server' => Environment::label( $server ) ) );
 			}
+			if ( $uses_ip && ! $uses_key && Detector::ip_check_in_wordpress_only() ) {
+				throw new OriginLockException( 'htaccess_ip_rewritten' );
+			}
 		}
 
 		// Check real traffic gets through before blocking anything.
@@ -136,6 +139,10 @@ final class Configurator {
 	 */
 	public static function block( array $settings ): string {
 		$method = (string) $settings['method'];
+		if ( Settings::METHOD_BOTH === $method && Detector::ip_check_in_wordpress_only() ) {
+			// .htaccess only sees the visitor's address here: it checks the key, WordPress checks both.
+			$method = Settings::METHOD_KEY;
+		}
 		$ranges = Settings::uses_ip( $method ) ? IpRanges::current() : array(
 			'v4' => array(),
 			'v6' => array(),
@@ -166,7 +173,8 @@ final class Configurator {
 		}
 
 		foreach ( $via_cf as $observed ) {
-			if ( Settings::uses_ip( (string) $settings['method'] ) && empty( $observed['remote_is_cf'] ) ) {
+			$peer_ok = '' !== (string) $settings['peer_var'] && (string) ( $observed['peer_var'] ?? '' ) === (string) $settings['peer_var'];
+			if ( Settings::uses_ip( (string) $settings['method'] ) && empty( $observed['remote_is_cf'] ) && ! $peer_ok ) {
 				throw new OriginLockException( 'ip_method_unavailable' );
 			}
 			if ( ! Settings::uses_key( (string) $settings['method'] ) ) {

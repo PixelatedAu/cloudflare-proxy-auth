@@ -441,6 +441,15 @@ final class ErrorCatalog {
 					__( 'Use the secret header (key) option in .htaccess, or the IP option in WordPress.', 'pixelated-origin-lock' ),
 				),
 			),
+			'htaccess_ip_rewritten'        => array(
+				'severity'    => 'info',
+				'title'       => __( 'The IP option on its own cannot be done in .htaccess on this server', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Your server replaces the Cloudflare® address with the visitor\'s before .htaccess rules run, so .htaccess cannot check it. WordPress can, because the server keeps the original address for PHP.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Use both checks: .htaccess checks the secret header for every file, and WordPress checks the header and the IP address.', 'pixelated-origin-lock' ),
+					__( 'Or block in WordPress instead of .htaccess.', 'pixelated-origin-lock' ),
+				),
+			),
 			'protection_paused'            => array(
 				'severity'    => 'warning',
 				'title'       => __( 'Blocking is paused', 'pixelated-origin-lock' ),

@@ -41,6 +41,7 @@ final class Detector {
 			'behind_cf'   => null,
 			'evidence'    => array(),
 			'ip_rewrite'  => false,
+			'peer_var'    => '',
 			'rewrite_via' => '',
 			'rewrite_by'  => '',
 			'browser'     => Probe::observe( $browser_request ),
@@ -116,9 +117,16 @@ final class Detector {
 				$result['rewrite_via'] = ! empty( $observed['rewrite_confirmed'] )
 					? self::rewrite_source( $result['server'] )
 					: __( 'a proxy or load balancer between Cloudflare® and your web server, or a server setting that trusts the Cloudflare® visitor-IP header', 'pixelated-origin-lock' );
+				if ( '' !== (string) ( $observed['peer_var'] ?? '' ) ) {
+					$result['peer_var'] = (string) $observed['peer_var'];
+				}
 				Logger::log( Logger::NOTICE, Logger::CH_DETECTION, 'The web server replaces the Cloudflare® address with the visitor\'s address.', array( 'seen_in' => $source ) );
 			}
 		}
+		if ( $result['ip_rewrite'] && '' !== $result['peer_var'] ) {
+			Logger::log( Logger::INFO, Logger::CH_DETECTION, sprintf( 'The connection\'s own address is still available in %s, so the Cloudflare® IP check can be done in WordPress.', $result['peer_var'] ) );
+		}
+		self::save_peer_var( $result );
 
 		// Server addresses.
 		$result['server_ips'] = ServerIpDetector::detect();
@@ -175,11 +183,39 @@ final class Detector {
 	}
 
 	/**
-	 * Whether the IP method is ruled out by address rewriting.
+	 * Whether the IP method is ruled out by address rewriting: the server
+	 * replaces the Cloudflare® address and does not keep it anywhere else.
 	 */
 	public static function ip_method_blocked(): bool {
 		$last = self::last();
-		return is_array( $last ) && ! empty( $last['ip_rewrite'] );
+		return is_array( $last ) && ! empty( $last['ip_rewrite'] ) && '' === (string) ( $last['peer_var'] ?? '' );
+	}
+
+	/**
+	 * Whether the IP check is only possible in WordPress: the server replaces
+	 * the Cloudflare® address before .htaccess sees it, but keeps the
+	 * connection's address in a variable PHP can read.
+	 */
+	public static function ip_check_in_wordpress_only(): bool {
+		$last = self::last();
+		return is_array( $last ) && ! empty( $last['ip_rewrite'] ) && '' !== (string) ( $last['peer_var'] ?? '' );
+	}
+
+	/**
+	 * Remember which variable holds the connection's address, for the guard.
+	 * Changed only on evidence: address rewriting seen (with or without the
+	 * variable), or a request through Cloudflare® that kept its address.
+	 *
+	 * @param array<string, mixed> $result Detection results.
+	 */
+	private static function save_peer_var( array $result ): void {
+		$untouched = array_filter(
+			array( $result['browser'], $result['self_probe']['data'] ?? null ),
+			static fn( $o ) => is_array( $o ) && ! empty( $o['remote_is_cf'] )
+		);
+		if ( $result['ip_rewrite'] || $untouched ) {
+			\Pixelated\OriginLock\Settings::update( array( 'peer_var' => $result['ip_rewrite'] ? (string) $result['peer_var'] : '' ) );
+		}
 	}
 
 	/**
