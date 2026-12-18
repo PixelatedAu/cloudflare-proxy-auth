@@ -42,6 +42,12 @@ final class Activity {
 }';
 
 	/**
+	 * Blocks of the same request this close together (seconds) show as one
+	 * row under "Latest".
+	 */
+	public const GROUP_GAP = 10 * MINUTE_IN_SECONDS;
+
+	/**
 	 * One request by Ray ID: the security event (if any) and the request itself.
 	 */
 	private const RAY_QUERY = 'query($zone: String!, $from: Time!, $to: Time!, $ray: String!) {
@@ -245,7 +251,7 @@ final class Activity {
 	 * requests as Cloudflare's sample stands for.
 	 *
 	 * @param array<int, array<string, mixed>> $events Stored events.
-	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>}
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
 	 */
 	public static function summary( array $events ): array {
 		$stopped = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
@@ -272,7 +278,40 @@ final class Activity {
 			'rules'     => self::top( $rules ),
 			'countries' => self::top( $places ),
 			'latest'    => array_slice( $stopped, 0, 25 ),
+			'repeats'   => array_slice( self::repeats( $stopped ), 0, 25 ),
 		);
+	}
+
+	/**
+	 * The latest blocks with repeats folded together: the same request
+	 * (method, address, country) stopped the same way by the same rule,
+	 * each within GROUP_GAP of the one before. Scanners usually send an
+	 * attack two or three times in a row. Newest first.
+	 *
+	 * @param array<int, array<string, mixed>> $stopped Events that stopped a request.
+	 * @return array<int, array<string, mixed>> The newest event of each group, plus count, rays (newest first) and first (oldest time).
+	 */
+	public static function repeats( array $stopped ): array {
+		usort( $stopped, static fn( $a, $b ) => (int) $b['time'] <=> (int) $a['time'] );
+		$groups = array();
+		$open   = array(); // Key => index of the newest group with that key.
+		foreach ( $stopped as $event ) {
+			$key = implode( "\n", array( $event['method'] ?? '', $event['path'] ?? '', $event['action'] ?? '', $event['rule'] ?? '', $event['source'] ?? '', $event['country'] ?? '' ) );
+			$at  = $open[ $key ] ?? null;
+			if ( null !== $at && $groups[ $at ]['first'] - (int) $event['time'] <= self::GROUP_GAP ) {
+				++$groups[ $at ]['count'];
+				$groups[ $at ]['rays'][] = (string) $event['ray'];
+				$groups[ $at ]['first']  = (int) $event['time'];
+				continue;
+			}
+			$groups[]     = $event + array(
+				'count' => 1,
+				'rays'  => array( (string) $event['ray'] ),
+				'first' => (int) $event['time'],
+			);
+			$open[ $key ] = count( $groups ) - 1;
+		}
+		return $groups;
 	}
 
 	/**

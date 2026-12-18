@@ -291,6 +291,37 @@ class ActivityTest extends TestCase {
 	}
 
 	/**
+	 * Repeats of the same request, blocked the same way within minutes, share a row.
+	 */
+	public function test_repeats() {
+		$at     = static function ( string $ray, int $ago, string $path = '/', string $rule = 'RCE' ): array {
+			$event         = Activity::event( self::row( $path, $rule ) );
+			$event['ray']  = $ray;
+			$event['time'] = time() - $ago;
+			return $event;
+		};
+		$groups = Activity::repeats(
+			array(
+				$at( 'a1', 100 ),
+				$at( 'a3', 160 ),
+				$at( 'x1', 130, '/other' ),
+				$at( 'a2', 120 ),
+				$at( 'r1', 140, '/', 'Other rule' ),
+				$at( 'a4', 160 + 11 * MINUTE_IN_SECONDS ),
+			)
+		);
+
+		$this->assertSame( array( 'a1', 'x1', 'r1', 'a4' ), array_column( $groups, 'ray' ) );
+		$this->assertSame( array( 'a1', 'a2', 'a3' ), $groups[0]['rays'], 'Interleaved repeats still fold, newest first' );
+		$this->assertSame( 3, $groups[0]['count'] );
+		$this->assertSame( time() - 160, $groups[0]['first'] );
+		$this->assertSame( 1, $groups[1]['count'], 'A different address is another row' );
+		$this->assertSame( 1, $groups[2]['count'], 'A different rule is another row' );
+		$this->assertSame( 1, $groups[3]['count'], 'More than ten minutes apart is another row' );
+		$this->assertCount( 4, Activity::summary( array( $at( 'a1', 100 ), $at( 'a2', 120 ), $at( 'x1', 130, '/other' ), $at( 'r1', 140, '/', 'Other rule' ), $at( 'a4', 900 ) ) )['repeats'] );
+	}
+
+	/**
 	 * A lookup searches short windows first and explains what it finds.
 	 */
 	public function test_lookup_ray() {
@@ -495,7 +526,11 @@ class ActivityTest extends TestCase {
 					'challenged' => 2,
 					'total'      => 40123,
 				),
-				'events'  => array( Activity::event( self::row( '/wp-config.php' ) ) ),
+				'events'  => array(
+					Activity::event( self::row( '/wp-config.php' ) ),
+					array( 'ray' => 'aaaa000000000002' ) + Activity::event( self::row( '/wp-config.php' ) ),
+					array( 'ray' => 'aaaa000000000003' ) + Activity::event( self::row( '/wp-config.php' ) ),
+				),
 			)
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -511,6 +546,9 @@ class ActivityTest extends TestCase {
 		$this->assertStringContainsString( '<dialog class="pxol-ray-dialog"', $html );
 		$this->assertStringContainsString( 'class="pxol-ray-link" data-pxol-ray="', $html );
 		$this->assertStringContainsString( 'data-pxol-nonce="', $html );
+		$this->assertStringContainsString( '3 times in a row', $html );
+		$this->assertStringContainsString( 'and 2 more', $html );
+		$this->assertMatchesRegularExpression( '/data-pxol-rays="8f2a1b3c4d5e6f70 aaaa000000000002 aaaa000000000003"/', $html );
 		$this->assertSame( array(), $this->requests, 'A fresh snapshot is not read again' );
 	}
 
