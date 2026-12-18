@@ -19,6 +19,7 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Setup wizard with server detection and recommendations.
 * Optional automatic key management and rotation through the Cloudflare API, every day by default or at an interval you choose.
 * Cloudflare activity: see what Cloudflare blocked on your site and why, and look up the Ray ID from a Cloudflare block page.
+* Cloudflare security checks: HTTPS settings, login protection and Cloudflare's own security findings, in plain words.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
@@ -33,7 +34,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare addresses current. No site data is sent.
 * **Cloudflare trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from Cloudflare's GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare activity page, at most every 15 minutes and when you look up a Ray ID. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database.
+* **Cloudflare API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from Cloudflare's GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare activity page, at most every 15 minutes and when you look up a Ray ID. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, Cloudflare's Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
 
 Cloudflare terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -74,9 +75,10 @@ Yes, with the secret header method. The plugin detects that setting and explains
 = 0.8.0 =
 * **New:** Cloudflare activity (Origin Lock > Cloudflare activity): what Cloudflare blocked or challenged on your site in the last 24 hours and 7 days, sorted into kinds (logins, admin and uploads; probes for private files; known attacks; everything else), with the top addresses, rules and countries and the latest blocks. Read-only, and visitors' IP addresses are never read or stored.
 * **New:** "Why was this blocked?": paste the Ray ID from Cloudflare's block page to see which Cloudflare feature or rule blocked the request, which part of the site it hit, and what to do if it was a mistake.
-* **Changed:** Cloudflare activity needs the API token permission Zone > Analytics > Read, now included in the "Create the token" link. Existing tokens keep working for blocking; the Cloudflare activity page explains how to add the permission.
+* **New:** Cloudflare security checks on the Origin Lock dashboard, read every day: Always Use HTTPS, the oldest TLS version allowed, HSTS, whether a custom security rule protects the WordPress login page, blocks on the WordPress admin or media uploads, and Cloudflare's own Security Insights findings (such as missing SPF or DMARC email records), each in plain words with a link to the right Cloudflare page. Checks show "Needs a look", "Optional", "OK" or "Not checked"; those that need a look count in the menu bubble. Hide a check that does not apply to your site.
+* **Changed:** the new features need extra read-only API token permissions, all now in the "Create the token" link: Zone > Analytics > Read (Cloudflare activity), Zone > Zone WAF > Read and Zone > Security Center Insights > Read (security checks). Existing tokens keep working for blocking; anything a token cannot read is shown as "Not checked", with how to add the permission.
 * New: the dashboard widget shows how many requests Cloudflare blocked in the last 24 hours.
-* New: AI assistants can read Cloudflare activity and look up Ray IDs with the get-cloudflare-activity and lookup-ray-id abilities.
+* New: AI assistants can read Cloudflare activity, look up Ray IDs and read the security checks with the get-cloudflare-activity, lookup-ray-id and get-security-checks abilities. run-checks also re-reads the security checks.
 
 = 0.7.0 =
 * **New:** the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.

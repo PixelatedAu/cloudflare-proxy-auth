@@ -17,6 +17,7 @@ use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Changelog;
@@ -283,6 +284,75 @@ final class View {
 			submit_button( $label, $type, 'submit', false );
 		}
 		echo '</form> ';
+	}
+
+	/**
+	 * Cloudflare security checks: one row per check, the ones that need a
+	 * look first, with hidden checks folded away. Only when connected.
+	 */
+	public static function security_checks_card(): void {
+		if ( ! Connector::connected() ) {
+			return;
+		}
+		$last   = SecurityChecks::last();
+		$checks = SecurityChecks::checks( $last );
+		$shown  = array_filter( $checks, static fn( $c ) => ! $c['hidden'] );
+		$hidden = array_filter( $checks, static fn( $c ) => $c['hidden'] );
+		$badges = array(
+			SecurityChecks::LOOK        => 'pxol-badge-warn',
+			SecurityChecks::OPTIONAL    => 'pxol-badge-info',
+			SecurityChecks::OK          => 'pxol-badge-good',
+			SecurityChecks::NOT_CHECKED => 'pxol-badge-off',
+		);
+		$row    = static function ( array $check, bool $is_hidden ) use ( $badges ): void {
+			echo '<tr><td class="pxol-nowrap"><span class="pxol-badge ' . esc_attr( $badges[ $check['status'] ] ?? 'pxol-badge-off' ) . '">' . esc_html( SecurityChecks::status_label( $check['status'] ) ) . '</span></td>';
+			echo '<td><strong>' . esc_html( $check['title'] ) . '</strong><br>' . esc_html( $check['meaning'] );
+			if ( '' !== $check['link'] ) {
+				echo '<br>' . DashboardLinks::html( $check['link'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
+			} elseif ( 'activity' === $check['page'] ) {
+				echo '<br><a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Open Cloudflare activity', 'pixelated-origin-lock' ) . '</a>';
+			}
+			echo '</td><td class="pxol-nowrap">';
+			if ( SecurityChecks::OK !== $check['status'] ) {
+				self::button(
+					'pxol_check_visibility',
+					$is_hidden ? __( 'Show', 'pixelated-origin-lock' ) : __( 'Hide', 'pixelated-origin-lock' ),
+					'small',
+					array(
+						'pxol_check' => $check['id'],
+						'pxol_hide'  => $is_hidden ? '' : '1',
+					)
+				);
+			}
+			echo '</td></tr>';
+		};
+
+		echo '<div class="pxol-card pxol-wide" id="pxol-security-checks"><h2>' . esc_html__( 'Cloudflare security checks', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'How your Cloudflare settings protect this site, with Cloudflare\'s own findings. Read-only: changes are made in Cloudflare. Hide a check that does not apply to this site.', 'pixelated-origin-lock' ) . '</p>';
+		if ( ! $last ) {
+			echo '<p>' . esc_html__( 'Not checked yet. Choose "Check now" to read your Cloudflare settings.', 'pixelated-origin-lock' ) . '</p>';
+		} elseif ( ! empty( $last['error'] ) ) {
+			self::error_entry( ErrorCatalog::get( (string) $last['error'] ) );
+		} else {
+			echo '<table class="widefat striped pxol-checks"><tbody>';
+			foreach ( $shown as $check ) {
+				$row( $check, false );
+			}
+			echo '</tbody></table>';
+			if ( $hidden ) {
+				/* translators: %d: number of hidden checks */
+				echo '<details class="pxol-details"><summary>' . esc_html( sprintf( _n( 'Hidden checks (%d)', 'Hidden checks (%d)', count( $hidden ), 'pixelated-origin-lock' ), count( $hidden ) ) ) . '</summary><table class="widefat striped pxol-checks"><tbody>';
+				foreach ( $hidden as $check ) {
+					$row( $check, true );
+				}
+				echo '</tbody></table></details>';
+			}
+			/* translators: %s: time since */
+			echo '<p class="description">' . esc_html( sprintf( __( 'Checked %s ago. Checked again every day.', 'pixelated-origin-lock' ), human_time_diff( (int) $last['time'] ) ) ) . '</p>';
+		}
+		echo '<p>';
+		self::check_now_button();
+		echo '</p></div>';
 	}
 
 	/**
@@ -999,7 +1069,7 @@ final class View {
 			echo '<ol class="pxol-steps">';
 			self::step_items(
 				array(
-					__( 'The button opens Cloudflare\'s token form with the name and permissions already filled in (log in first if asked). The last two permissions, Zone Settings Read and Analytics Read, are optional: they let the plugin check Cloudflare\'s SSL/TLS mode and show what Cloudflare blocked.', 'pixelated-origin-lock' ),
+					__( 'The button opens Cloudflare\'s token form with the name and permissions already filled in (log in first if asked). The read permissions after the first two (Zone Settings, Analytics, Zone WAF and Security Center Insights) are optional: they let the plugin check Cloudflare\'s security settings and show what Cloudflare blocked.', 'pixelated-origin-lock' ),
 					__( 'Under Zone Resources, choose "Include", "Specific zone" and this site\'s domain.', 'pixelated-origin-lock' ),
 					__( 'Optional, but safer: under Client IP Address Filtering, allow only your server\'s outgoing address.', 'pixelated-origin-lock' ),
 					__( 'Press "Continue to summary", then "Create Token", and copy the token. Cloudflare shows it only once.', 'pixelated-origin-lock' ),
@@ -1011,7 +1081,7 @@ final class View {
 			self::step_items(
 				array(
 					array( __( 'Open API Tokens in Cloudflare, choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
-					__( 'Permissions: add "Zone / Zone / Read" and "Zone / Transform Rules / Edit", plus (optional) "Zone / Zone Settings / Read" so the plugin can check the SSL/TLS mode and "Zone / Analytics / Read" so it can show what Cloudflare blocked.', 'pixelated-origin-lock' ),
+					__( 'Permissions: add "Zone / Zone / Read" and "Zone / Transform Rules / Edit", plus, optionally, "Read" for Zone Settings, Analytics, Zone WAF and Security Center Insights, so the plugin can check Cloudflare\'s security settings and show what Cloudflare blocked.', 'pixelated-origin-lock' ),
 					__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
 				)
 			);

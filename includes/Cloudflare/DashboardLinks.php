@@ -25,6 +25,10 @@ final class DashboardLinks {
 	public const ORIGIN_CERTS    = 'origin_certs';
 	public const SSL_TLS_CONFIG  = 'ssl_tls_config';
 	public const SECURITY_EVENTS = 'security_events';
+	public const SECURITY        = 'security';
+	public const SECURITY_RULES  = 'security_rules';
+	public const SECURITY_CONFIG = 'security_settings';
+	public const EDGE_CERTS      = 'edge_certificates';
 
 	/**
 	 * All links.
@@ -41,6 +45,10 @@ final class DashboardLinks {
 			self::ORIGIN_CERTS    => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/origin',
 			self::SSL_TLS_CONFIG  => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/configuration',
 			self::SECURITY_EVENTS => 'https://dash.cloudflare.com/?to=/:account/:zone/security/events',
+			self::SECURITY        => 'https://dash.cloudflare.com/?to=/:account/:zone/security',
+			self::SECURITY_RULES  => 'https://dash.cloudflare.com/?to=/:account/:zone/security/security-rules',
+			self::SECURITY_CONFIG => 'https://dash.cloudflare.com/?to=/:account/:zone/security/settings',
+			self::EDGE_CERTS      => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/edge-certificates',
 		);
 		/**
 		 * Filters the Cloudflare dashboard links used in instructions.
@@ -70,6 +78,8 @@ final class DashboardLinks {
 	 * zone's rules (confirmed in the dashboard). Zone > Zone Settings > Read
 	 * (zone_settings) is optional: it lets the plugin read the SSL/TLS mode.
 	 * Zone > Analytics > Read (analytics) is optional too: Cloudflare activity.
+	 * So are Zone > Zone WAF > Read (zone_waf) and Zone > Security Center
+	 * Insights > Read (zone_security_center_insights): the security checks.
 	 *
 	 * @param string $site Site hostname, used in the token name.
 	 */
@@ -89,6 +99,14 @@ final class DashboardLinks {
 			),
 			array(
 				'key'  => 'analytics',
+				'type' => 'read',
+			),
+			array(
+				'key'  => 'zone_waf',
+				'type' => 'read',
+			),
+			array(
+				'key'  => 'zone_security_center_insights',
 				'type' => 'read',
 			),
 		);
@@ -123,6 +141,10 @@ final class DashboardLinks {
 			self::ORIGIN_CERTS    => __( 'Create an Origin Certificate in Cloudflare', 'pixelated-origin-lock' ),
 			self::SSL_TLS_CONFIG  => __( 'Open the SSL/TLS encryption mode in Cloudflare', 'pixelated-origin-lock' ),
 			self::SECURITY_EVENTS => __( 'Open Security Events in Cloudflare', 'pixelated-origin-lock' ),
+			self::SECURITY        => __( 'Open Security in Cloudflare', 'pixelated-origin-lock' ),
+			self::SECURITY_RULES  => __( 'Open Security rules in Cloudflare', 'pixelated-origin-lock' ),
+			self::SECURITY_CONFIG => __( 'Open Security settings in Cloudflare', 'pixelated-origin-lock' ),
+			self::EDGE_CERTS      => __( 'Open Edge Certificates in Cloudflare', 'pixelated-origin-lock' ),
 		);
 		return $labels[ $key ] ?? __( 'Open in Cloudflare', 'pixelated-origin-lock' );
 	}

@@ -63,6 +63,7 @@ final class Actions {
 		'pxol_auto_updates'     => 'auto_updates',
 		'pxol_htaccess_debug'   => 'htaccess_debug',
 		'pxol_refresh_activity' => 'refresh_activity',
+		'pxol_check_visibility' => 'check_visibility',
 	);
 
 	/**
@@ -127,6 +128,16 @@ final class Actions {
 		}
 		wp_safe_redirect( $redirect );
 		exit;
+	}
+
+	/**
+	 * Hide a security check that does not apply to this site, or show it again.
+	 */
+	private static function check_visibility(): void {
+		$id   = isset( $_POST['pxol_check'] ) ? sanitize_key( wp_unslash( $_POST['pxol_check'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in dispatch().
+		$hide = ! empty( $_POST['pxol_hide'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in dispatch().
+		\Pixelated\OriginLock\Cloudflare\SecurityChecks::set_hidden( $id, $hide );
+		Notices::flash( 'success', $hide ? __( 'The check is hidden. You can show it again under "Hidden checks".', 'pixelated-origin-lock' ) : __( 'The check is shown again.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -315,6 +326,7 @@ final class Actions {
 			)
 		);
 		\Pixelated\OriginLock\Cloudflare\SslMode::check();
+		\Pixelated\OriginLock\Cloudflare\SecurityChecks::refresh();
 		if ( array_filter( $checks, static fn( $check ) => 'fail' === $check['status'] ) ) {
 			Notices::flash( 'warning', __( 'The connection check found a problem. The results are shown under "Connection check".', 'pixelated-origin-lock' ) );
 			return;

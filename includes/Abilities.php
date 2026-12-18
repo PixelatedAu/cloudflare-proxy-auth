@@ -18,6 +18,7 @@ use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
@@ -39,6 +40,7 @@ final class Abilities {
 	public const HTACCESS_DEBUG = 'pixelated-origin-lock/set-htaccess-debug';
 	public const GET_ACTIVITY   = 'pixelated-origin-lock/get-cloudflare-activity';
 	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
+	public const GET_CHECKS     = 'pixelated-origin-lock/get-security-checks';
 
 	/**
 	 * Hook in, only where WordPress has the Abilities API.
@@ -98,7 +100,7 @@ final class Abilities {
 			self::RUN_CHECKS,
 			array(
 				'label'            => __( 'Run Origin Lock checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'Checks the certificate this server presents and reads Cloudflare\'s SSL/TLS mode again (as "Check now" does), then returns the same status as get-status. Changes nothing but the stored check results.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Checks the certificate this server presents and reads Cloudflare\'s SSL/TLS mode and security settings again (as "Check now" does; get-security-checks then shows the security results), then returns the same status as get-status. Changes nothing but the stored check results.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'run_checks' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -293,6 +295,45 @@ final class Abilities {
 						'part'    => array( 'type' => 'string' ),
 						'country' => array( 'type' => 'string' ),
 						'rule'    => array( 'type' => 'string' ),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::GET_CHECKS,
+			array(
+				'label'            => __( 'Get Cloudflare security checks', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the domain\'s Cloudflare settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and Cloudflare\'s own Security Insights findings. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'security_checks' ),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'checked' => array(
+							'type'   => array( 'string', 'null' ),
+							'format' => 'date-time',
+						),
+						'checks'  => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'id'      => array( 'type' => 'string' ),
+									'status'  => array(
+										'type' => 'string',
+										'enum' => array( SecurityChecks::LOOK, SecurityChecks::OPTIONAL, SecurityChecks::OK, SecurityChecks::NOT_CHECKED ),
+									),
+									'title'   => array( 'type' => 'string' ),
+									'meaning' => array( 'type' => 'string' ),
+									'hidden'  => array( 'type' => 'boolean' ),
+								),
+							),
+						),
 					),
 				),
 				'annotations'      => array(
@@ -509,6 +550,7 @@ final class Abilities {
 			static function () {
 				OriginCertificate::check();
 				SslMode::check();
+				SecurityChecks::refresh();
 				return self::status();
 			}
 		);
@@ -547,6 +589,28 @@ final class Abilities {
 		return array(
 			'total'   => (int) $result['total'],
 			'entries' => $entries,
+		);
+	}
+
+	/**
+	 * Cloudflare security checks from the last check.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function security_checks(): array {
+		$last = SecurityChecks::last();
+		return array(
+			'checked' => $last ? gmdate( 'c', (int) $last['time'] ) : null,
+			'checks'  => array_map(
+				static fn( $c ) => array(
+					'id'      => $c['id'],
+					'status'  => $c['status'],
+					'title'   => $c['title'],
+					'meaning' => $c['meaning'],
+					'hidden'  => $c['hidden'],
+				),
+				SecurityChecks::checks( $last )
+			),
 		);
 	}
 
