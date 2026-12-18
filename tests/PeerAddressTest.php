@@ -14,7 +14,9 @@ use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Configurator;
 use Pixelated\OriginLock\Guard;
+use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Probe;
 use Pixelated\OriginLock\Settings;
 use Pixelated\OriginLock\Support\Store;
@@ -180,5 +182,39 @@ class PeerAddressTest extends TestCase {
 		$block    = Configurator::block( $settings );
 		$this->assertSame( Configurator::block( array_merge( $settings, array( 'method' => Settings::METHOD_KEY ) ) ), $block, 'Both: .htaccess checks the key only' );
 		$this->assertStringNotContainsString( 'Require ip', $block );
+	}
+
+	/**
+	 * "Require all granted" elsewhere in .htaccess is only a problem while
+	 * the plugin's block holds "Require ip" rules: not when .htaccess checks
+	 * the key and WordPress checks the IP address.
+	 */
+	public function test_conflict_warning_only_with_require_rules() {
+		file_put_contents( Htaccess::path(), "<Files x>\nRequire all granted\n</Files>\n" );
+		Settings::update(
+			array(
+				'mode'   => Settings::MODE_ENFORCE,
+				'layer'  => Settings::LAYER_HTACCESS,
+				'method' => Settings::METHOD_BOTH,
+			)
+		);
+		Store::set( Detector::OPTION, array( 'ip_rewrite' => false ) );
+		Configurator::check_conflicts();
+		$this->assertArrayHasKey( 'htaccess_conflicting_require', Notices::all(), 'Require ip rules in .htaccess: warned' );
+
+		Store::set(
+			Detector::OPTION,
+			array(
+				'ip_rewrite' => true,
+				'peer_var'   => 'PROXY_REMOTE_ADDR',
+			)
+		);
+		Configurator::check_conflicts();
+		$this->assertArrayNotHasKey( 'htaccess_conflicting_require', Notices::all(), 'IP check in WordPress only: no warning, old one removed' );
+
+		Store::set( Detector::OPTION, array( 'ip_rewrite' => false ) );
+		Settings::update( array( 'layer' => Settings::LAYER_PHP ) );
+		Configurator::check_conflicts();
+		$this->assertArrayNotHasKey( 'htaccess_conflicting_require', Notices::all(), 'WordPress layer: no warning' );
 	}
 }
