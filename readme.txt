@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.4
+Stable tag: 0.8.5
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,10 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.8.5 =
+* **Fix:** the warning "Another rule in .htaccess may cancel the IP restriction" no longer appears when the IP check runs in WordPress (both checks on LiteSpeed with "Use Client IP in Header"). There, .htaccess checks only the secret header, which that rule cannot cancel. A warning already showing clears by itself within an hour.
+* Fix: the option explanations no longer say the Cloudflare® IP check cannot work with LiteSpeed's "Use Client IP in Header": since 0.8.4 it works there, done in WordPress.
 
 = 0.8.4 =
 * **New:** on servers that put the visitor's address in place of the Cloudflare® address (such as LiteSpeed's "Use Client IP in Header"), the Cloudflare® IP check works again where the server still provides the original address to WordPress (PROXY_REMOTE_ADDR), so you can use both checks. Run the checks again on the Origin Lock dashboard ("Check now") to turn this on. With the .htaccess layer, .htaccess checks the secret header and WordPress checks both.
