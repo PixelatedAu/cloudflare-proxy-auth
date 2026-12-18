@@ -68,11 +68,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
-Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
+Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
 
 = 0.8.4 =
+* **New:** on servers that put the visitor's address in place of the Cloudflare® address (such as LiteSpeed's "Use Client IP in Header"), the Cloudflare® IP check works again where the server still provides the original address to WordPress (PROXY_REMOTE_ADDR), so you can use both checks. Run the checks again on the Origin Lock dashboard ("Check now") to turn this on. With the .htaccess layer, .htaccess checks the secret header and WordPress checks both.
+* Security: on those servers, requests from the server itself and from your server addresses are now recognised by the connection's real address, not by the visitor address the server substituted, which a visitor-IP header could fake when the server trusts it from anyone.
 * **New:** the WordPress dashboard widget shows a column chart of blocked requests over the last 14 days: what Cloudflare® blocked and what Origin Lock blocked itself. Hover over a day for its numbers. Cloudflare® numbers fill in over the days after updating, because the plugin reads a week at a time.
 * **Changed:** once Origin Lock is set up, the Setup Wizard leaves the menu. Run it again with "Run the Setup Wizard Again" at the top of Origin Lock > Settings.
 * Changed: Cloudflare® and its product names carry their trademark marks (Cloudflare®, Ray ID™, API Shield®, Cloudflare Tunnel™).

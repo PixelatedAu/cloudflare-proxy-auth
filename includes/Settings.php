@@ -72,6 +72,7 @@ final class Settings {
 			'cf_zone_id'           => '',
 			'cf_zone_name'         => '',
 			'cf_account_id'        => '',
+			'peer_var'             => '',
 			'cf_rule_hosts'        => array(),
 			'ip_auto_refresh'      => true,
 			'log_level'            => Logger::INFO,
@@ -168,6 +169,7 @@ final class Settings {
 
 		$account_id           = strtolower( (string) ( $input['cf_account_id'] ?? '' ) );
 		$out['cf_account_id'] = preg_match( '/^[a-f0-9]{32}$/', $account_id ) ? $account_id : '';
+		$out['peer_var']      = self::choice( $input['peer_var'] ?? null, \Pixelated\OriginLock\Probe::PEER_VARS, '' );
 		$out['cf_zone_name']  = self::sanitize_host( (string) ( $input['cf_zone_name'] ?? '' ) );
 		$out['cf_rule_hosts'] = array_values(
 			array_unique(

@@ -31,7 +31,9 @@ final class Guard {
 	 * @return array{allow: bool, reason: string, slot: string, remote: string}
 	 */
 	public static function evaluate( array $server, array $settings, callable $key_match, callable $is_cf_ip ): array {
-		$remote = IpUtils::normalize( (string) ( $server['REMOTE_ADDR'] ?? '' ) ) ?? '';
+		// The connection's own address: where the server put the visitor's address in
+		// REMOTE_ADDR, the confirmed peer variable still holds Cloudflare's.
+		$remote = Probe::connecting_address( $server, (string) ( $settings['peer_var'] ?? '' ) );
 		$result = array(
 			'allow'  => false,
 			'reason' => '',
@@ -61,7 +63,9 @@ final class Guard {
 		$method = (string) $settings['method'];
 		if ( Settings::uses_ip( $method ) ) {
 			if ( '' === $remote || ! $is_cf_ip( $remote ) ) {
-				return array_merge( $result, array( 'reason' => 'not_cloudflare_ip' ) );
+				$peer_var = (string) ( $settings['peer_var'] ?? '' );
+				$missing  = '' !== $peer_var && '' === (string) ( $server[ $peer_var ] ?? '' ) && ! empty( $server['HTTP_CF_RAY'] );
+				return array_merge( $result, array( 'reason' => $missing ? 'peer_address_missing' : 'not_cloudflare_ip' ) );
 			}
 			if ( ! Settings::uses_key( $method ) ) {
 				return array_merge(
@@ -160,9 +164,10 @@ final class Guard {
 	 */
 	public static function reason_label( string $reason ): string {
 		$labels = array(
-			'missing_key'       => 'no secret header',
-			'invalid_key'       => 'wrong secret header',
-			'not_cloudflare_ip' => 'not a Cloudflare® address',
+			'missing_key'          => 'no secret header',
+			'invalid_key'          => 'wrong secret header',
+			'not_cloudflare_ip'    => 'not a Cloudflare® address',
+			'peer_address_missing' => 'the web server no longer provides the connection address the IP check uses; run the connection checks again',
 		);
 		return $labels[ $reason ] ?? $reason;
 	}

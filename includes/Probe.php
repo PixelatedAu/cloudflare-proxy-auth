@@ -28,6 +28,31 @@ final class Probe {
 	public const QUERY_VAR = 'pxol_probe';
 
 	/**
+	 * Server variables that some web servers fill with the address of the
+	 * connection itself when they replace REMOTE_ADDR with the visitor's
+	 * (LiteSpeed's "Use Client IP in Header" sets PROXY_REMOTE_ADDR). A
+	 * visitor cannot set these: request headers only reach $_SERVER as HTTP_*.
+	 */
+	public const PEER_VARS = array( 'PROXY_REMOTE_ADDR' );
+
+	/**
+	 * The address the request's connection came from: the confirmed peer
+	 * variable when the server provides it, otherwise REMOTE_ADDR.
+	 *
+	 * @param array<string, mixed> $server   $_SERVER.
+	 * @param string               $peer_var Confirmed peer variable, or ''.
+	 */
+	public static function connecting_address( array $server, string $peer_var ): string {
+		if ( '' !== $peer_var && in_array( $peer_var, self::PEER_VARS, true ) ) {
+			$peer = IpUtils::normalize( (string) ( $server[ $peer_var ] ?? '' ) );
+			if ( null !== $peer ) {
+				return $peer;
+			}
+		}
+		return IpUtils::normalize( (string) ( $server['REMOTE_ADDR'] ?? '' ) ) ?? '';
+	}
+
+	/**
 	 * Describe a request: where it came from and whether it carried the key.
 	 *
 	 * @param array<string, mixed> $server $_SERVER.
@@ -48,6 +73,18 @@ final class Probe {
 		// present but the connecting address is not one of Cloudflare's.
 		$rewritten = $has_cf_mark && ! $remote_cf && '' !== $remote && ! IpUtils::is_loopback( $remote );
 
+		// Where the server keeps the connection's own address, it must be one of Cloudflare's.
+		$peer_var = '';
+		$peer     = '';
+		foreach ( self::PEER_VARS as $name ) {
+			$value = IpUtils::normalize( (string) ( $server[ $name ] ?? '' ) );
+			if ( null !== $value && IpRanges::contains( $value ) ) {
+				$peer_var = $name;
+				$peer     = $value;
+				break;
+			}
+		}
+
 		return array(
 			'remote_addr'       => IpUtils::normalize( $remote ) ?? '',
 			'remote_is_cf'      => $remote_cf,
@@ -56,6 +93,8 @@ final class Probe {
 			'via_cloudflare'    => $via_cf,
 			'ip_rewritten'      => $rewritten,
 			'rewrite_confirmed' => $rewritten && '' !== $cf_client && IpUtils::normalize( $cf_client ) === IpUtils::normalize( $remote ),
+			'peer_var'          => $peer_var,
+			'peer_addr'         => $peer,
 			'header_present'    => '' !== $presented,
 			'key_slot'          => KeyManager::match( $presented ),
 			'server_software'   => substr( (string) ( $server['SERVER_SOFTWARE'] ?? '' ), 0, 100 ),

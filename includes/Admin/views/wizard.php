@@ -88,6 +88,8 @@ switch ( $pxol_step ) {
 		} elseif ( Settings::uses_ip( (string) $pxol_settings['method'] ) && ! Environment::supports_htaccess_require( $pxol_server ) ) {
 			/* translators: %s: web server name */
 			$pxol_disabled = sprintf( __( 'Not available with the IP method: %s cannot use "Require ip" rules in .htaccess.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
+		} elseif ( Settings::METHOD_IP === (string) $pxol_settings['method'] && \Pixelated\OriginLock\Cloudflare\Detector::ip_check_in_wordpress_only() ) {
+			$pxol_disabled = __( 'Not available with the IP method on its own: your server replaces the Cloudflare® address before .htaccess runs. Choose both checks to use .htaccess.', 'pixelated-origin-lock' );
 		}
 		$pxol_selected = Wizard::selected( 'layer', '' === $pxol_disabled ? array( Settings::LAYER_HTACCESS, Settings::LAYER_PHP ) : array( Settings::LAYER_PHP ) );
 		$pxol_nav( 'layer', array( 'layer' ) );

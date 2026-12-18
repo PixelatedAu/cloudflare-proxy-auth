@@ -698,12 +698,16 @@ final class View {
 			'pxol-rewrite-help',
 			__( 'This is a web server setting. It is normally set by your hosting company, and can only be changed by someone with administrator access to the web server, such as your host or a systems administrator.', 'pixelated-origin-lock' )
 		);
+		$kept = '' !== (string) ( $detection['peer_var'] ?? '' )
+			/* translators: %s: server variable name, e.g. PROXY_REMOTE_ADDR */
+			? '<br><span class="pxol-small">' . esc_html( sprintf( __( 'The Cloudflare® address is still available to WordPress (%s), so the IP check works in WordPress.', 'pixelated-origin-lock' ), (string) $detection['peer_var'] ) ) . '</span>'
+			: '';
 		if ( 'litespeed' === ( $detection['rewrite_by'] ?? '' ) ) {
 			/* translators: %s: help icon */
-			return new Html( sprintf( esc_html__( 'Yes, by LiteSpeed\'s "Use Client IP in Header" %s setting', 'pixelated-origin-lock' ), $help ) );
+			return new Html( sprintf( esc_html__( 'Yes, by LiteSpeed\'s "Use Client IP in Header" %s setting', 'pixelated-origin-lock' ), $help ) . $kept );
 		}
 		/* translators: 1: what rewrites the address, 2: help icon */
-		return new Html( sprintf( esc_html__( 'Yes, by %1$s %2$s', 'pixelated-origin-lock' ), esc_html( (string) $detection['rewrite_via'] ), $help ) );
+		return new Html( sprintf( esc_html__( 'Yes, by %1$s %2$s', 'pixelated-origin-lock' ), esc_html( (string) $detection['rewrite_via'] ), $help ) . $kept );
 	}
 
 	/**
