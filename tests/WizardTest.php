@@ -9,6 +9,7 @@
 
 namespace Pixelated\OriginLock\Tests;
 
+use Pixelated\OriginLock\Admin\Admin;
 use Pixelated\OriginLock\Admin\Wizard;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
@@ -77,5 +78,44 @@ class WizardTest extends TestCase {
 		$this->assertStringContainsString( 'target="_blank"', DashboardLinks::html( DashboardLinks::API_TOKENS ) );
 		$this->assertSame( DashboardLinks::API_TOKENS, ErrorCatalog::get( 'cf_token_invalid' )['link'] );
 		$this->assertSame( '', ErrorCatalog::get( 'no_egress' )['link'] );
+	}
+
+	/**
+	 * Once set up, the wizard leaves the menu and is offered on Settings instead.
+	 */
+	public function test_wizard_reached_from_settings_once_set_up() {
+		global $submenu, $plugin_page;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$menu_slugs    = static function (): array {
+			global $submenu;
+			$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fresh menu for the test.
+			Admin::menu();
+			return array_column( $submenu[ Admin::PAGE_DASHBOARD ] ?? array(), 2 );
+		};
+		$settings_page = static function (): string {
+			ob_start();
+			Admin::render_settings();
+			return (string) ob_get_clean();
+		};
+
+		$this->assertFalse( Admin::configured() );
+		$this->assertContains( Admin::PAGE_WIZARD, $menu_slugs() );
+		$this->assertStringNotContainsString( 'Run the Setup Wizard Again', $settings_page() );
+
+		Settings::update( array( 'wizard_completed' => true ) );
+		$this->assertTrue( Admin::configured() );
+		$this->assertNotContains( Admin::PAGE_WIZARD, $menu_slugs() );
+		$this->assertContains( Admin::PAGE_SETTINGS, $menu_slugs() );
+		$this->assertSame( Admin::PAGE_WIZARD, array_column( $submenu[''] ?? array(), 2 )[0] ?? '', 'Still registered, without a menu item' );
+		$html = $settings_page();
+		$this->assertStringContainsString( 'Run the Setup Wizard Again', $html );
+		$this->assertLessThan( strpos( $html, 'nav-tab-wrapper' ), strpos( $html, 'Run the Setup Wizard Again' ), 'Above the tabs' );
+
+		$plugin_page = Admin::PAGE_WIZARD; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates the wizard screen.
+		$this->assertSame( Admin::PAGE_SETTINGS, Admin::wizard_menu_item( null ) );
+		$this->assertSame( Admin::PAGE_DASHBOARD, Admin::wizard_parent( 'admin.php' ) );
+		$plugin_page = Admin::PAGE_LOGS; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Another screen.
+		$this->assertSame( 'x', Admin::wizard_menu_item( 'x' ) );
+		$plugin_page = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset.
 	}
 }

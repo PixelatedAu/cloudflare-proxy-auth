@@ -222,6 +222,25 @@ final class Logger {
 	}
 
 	/**
+	 * Entries in a channel per hour since a time, for charts.
+	 *
+	 * @param string $channel Channel.
+	 * @param int    $since   Unix time.
+	 * @return array<int, int> Hour start (Unix time) => entries.
+	 */
+	public static function hourly_counts( string $channel, int $since ): array {
+		global $wpdb;
+		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT DATE_FORMAT(created_at, '%%Y-%%m-%%d %%H:00:00') AS hour, COUNT(*) AS entries FROM {$table} WHERE channel = %s AND created_at >= %s GROUP BY hour", $channel, gmdate( 'Y-m-d H:i:s', $since ) ) );
+		$hours = array();
+		foreach ( (array) $rows as $row ) {
+			$hours[ (int) strtotime( $row->hour . ' UTC' ) ] = (int) $row->entries;
+		}
+		return $hours;
+	}
+
+	/**
 	 * Query entries for the log viewer.
 	 *
 	 * @param array<string, mixed> $args level, channel, search, per_page, page.

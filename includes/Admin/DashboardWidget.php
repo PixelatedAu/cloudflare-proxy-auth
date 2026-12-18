@@ -148,6 +148,7 @@ final class DashboardWidget {
 			echo '<tr><th>' . esc_html( $name ) . '</th><td>' . esc_html( (string) $value ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
+		BlocksChart::render();
 		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
 	}
 
@@ -155,6 +156,6 @@ final class DashboardWidget {
 	 * A few styles (the plugin's stylesheet only loads on its own pages).
 	 */
 	private static function styles(): void {
-		echo '<style>.pxol-widget-head{font-size:15px;display:flex;align-items:center;gap:6px;margin-top:4px}.pxol-widget-head .dashicons{font-size:26px;width:26px;height:26px}.pxol-widget-head.is-ok .dashicons{color:#008a20}.pxol-widget-head.is-bad .dashicons{color:#d63638}.pxol-widget table th{width:45%;font-weight:600}.pxol-widget-problems li{display:flex;gap:4px}.pxol-widget-problems .dashicons{color:#dba617}</style>';
+		echo '<style>.pxol-widget-head{font-size:15px;display:flex;align-items:center;gap:6px;margin-top:4px}.pxol-widget-head .dashicons{font-size:26px;width:26px;height:26px}.pxol-widget-head.is-ok .dashicons{color:#008a20}.pxol-widget-head.is-bad .dashicons{color:#d63638}.pxol-widget table th{width:45%;font-weight:600}.pxol-widget-problems li{display:flex;gap:4px}.pxol-widget-problems .dashicons{color:#dba617}' . BlocksChart::styles() . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed CSS.
 	}
 }

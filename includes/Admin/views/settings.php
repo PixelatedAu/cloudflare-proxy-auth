@@ -27,6 +27,9 @@ $pxol_server    = Environment::server();
 ?>
 <h1><?php esc_html_e( 'Origin Lock settings', 'pixelated-origin-lock' ); ?></h1>
 <p><?php esc_html_e( 'Changes to the method, blocking location or server addresses are tested and re-applied straight away while protection is on. If a change would block visitors, it is undone and you will see why.', 'pixelated-origin-lock' ); ?></p>
+<?php if ( Admin::configured() ) : ?>
+	<p class="pxol-wizard-again"><a class="button" href="<?php echo esc_url( Admin::url( Admin::PAGE_WIZARD ) ); ?>"><?php esc_html_e( 'Run the Setup Wizard Again', 'pixelated-origin-lock' ); ?></a></p>
+<?php endif; ?>
 
 <?php
 $pxol_tabs = array(

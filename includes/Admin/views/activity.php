@@ -253,7 +253,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 		echo esc_html( $pxol_note . ' ' . sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) ) );
 		?>
 	</p>
-	<p>
+	<p class="pxol-action-row">
 		<?php View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) ); ?>
 		<?php echo DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Security Events in Cloudflare', 'pixelated-origin-lock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html(). ?>
 	</p>

@@ -113,11 +113,20 @@ class ActivityTest extends TestCase {
 						),
 					),
 					'events' => array( self::row( '/wp-config.php.bak' ) ),
+					'hours'  => array(
+						array(
+							'count'      => 7,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
 				)
 			)
 		);
 
 		$snapshot = Activity::refresh();
+		$this->assertSame( array( 7 ), array_values( $snapshot['hours'] ) );
+		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['since'] );
+		$this->assertStringContainsString( 'securityAction: \\"block\\"', end( $this->requests )['args']['body'] );
 
 		$this->assertSame( '', $snapshot['error'] );
 		$this->assertSame(
@@ -319,6 +328,45 @@ class ActivityTest extends TestCase {
 		$this->assertSame( 1, $groups[2]['count'], 'A different rule is another row' );
 		$this->assertSame( 1, $groups[3]['count'], 'More than ten minutes apart is another row' );
 		$this->assertCount( 4, Activity::summary( array( $at( 'a1', 100 ), $at( 'a2', 120 ), $at( 'x1', 130, '/other' ), $at( 'r1', 140, '/', 'Other rule' ), $at( 'a4', 900 ) ) )['repeats'] );
+	}
+
+	/**
+	 * Hourly block counts build up a history: re-read hours keep the larger
+	 * count, old hours drop off, and days are the site's own calendar days.
+	 */
+	public function test_hour_history_and_days() {
+		$now   = time();
+		$hour  = $now - $now % HOUR_IN_SECONDS;
+		$row   = static fn( int $time, int $count ) => array(
+			'count'      => $count,
+			'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\TH:i:s\Z', $time ) ),
+		);
+		$hours = Activity::merge_hours(
+			array(
+				$hour - 20 * DAY_IN_SECONDS => 9,
+				$hour - DAY_IN_SECONDS      => 5,
+			),
+			array( $row( $hour - DAY_IN_SECONDS, 3 ), $row( $hour, 4 ), array( 'junk' ) ),
+			$now
+		);
+		$this->assertSame(
+			array(
+				$hour - DAY_IN_SECONDS => 5,
+				$hour                  => 4,
+			),
+			$hours
+		);
+
+		update_option( 'timezone_string', 'Australia/Sydney' );
+		$days = Activity::by_day( $hours, $now - 3 * DAY_IN_SECONDS, 14 );
+		$this->assertCount( 14, $days );
+		$this->assertSame( wp_date( 'Y-m-d', $now ), array_key_last( $days ) );
+		$this->assertSame( 4, $days[ wp_date( 'Y-m-d', $hour ) ] );
+		$this->assertNull( reset( $days ), 'Before the history began: unknown, not zero' );
+		$this->assertSame( 9, array_sum( array_filter( $days ) ) );
+		update_option( 'timezone_string', '' );
+
+		$this->assertNull( Activity::daily_blocks(), 'No snapshot yet' );
 	}
 
 	/**

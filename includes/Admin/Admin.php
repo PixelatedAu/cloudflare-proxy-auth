@@ -54,6 +54,8 @@ final class Admin {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_filter( 'parent_file', array( self::class, 'wizard_parent' ) );
+		add_filter( 'submenu_file', array( self::class, 'wizard_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
 		add_filter( 'admin_footer_text', array( self::class, 'footer_text' ) );
@@ -85,7 +87,9 @@ final class Admin {
 			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
 		);
 		foreach ( $pages as $slug => $page ) {
-			add_submenu_page( self::PAGE_DASHBOARD, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
+			// Once set up, the wizard is reached from Settings only: registered without a parent, it has no menu item.
+			$parent = self::PAGE_WIZARD === $slug && self::configured() ? '' : self::PAGE_DASHBOARD;
+			add_submenu_page( $parent, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
 		}
 		self::add_count_bubble();
 	}
@@ -101,6 +105,45 @@ final class Admin {
 	}
 
 	/**
+	 * Whether the plugin has been set up: the wizard was finished, or
+	 * protection was turned on without it. Until then the dashboard invites
+	 * people to the wizard and the menu lists it; afterwards it is reached
+	 * from Settings ("Run the Setup Wizard again").
+	 */
+	public static function configured(): bool {
+		return (bool) Settings::get( 'wizard_completed' ) || Settings::MODE_OFF !== Settings::get( 'mode' );
+	}
+
+	/**
+	 * Keep Origin Lock > Settings highlighted in the menu while the wizard,
+	 * which has no menu item once set up, is open.
+	 *
+	 * @param string|mixed $submenu_file The current submenu item.
+	 * @return string|mixed
+	 */
+	public static function wizard_menu_item( $submenu_file ) {
+		global $plugin_page;
+		if ( self::PAGE_WIZARD === $plugin_page && self::configured() ) {
+			return self::PAGE_SETTINGS;
+		}
+		return $submenu_file;
+	}
+
+	/**
+	 * The parent menu for the wizard once it has no menu item.
+	 *
+	 * @param string|mixed $parent_file The current parent menu.
+	 * @return string|mixed
+	 */
+	public static function wizard_parent( $parent_file ) {
+		global $plugin_page;
+		if ( self::PAGE_WIZARD === $plugin_page && self::configured() ) {
+			return self::PAGE_DASHBOARD;
+		}
+		return $parent_file;
+	}
+
+	/**
 	 * The messages at the top of the Origin Lock dashboard, in order: the
 	 * "not set up yet" prompt, the emergency switch, then the notices. The
 	 * dashboard shows exactly these and the menu bubble counts them (all
@@ -110,7 +153,7 @@ final class Admin {
 	 */
 	public static function top_messages(): array {
 		$messages = array();
-		if ( ! Settings::get( 'wizard_completed' ) && Settings::MODE_OFF === Settings::get( 'mode' ) ) {
+		if ( ! self::configured() ) {
 			$messages[] = 'setup';
 		}
 		if ( Guard::bypassed() ) {
@@ -241,8 +284,8 @@ final class Admin {
 			// People who cannot manage the plugin cannot deactivate it either (see Access::protect_plugin()).
 			return PluginsScreen::managed_by_links( $links );
 		}
-		$label = Settings::get( 'wizard_completed' ) ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
-		$page  = Settings::get( 'wizard_completed' ) ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;
+		$label = self::configured() ? __( 'Dashboard', 'pixelated-origin-lock' ) : __( 'Set up', 'pixelated-origin-lock' );
+		$page  = self::configured() ? self::PAGE_DASHBOARD : self::PAGE_WIZARD;
 		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=' . $page ) ) . '">' . esc_html( $label ) . '</a>' );
 		return $links;
 	}
