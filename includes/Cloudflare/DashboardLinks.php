@@ -44,7 +44,7 @@ final class DashboardLinks {
 			self::SSL_TLS         => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls',
 			self::ORIGIN_CERTS    => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/origin',
 			self::SSL_TLS_CONFIG  => 'https://dash.cloudflare.com/?to=/:account/:zone/ssl-tls/configuration',
-			self::SECURITY_EVENTS => 'https://dash.cloudflare.com/?to=/:account/:zone/security/events',
+			self::SECURITY_EVENTS => 'https://dash.cloudflare.com/?to=/:account/:zone/security/analytics/events',
 			self::SECURITY        => 'https://dash.cloudflare.com/?to=/:account/:zone/security',
 			self::SECURITY_RULES  => 'https://dash.cloudflare.com/?to=/:account/:zone/security/security-rules',
 			self::SECURITY_CONFIG => 'https://dash.cloudflare.com/?to=/:account/:zone/security/settings',
@@ -65,6 +65,30 @@ final class DashboardLinks {
 	 */
 	public static function url( string $key ): string {
 		return (string) ( self::all()[ $key ] ?? '' );
+	}
+
+	/**
+	 * One request in Cloudflare's Security Events, filtered by its Ray ID
+	 * (the dashboard's own ray-id filter). Needs the account ID and domain
+	 * name; without them, Security Events itself.
+	 *
+	 * @param string $ray Ray ID (16 hex characters).
+	 */
+	public static function event_url( string $ray ): string {
+		$account = Connector::account_id();
+		$zone    = (string) \Pixelated\OriginLock\Settings::get( 'cf_zone_name' );
+		$ray     = strtolower( $ray );
+		if ( '' === $account || '' === $zone || ! preg_match( '/^[a-f0-9]{16}$/', $ray ) ) {
+			return self::url( self::SECURITY_EVENTS );
+		}
+		$url = 'https://dash.cloudflare.com/' . rawurlencode( $account ) . '/' . rawurlencode( $zone ) . '/security/analytics/events?ray-id=' . rawurlencode( $ray );
+		/**
+		 * Filters the direct link to one request in Cloudflare's Security Events.
+		 *
+		 * @param string $url Link.
+		 * @param string $ray Ray ID.
+		 */
+		return (string) apply_filters( 'pxol_cloudflare_event_url', $url, $ray );
 	}
 
 	/**

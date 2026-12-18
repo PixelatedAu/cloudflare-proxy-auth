@@ -11,7 +11,9 @@ namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\AutoUpdates;
+use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
+use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\Detector;
@@ -23,6 +25,7 @@ use Pixelated\OriginLock\Cloudflare\TokenPermissions;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Changelog;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
+use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\HtaccessDebug;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Notices;
@@ -466,6 +469,47 @@ final class View {
 		echo '<p>';
 		self::button( 'pxol_check_permissions', __( 'Check permissions', 'pixelated-origin-lock' ), $missing ? 'primary' : 'secondary', array(), false, 'update' );
 		echo '</p></div>';
+	}
+
+	/**
+	 * What a Ray ID lookup found, in plain words: on the Cloudflare activity
+	 * page, and in its pop-up (Actions::lookup_ray_ajax()).
+	 *
+	 * @param string $input Ray ID as typed or pasted.
+	 */
+	public static function ray_result( string $input ): void {
+		try {
+			$lookup  = Activity::lookup_ray( $input );
+			$verdict = Activity::explain( $lookup );
+		} catch ( OriginLockException $e ) {
+			self::error_entry( ErrorCatalog::get( $e->error_code(), $e->context() ) );
+			return;
+		}
+		echo '<div class="pxol-ray-result">';
+		echo '<p class="pxol-ray-headline"><strong>' . esc_html( $verdict['headline'] ) . '</strong></p>';
+		if ( $lookup['found'] ) {
+			$when  = $verdict['when'] ? wp_date( get_option( 'date_format' ) . ' H:i', $verdict['when'] ) . ' (' . sprintf( /* translators: %s: time since */ __( '%s ago', 'pixelated-origin-lock' ), human_time_diff( $verdict['when'] ) ) . ')' : '';
+			$facts = array(
+				__( 'When', 'pixelated-origin-lock' )    => $when,
+				__( 'Request', 'pixelated-origin-lock' ) => trim( $verdict['method'] . ' ' . $verdict['path'] ),
+				__( 'Part of the site', 'pixelated-origin-lock' ) => BlockExplainer::part_label( BlockExplainer::part( $verdict['path'] ) ),
+				__( 'From', 'pixelated-origin-lock' )    => Activity::country_name( $verdict['country'] ),
+				__( 'Rule', 'pixelated-origin-lock' )    => $verdict['rule'],
+				__( 'Ray ID', 'pixelated-origin-lock' )  => $lookup['ray'],
+			);
+			echo '<table class="widefat striped pxol-facts"><tbody>';
+			foreach ( array_filter( $facts, 'strlen' ) as $name => $value ) {
+				echo '<tr><th>' . esc_html( $name ) . '</th><td>' . esc_html( $value ) . '</td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+		echo '<p>' . esc_html( $verdict['advice'] ) . '</p>';
+		if ( $lookup['found'] ) {
+			echo '<p><a class="pxol-cf-link" href="' . esc_url( DashboardLinks::event_url( $lookup['ray'] ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open this event in Cloudflare', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a></p>';
+		} else {
+			echo '<p>' . DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Open Security Events in Cloudflare', 'pixelated-origin-lock' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
+		}
+		echo '</div>';
 	}
 
 	/**

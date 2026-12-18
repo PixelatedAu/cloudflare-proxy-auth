@@ -403,7 +403,7 @@ final class Activity {
 		$action = (string) ( $event['action'] ?? ( $request['action'] ?? '' ) );
 		if ( $event && self::stopped( $action ) ) {
 			/* translators: 1: what happened (e.g. "Blocked"), 2: Cloudflare feature */
-			$out['headline'] = sprintf( __( '%1$s by %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), BlockExplainer::source_name( $source ) );
+			$out['headline'] = sprintf( __( '%1$s by %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), self::in_sentence( BlockExplainer::source_name( $source ) ) );
 			$out['advice']   = BlockExplainer::is_probe( $out['path'] )
 				? __( 'The address is a private file no WordPress site serves, so this was almost certainly a scanner. Nothing to do.', 'pixelated-origin-lock' )
 				: BlockExplainer::source_fix( $source );
@@ -413,7 +413,7 @@ final class Activity {
 		$status = (int) ( $request['status'] ?? 0 );
 		if ( $event ) {
 			/* translators: 1: what happened (e.g. "Logged only"), 2: Cloudflare feature */
-			$out['headline'] = sprintf( __( '%1$s: %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), BlockExplainer::source_name( $source ) );
+			$out['headline'] = sprintf( __( '%1$s: %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), self::in_sentence( BlockExplainer::source_name( $source ) ) );
 			$out['advice']   = __( 'A security rule matched this request but did not stop it.', 'pixelated-origin-lock' );
 		} elseif ( $status >= 500 ) {
 			/* translators: %d: HTTP status code */
@@ -428,6 +428,17 @@ final class Activity {
 			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID on the page they saw.', 'pixelated-origin-lock' );
 		}
 		return $out;
+	}
+
+	/**
+	 * A feature name as it reads mid-sentence: "One of your custom security
+	 * rules" becomes "one of your...", while names such as "Bot Fight Mode"
+	 * keep their capitals.
+	 *
+	 * @param string $name Name from BlockExplainer::source_name().
+	 */
+	private static function in_sentence( string $name ): string {
+		return (string) preg_replace_callback( '/^(One|An|A) /', static fn( $m ) => strtolower( $m[1] ) . ' ', $name );
 	}
 
 	/**

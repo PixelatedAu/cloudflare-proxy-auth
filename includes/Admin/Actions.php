@@ -80,6 +80,7 @@ final class Actions {
 		add_action( 'wp_ajax_pxol_connect', array( self::class, 'connect_ajax' ) );
 		add_action( 'wp_ajax_pxol_hint', array( self::class, 'hint_ajax' ) );
 		add_action( 'wp_ajax_pxol_check_visibility', array( self::class, 'check_visibility_ajax' ) );
+		add_action( 'wp_ajax_pxol_lookup_ray', array( self::class, 'lookup_ray_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
 				'admin_post_' . $action,
@@ -551,6 +552,20 @@ final class Actions {
 		$time = isset( $_POST['pxol_check_time'] ) ? absint( $_POST['pxol_check_time'] ) : 0;
 		// phpcs:enable
 		Hints::dismiss( $key, $how, $time );
+	}
+
+	/**
+	 * Look up a Ray ID for the pop-up on the Cloudflare activity page;
+	 * answers with what was found, as HTML. Read-only.
+	 */
+	public static function lookup_ray_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_lookup_ray', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$ray = isset( $_POST['ray'] ) ? sanitize_text_field( wp_unslash( $_POST['ray'] ) ) : '';
+		ob_start();
+		View::ray_result( $ray );
+		wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
 	}
 
 	/**

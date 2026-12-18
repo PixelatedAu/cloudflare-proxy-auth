@@ -210,8 +210,9 @@ final class TransformRule {
 		$zone = $this->api->find_zone( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 		Settings::update(
 			array(
-				'cf_zone_id'   => $zone['id'],
-				'cf_zone_name' => $zone['name'],
+				'cf_zone_id'    => $zone['id'],
+				'cf_zone_name'  => $zone['name'],
+				'cf_account_id' => $zone['account'],
 			)
 		);
 		return $zone['id'];
