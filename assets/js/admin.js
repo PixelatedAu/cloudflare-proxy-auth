@@ -298,11 +298,19 @@
 				return;
 			}
 			event.preventDefault();
-			var links = Array.prototype.slice.call( document.querySelectorAll( '.pxol-ray-link' ) );
-			rayList = links.map( function ( el ) {
-				return el.getAttribute( 'data-pxol-ray' );
+			// Every Ray ID in the list, repeats folded into a row included.
+			rayList = [];
+			rayIndex = 0;
+			document.querySelectorAll( '.pxol-ray-link' ).forEach( function ( el ) {
+				if ( el === link ) {
+					rayIndex = rayList.length;
+				}
+				( el.getAttribute( 'data-pxol-rays' ) || el.getAttribute( 'data-pxol-ray' ) ).split( ' ' ).forEach( function ( ray ) {
+					if ( ray ) {
+						rayList.push( ray );
+					}
+				} );
 			} );
-			rayIndex = Math.max( 0, links.indexOf( link ) );
 			showRay( rayList[ rayIndex ] );
 		} );
 

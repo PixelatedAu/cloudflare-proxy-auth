@@ -197,7 +197,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 		</div>
 
 		<h3><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
-		<p class="description"><?php esc_html_e( 'Choose a Ray ID to see what blocked it. Use the arrows in the window to step through the others.', 'pixelated-origin-lock' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Choose a Ray ID to see what blocked it. Use the arrows in the window to step through the others. Repeats of the same request, blocked the same way within a few minutes, share a row.', 'pixelated-origin-lock' ); ?></p>
 		<table class="widefat striped pxol-latest">
 			<thead><tr>
 				<th><?php esc_html_e( 'When', 'pixelated-origin-lock' ); ?></th>
@@ -206,14 +206,36 @@ $pxol_kinds   = BlockExplainer::kinds();
 				<th><?php esc_html_e( 'Ray ID', 'pixelated-origin-lock' ); ?></th>
 			</tr></thead>
 			<tbody>
-			<?php foreach ( $pxol_summary['latest'] as $pxol_event ) : ?>
+			<?php foreach ( $pxol_summary['repeats'] as $pxol_event ) : ?>
+				<?php $pxol_count = (int) $pxol_event['count']; ?>
 				<tr>
-					<td class="pxol-nowrap"><?php echo esc_html( $pxol_ago( (int) $pxol_event['time'] ) ); ?></td>
+					<td class="pxol-nowrap">
+						<?php echo esc_html( $pxol_ago( (int) $pxol_event['time'] ) ); ?>
+						<?php if ( $pxol_count > 1 ) : ?>
+							<br><span class="pxol-badge pxol-badge-off pxol-repeat">
+							<?php
+							echo esc_html(
+								(int) $pxol_event['time'] - (int) $pxol_event['first'] < MINUTE_IN_SECONDS
+									/* translators: %s: number of requests */
+									? sprintf( _n( '%s time in a row', '%s times in a row', $pxol_count, 'pixelated-origin-lock' ), number_format_i18n( $pxol_count ) )
+									/* translators: 1: number of requests, 2: time span, e.g. "3 mins" */
+									: sprintf( _n( '%1$s time in %2$s', '%1$s times in %2$s', $pxol_count, 'pixelated-origin-lock' ), number_format_i18n( $pxol_count ), human_time_diff( (int) $pxol_event['first'], (int) $pxol_event['time'] ) )
+							);
+							?>
+							</span>
+						<?php endif; ?>
+					</td>
 					<td><code><?php echo esc_html( trim( $pxol_event['method'] . ' ' . $pxol_event['path'] ) ); ?></code></td>
 					<td>
 						<?php echo esc_html( BlockExplainer::action_text( (string) $pxol_event['action'] ) . ': ' . ( '' !== $pxol_event['rule'] ? $pxol_event['rule'] : BlockExplainer::source_name( (string) $pxol_event['source'] ) ) ); ?>
 					</td>
-					<td><a class="pxol-ray-link" data-pxol-ray="<?php echo esc_attr( $pxol_event['ray'] ); ?>" href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a></td>
+					<td class="pxol-nowrap">
+						<a class="pxol-ray-link" data-pxol-ray="<?php echo esc_attr( $pxol_event['ray'] ); ?>" data-pxol-rays="<?php echo esc_attr( implode( ' ', $pxol_event['rays'] ) ); ?>" href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a>
+						<?php if ( $pxol_count > 1 ) : ?>
+							<?php /* translators: %d: number of other Ray IDs */ ?>
+							<br><span class="pxol-small"><?php echo esc_html( sprintf( _n( 'and %d more', 'and %d more', $pxol_count - 1, 'pixelated-origin-lock' ), $pxol_count - 1 ) ); ?></span>
+						<?php endif; ?>
+					</td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>

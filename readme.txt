@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.2
+Stable tag: 0.8.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,9 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.8.3 =
+* **Changed:** on Cloudflare activity, the same request blocked the same way several times within a few minutes now shows once under "Latest", with how many times (for example "3 times in 2 minutes"). Scanners often send an attack two or three times in a row. The pop-up's arrows still step through each Ray ID.
 
 = 0.8.2 =
 * **Changed:** on Cloudflare activity, looking up a Ray ID opens the answer in a pop-up instead of reloading the page. Choose a Ray ID under "Latest" and use the arrows, or the left and right arrow keys, to step through the other blocks without closing it.
