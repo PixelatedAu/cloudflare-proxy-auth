@@ -27,11 +27,14 @@ $pxol_server    = Environment::server();
 ?>
 <h1><?php esc_html_e( 'Origin Lock settings', 'pixelated-origin-lock' ); ?></h1>
 <p><?php esc_html_e( 'Changes to the method, blocking location or server addresses are tested and re-applied straight away while protection is on. If a change would block visitors, it is undone and you will see why.', 'pixelated-origin-lock' ); ?></p>
+<?php if ( Admin::configured() ) : ?>
+	<p class="pxol-wizard-again"><a class="button" href="<?php echo esc_url( Admin::url( Admin::PAGE_WIZARD ) ); ?>"><?php esc_html_e( 'Run the Setup Wizard Again', 'pixelated-origin-lock' ); ?></a></p>
+<?php endif; ?>
 
 <?php
 $pxol_tabs = array(
 	'method'       => __( 'Method', 'pixelated-origin-lock' ),
-	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare', 'pixelated-origin-lock' ) : __( 'Cloudflare IPs', 'pixelated-origin-lock' ),
+	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare®', 'pixelated-origin-lock' ) : __( 'Cloudflare® IPs', 'pixelated-origin-lock' ),
 	'server'       => __( 'Server addresses', 'pixelated-origin-lock' ),
 	'access'       => __( 'Access', 'pixelated-origin-lock' ),
 	'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
@@ -67,12 +70,12 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 
 <?php if ( 'key' === $pxol_tab ) : ?>
 <div class="pxol-card">
-	<h2><?php echo esc_html( Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare', 'pixelated-origin-lock' ) : __( 'Cloudflare IP addresses', 'pixelated-origin-lock' ) ); ?></h2>
+	<h2><?php echo esc_html( Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare®', 'pixelated-origin-lock' ) : __( 'Cloudflare® IP addresses', 'pixelated-origin-lock' ) ); ?></h2>
 	<?php Settings::uses_key( (string) $pxol_settings['method'] ) ? View::key_section() : View::ip_section(); ?>
 </div>
 	<?php if ( Settings::METHOD_BOTH === $pxol_settings['method'] ) : ?>
 <div class="pxol-card">
-	<h2><?php esc_html_e( 'Cloudflare IP addresses', 'pixelated-origin-lock' ); ?></h2>
+	<h2><?php esc_html_e( 'Cloudflare® IP addresses', 'pixelated-origin-lock' ); ?></h2>
 		<?php View::ip_section(); ?>
 </div>
 	<?php endif; ?>

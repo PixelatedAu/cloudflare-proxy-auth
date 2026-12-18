@@ -150,9 +150,9 @@ final class Actions {
 		$snapshot = \Pixelated\OriginLock\Cloudflare\Activity::refresh();
 		$error    = (string) ( $snapshot['error'] ?? '' );
 		if ( '' === $error ) {
-			Notices::flash( 'success', __( 'Cloudflare activity is up to date.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'success', __( 'Cloudflare® activity is up to date.', 'pixelated-origin-lock' ) );
 		} elseif ( 'no_permission' !== $error ) {
-			Notices::flash( 'warning', __( 'Cloudflare could not be asked just now. The details are below.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'Cloudflare® could not be asked just now. The details are below.', 'pixelated-origin-lock' ) );
 		}
 	}
 
@@ -169,7 +169,7 @@ final class Actions {
 			/* translators: %s: list of permissions */
 			Notices::flash( 'warning', sprintf( __( 'Still missing: %s. Blocking is not affected.', 'pixelated-origin-lock' ), implode( ', ', array_column( $missing, 'name' ) ) ) );
 		} elseif ( array_filter( \Pixelated\OriginLock\Cloudflare\TokenPermissions::all(), static fn( $p ) => 'ok' !== $p['status'] ) ) {
-			Notices::flash( 'warning', __( 'Cloudflare could not be asked about every permission just now. Try again in a few minutes.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'Cloudflare® could not be asked about every permission just now. Try again in a few minutes.', 'pixelated-origin-lock' ) );
 		} else {
 			Notices::flash( 'success', __( 'Every permission works.', 'pixelated-origin-lock' ) );
 		}
@@ -217,7 +217,7 @@ final class Actions {
 			$changes['rotate_every'] = (int) $every;
 		}
 		if ( Settings::MODE_OFF !== $before['mode'] && isset( $changes['header_name'] ) && $changes['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_MANUAL === $before['key_source'] ) {
-			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the rule in Cloudflare, then turn protection back on.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare® would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the rule in Cloudflare®, then turn protection back on.', 'pixelated-origin-lock' ) );
 			unset( $changes['header_name'] );
 		}
 
@@ -274,7 +274,7 @@ final class Actions {
 	 */
 	private static function generate_key(): void {
 		KeyManager::create_pending();
-		Notices::flash( 'success', __( 'A new key was created. Copy it into your Cloudflare rule. Until Cloudflare starts sending it, any existing key keeps working.', 'pixelated-origin-lock' ) );
+		Notices::flash( 'success', __( 'A new key was created. Copy it into your Cloudflare® rule. Until Cloudflare® starts sending it, any existing key keeps working.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -287,7 +287,7 @@ final class Actions {
 		$token  = isset( $_POST['pxol_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
 		$result = Connector::connect( $token );
 		/* translators: %s: Cloudflare zone (domain) name */
-		Notices::flash( 'success', sprintf( __( 'Connected to %s. The header rule is set up in Cloudflare with a new key.', 'pixelated-origin-lock' ), $result['zone'] ) );
+		Notices::flash( 'success', sprintf( __( 'Connected to %s. The header rule is set up in Cloudflare® with a new key.', 'pixelated-origin-lock' ), $result['zone'] ) );
 	}
 
 	/**
@@ -306,7 +306,7 @@ final class Actions {
 			View::diagnosis( false );
 			wp_send_json_success( array( 'html' => ob_get_clean() ) );
 		} catch ( OriginLockException $e ) {
-			Logger::log( Logger::WARNING, Logger::CH_CLOUDFLARE, 'Connecting to Cloudflare failed: ' . $e->error_code(), $e->context() );
+			Logger::log( Logger::WARNING, Logger::CH_CLOUDFLARE, 'Connecting to Cloudflare® failed: ' . $e->error_code(), $e->context() );
 			View::error_entry( ErrorCatalog::get( $e->error_code(), $e->context() ) );
 			View::diagnosis( false );
 			wp_send_json_error( array( 'html' => ob_get_clean() ) );
@@ -331,8 +331,8 @@ final class Actions {
 	private static function forget_token(): void {
 		ApiClient::forget_token();
 		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_MANUAL ) );
-		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare API token deleted; switched to manual keys.' );
-		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the rule in Cloudflare was left as it is.', 'pixelated-origin-lock' ) );
+		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare® API token deleted; switched to manual keys.' );
+		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the rule in Cloudflare® was left as it is.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -356,13 +356,13 @@ final class Actions {
 		}
 		$status = ( new TransformRule( $api ) )->status( KeyManager::active() );
 		if ( ! $status['exists'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare yet. Press "Create key in Cloudflare".', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare® yet. Press "Create key in Cloudflare®".', 'pixelated-origin-lock' ) );
 		} elseif ( ! $status['enabled'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the header rule is switched off in Cloudflare.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the header rule is switched off in Cloudflare®.', 'pixelated-origin-lock' ) );
 		} elseif ( ! $status['matches_key'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the rule in Cloudflare holds a different key. Press "Create key in Cloudflare" to update it.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the rule in Cloudflare® holds a different key. Press "Create key in Cloudflare®" to update it.', 'pixelated-origin-lock' ) );
 		} else {
-			Notices::flash( 'success', __( 'Everything matches: the token works and Cloudflare is sending the current key.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'success', __( 'Everything matches: the token works and Cloudflare® is sending the current key.', 'pixelated-origin-lock' ) );
 		}
 	}
 
@@ -375,9 +375,9 @@ final class Actions {
 			KeyManager::create_pending();
 		}
 		$rule->sync( KeyManager::active() );
-		KeyManager::promote_pending( 'Cloudflare confirmed the update' );
+		KeyManager::promote_pending( 'Cloudflare® confirmed the update' );
 		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_API ) );
-		Notices::flash( 'success', __( 'The header rule is set up in Cloudflare with the current key.', 'pixelated-origin-lock' ) );
+		Notices::flash( 'success', __( 'The header rule is set up in Cloudflare® with the current key.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -386,7 +386,7 @@ final class Actions {
 	private static function rotate_now(): void {
 		if ( Settings::KEY_SOURCE_API === Settings::get( 'key_source' ) ) {
 			KeyManager::rotate_via_api();
-			Notices::flash( 'success', __( 'The key was changed and Cloudflare was updated. The old key is accepted for one more hour.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'success', __( 'The key was changed and Cloudflare® was updated. The old key is accepted for one more hour.', 'pixelated-origin-lock' ) );
 			return;
 		}
 		self::generate_key();
@@ -409,7 +409,7 @@ final class Actions {
 		$messages = array(
 			Settings::MODE_OFF     => __( 'Protection is off. Nothing is being blocked.', 'pixelated-origin-lock' ),
 			Settings::MODE_MONITOR => __( 'Monitor mode is on. Requests that would be blocked are logged, but allowed through.', 'pixelated-origin-lock' ),
-			Settings::MODE_ENFORCE => __( 'Protection is on. Requests that do not come through Cloudflare now get a 403 error.', 'pixelated-origin-lock' ),
+			Settings::MODE_ENFORCE => __( 'Protection is on. Requests that do not come through Cloudflare® now get a 403 error.', 'pixelated-origin-lock' ),
 		);
 		Notices::flash( 'success', $messages[ $mode ] );
 
@@ -429,9 +429,9 @@ final class Actions {
 			Notices::flash( 'warning', __( 'The list changed a lot, so it needs your approval before it is used.', 'pixelated-origin-lock' ) );
 		} elseif ( $result['changed'] ) {
 			/* translators: 1: number added, 2: number removed */
-			Notices::flash( 'success', sprintf( __( 'Cloudflare\'s IP list was updated (%1$d added, %2$d removed).', 'pixelated-origin-lock' ), count( $result['added'] ), count( $result['removed'] ) ) );
+			Notices::flash( 'success', sprintf( __( 'The Cloudflare® IP list was updated (%1$d added, %2$d removed).', 'pixelated-origin-lock' ), count( $result['added'] ), count( $result['removed'] ) ) );
 		} else {
-			Notices::flash( 'success', __( 'Cloudflare\'s IP list is already up to date.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'success', __( 'The Cloudflare® IP list is already up to date.', 'pixelated-origin-lock' ) );
 		}
 	}
 

@@ -60,7 +60,7 @@ $pxol_heading   = static function ( string $step, string $title ) {
 switch ( $pxol_step ) {
 	case 'check':
 		$pxol_heading( 'check', __( 'Check your server', 'pixelated-origin-lock' ) );
-		echo '<p>' . esc_html__( 'The plugin will check which web server you have, whether this site is behind Cloudflare, whether your server rewrites visitor IP addresses, whether it can edit .htaccess and reach the internet, and what the server\'s own IP addresses are. Nothing is changed.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p>' . esc_html__( 'The plugin will check which web server you have, whether this site is behind Cloudflare®, whether your server rewrites visitor IP addresses, whether it can edit .htaccess and reach the internet, and what the server\'s own IP addresses are. Nothing is changed.', 'pixelated-origin-lock' ) . '</p>';
 		View::button( 'pxol_detect', $pxol_detection ? __( 'Run the checks again', 'pixelated-origin-lock' ) : __( 'Run the checks', 'pixelated-origin-lock' ), $pxol_detection ? 'secondary' : 'primary' );
 		if ( $pxol_detection ) {
 			View::detection_summary( $pxol_detection );
@@ -71,7 +71,7 @@ switch ( $pxol_step ) {
 		break;
 
 	case 'method':
-		$pxol_heading( 'method', __( 'How should Cloudflare traffic be recognised?', 'pixelated-origin-lock' ) );
+		$pxol_heading( 'method', __( 'How should Cloudflare® traffic be recognised?', 'pixelated-origin-lock' ) );
 		$pxol_selected = Wizard::selected( 'method', $pxol_recommend['ip_available'] ? array( Settings::METHOD_KEY, Settings::METHOD_IP, Settings::METHOD_BOTH ) : array( Settings::METHOD_KEY ) );
 		$pxol_nav( 'method', array( 'method' ) );
 		View::method_choices( $pxol_selected, $pxol_recommend );
@@ -114,14 +114,14 @@ switch ( $pxol_step ) {
 
 	case 'connect':
 		if ( ! Settings::uses_key( (string) $pxol_settings['method'] ) ) {
-			$pxol_heading( 'connect', __( 'Cloudflare\'s IP addresses', 'pixelated-origin-lock' ) );
+			$pxol_heading( 'connect', __( 'The Cloudflare® IP addresses', 'pixelated-origin-lock' ) );
 			View::ip_section();
 		} elseif ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ) {
-			$pxol_heading( 'connect', __( 'Connect Cloudflare', 'pixelated-origin-lock' ) );
-			echo '<p>' . esc_html__( 'Create an API token in Cloudflare and paste it here. The plugin checks it and sets up Cloudflare for you, without leaving this page.', 'pixelated-origin-lock' ) . '</p>';
+			$pxol_heading( 'connect', __( 'Connect Cloudflare®', 'pixelated-origin-lock' ) );
+			echo '<p>' . esc_html__( 'Create an API token in Cloudflare® and paste it here. The plugin checks it and sets up Cloudflare® for you, without leaving this page.', 'pixelated-origin-lock' ) . '</p>';
 			View::connect_form( true );
 		} else {
-			$pxol_heading( 'connect', __( 'Add your key in Cloudflare', 'pixelated-origin-lock' ) );
+			$pxol_heading( 'connect', __( 'Add your key in Cloudflare®', 'pixelated-origin-lock' ) );
 			View::key_setup();
 		}
 		$pxol_ready = ! Settings::uses_key( (string) $pxol_settings['method'] ) || ( Settings::KEY_SOURCE_API === $pxol_settings['key_source'] ? Connector::connected() : KeyManager::has_key() );
@@ -147,12 +147,12 @@ switch ( $pxol_step ) {
 		$pxol_browser = Probe::observe( $_SERVER ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only observation.
 		if ( Settings::uses_key( (string) $pxol_settings['method'] ) ) {
 			if ( '' !== $pxol_browser['key_slot'] ) {
-				echo '<p class="pxol-badge pxol-badge-good">' . esc_html__( 'Your own request to this page carried the correct key. Cloudflare is set up correctly.', 'pixelated-origin-lock' ) . '</p>';
+				echo '<p class="pxol-badge pxol-badge-good">' . esc_html__( 'Your own request to this page carried the correct key. Cloudflare® is set up correctly.', 'pixelated-origin-lock' ) . '</p>';
 			} elseif ( $pxol_browser['via_cloudflare'] ) {
-				echo '<p class="pxol-badge pxol-badge-warn">' . esc_html__( 'Your request came through Cloudflare but without the correct key yet. If you just deployed the rule, wait a minute and reload this page.', 'pixelated-origin-lock' ) . '</p>';
+				echo '<p class="pxol-badge pxol-badge-warn">' . esc_html__( 'Your request came through Cloudflare® but without the correct key yet. If you just deployed the rule, wait a minute and reload this page.', 'pixelated-origin-lock' ) . '</p>';
 			}
 		}
-		echo '<p>' . esc_html__( 'Before anything is blocked, the plugin tests a real request through Cloudflare. If the test fails, nothing changes and you will see why.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p>' . esc_html__( 'Before anything is blocked, the plugin tests a real request through Cloudflare®. If the test fails, nothing changes and you will see why.', 'pixelated-origin-lock' ) . '</p>';
 		View::form_open( 'pxol_apply' );
 		echo '<input type="hidden" name="pxol_from_wizard" value="1">';
 		foreach ( array(
@@ -178,7 +178,7 @@ switch ( $pxol_step ) {
 		if ( Settings::MODE_MONITOR === $pxol_settings['mode'] ) {
 			echo '<p>' . esc_html__( 'Monitor mode is on. Leave it for a day or two, then check the log for "Would have blocked" entries. If they are all unwanted traffic, turn on blocking from the dashboard.', 'pixelated-origin-lock' ) . '</p>';
 		} else {
-			echo '<p>' . esc_html__( 'Protection is on. Requests that do not come through Cloudflare are blocked.', 'pixelated-origin-lock' ) . '</p>';
+			echo '<p>' . esc_html__( 'Protection is on. Requests that do not come through Cloudflare® are blocked.', 'pixelated-origin-lock' ) . '</p>';
 		}
 		echo '<p><a class="button button-primary" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Go to the dashboard', 'pixelated-origin-lock' ) . '</a></p>';
 		break;

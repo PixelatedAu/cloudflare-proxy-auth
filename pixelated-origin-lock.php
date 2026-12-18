@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Pixelated Origin Lock for Cloudflare®
  * Plugin URI:        https://github.com/PixelatedAu/cloudflare-proxy-auth
- * Description:       Only allow requests that come through Cloudflare. Everything else gets a 403, using a secret header or Cloudflare's IP ranges, enforced by WordPress or by .htaccess.
- * Version:           0.8.3
+ * Description:       Only allow requests that come through Cloudflare®. Everything else gets a 403, using a secret header or the Cloudflare® IP ranges, enforced by WordPress or by .htaccess.
+ * Version:           0.8.4
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Pixelated
@@ -36,7 +36,7 @@ namespace Pixelated\OriginLock;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '0.8.3';
+const VERSION     = '0.8.4';
 const PLUGIN_FILE = __FILE__;
 const SLUG        = 'pixelated-origin-lock';
 

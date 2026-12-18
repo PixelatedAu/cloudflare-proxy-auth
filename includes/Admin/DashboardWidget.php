@@ -69,7 +69,7 @@ final class DashboardWidget {
 			'<p class="pxol-widget-head %1$s"><span class="dashicons dashicons-%2$s" aria-hidden="true"></span> <strong>%3$s</strong></p>',
 			$ok ? 'is-ok' : 'is-bad',
 			$ok ? 'yes-alt' : 'dismiss',
-			esc_html( $ok ? __( 'Protected by Cloudflare', 'pixelated-origin-lock' ) : __( 'Not properly protected by Cloudflare', 'pixelated-origin-lock' ) )
+			esc_html( $ok ? __( 'Protected by Cloudflare®', 'pixelated-origin-lock' ) : __( 'Not properly protected by Cloudflare®', 'pixelated-origin-lock' ) )
 		);
 	}
 
@@ -119,7 +119,7 @@ final class DashboardWidget {
 					/* translators: %s: time since, e.g. "3 hours" */
 					? sprintf( __( 'Automatic, last changed %s ago', 'pixelated-origin-lock' ), human_time_diff( (int) $keys['rotated_at'] ) )
 					: __( 'Automatic', 'pixelated-origin-lock' );
-				$rows[ __( 'Cloudflare', 'pixelated-origin-lock' ) ] = Connector::connected()
+				$rows[ __( 'Cloudflare®', 'pixelated-origin-lock' ) ] = Connector::connected()
 					/* translators: %s: domain */
 					? sprintf( __( 'Connected (%s)', 'pixelated-origin-lock' ), $settings['cf_zone_name'] )
 					: __( 'Not connected', 'pixelated-origin-lock' );
@@ -131,7 +131,7 @@ final class DashboardWidget {
 		$rows[ $label ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
 		$activity       = \Pixelated\OriginLock\Cloudflare\Activity::last();
 		if ( $activity && is_array( $activity['day'] ?? null ) ) {
-			$rows[ __( 'Blocked by Cloudflare (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
+			$rows[ __( 'Blocked by Cloudflare® (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
 		}
 
 		$certificate = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
@@ -140,7 +140,7 @@ final class DashboardWidget {
 		}
 		$ssl_mode = \Pixelated\OriginLock\Cloudflare\SslMode::last();
 		if ( $ssl_mode && '' !== (string) ( $ssl_mode['value'] ?? '' ) ) {
-			$rows[ __( 'Cloudflare SSL/TLS mode', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\SslMode::label( (string) $ssl_mode['value'] );
+			$rows[ __( 'Cloudflare® SSL/TLS mode', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\SslMode::label( (string) $ssl_mode['value'] );
 		}
 
 		echo '<table class="widefat striped"><tbody>';
@@ -148,13 +148,14 @@ final class DashboardWidget {
 			echo '<tr><th>' . esc_html( $name ) . '</th><td>' . esc_html( (string) $value ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
+		BlocksChart::render();
+		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
 	}
 
 	/**
 	 * A few styles (the plugin's stylesheet only loads on its own pages).
 	 */
 	private static function styles(): void {
-		echo '<style>.pxol-widget-head{font-size:15px;display:flex;align-items:center;gap:6px;margin-top:4px}.pxol-widget-head .dashicons{font-size:26px;width:26px;height:26px}.pxol-widget-head.is-ok .dashicons{color:#008a20}.pxol-widget-head.is-bad .dashicons{color:#d63638}.pxol-widget table th{width:45%;font-weight:600}.pxol-widget-problems li{display:flex;gap:4px}.pxol-widget-problems .dashicons{color:#dba617}</style>';
+		echo '<style>.pxol-widget-head{font-size:15px;display:flex;align-items:center;gap:6px;margin-top:4px}.pxol-widget-head .dashicons{font-size:26px;width:26px;height:26px}.pxol-widget-head.is-ok .dashicons{color:#008a20}.pxol-widget-head.is-bad .dashicons{color:#d63638}.pxol-widget table th{width:45%;font-weight:600}.pxol-widget-problems li{display:flex;gap:4px}.pxol-widget-problems .dashicons{color:#dba617}' . BlocksChart::styles() . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed CSS.
 	}
 }

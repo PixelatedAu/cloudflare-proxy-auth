@@ -83,7 +83,7 @@ final class SecurityChecks {
 		Logger::log(
 			Logger::INFO,
 			Logger::CH_CLOUDFLARE,
-			'Checked Cloudflare\'s security settings.',
+			'Checked the Cloudflare® security settings.',
 			array(
 				'insights' => $result['insights_error'] ?? ( $result['error'] ?? '' ),
 				'settings' => $result['settings_error'] ?? '',
@@ -241,7 +241,7 @@ final class SecurityChecks {
 					'always-https',
 					$on ? self::OK : self::LOOK,
 					$on ? __( 'Always Use HTTPS is on', 'pixelated-origin-lock' ) : __( 'Always Use HTTPS is off', 'pixelated-origin-lock' ),
-					$on ? __( 'Visitors who type http:// are sent to the secure https:// address.', 'pixelated-origin-lock' ) : __( 'Visitors who type http:// stay on an unencrypted page, where logins and forms can be read in transit. Turn it on in Cloudflare.', 'pixelated-origin-lock' ),
+					$on ? __( 'Visitors who type http:// are sent to the secure https:// address.', 'pixelated-origin-lock' ) : __( 'Visitors who type http:// stay on an unencrypted page, where logins and forms can be read in transit. Turn it on in Cloudflare®.', 'pixelated-origin-lock' ),
 					DashboardLinks::EDGE_CERTS
 				);
 			}
@@ -291,8 +291,8 @@ final class SecurityChecks {
 			$add(
 				'editor-blocks',
 				$editor ? self::LOOK : self::OK,
-				$editor ? __( 'Cloudflare blocked requests to the WordPress admin or media uploads', 'pixelated-origin-lock' ) : __( 'No blocks on the WordPress admin or media uploads', 'pixelated-origin-lock' ),
-				$editor ? __( 'Blocks there are often mistakes that stop you or your editors, for example when uploading an image. Check them on Cloudflare activity and look up their Ray IDs.', 'pixelated-origin-lock' ) : __( 'In the last 7 days of Cloudflare\'s security log, nothing in the WordPress admin or media uploads was blocked.', 'pixelated-origin-lock' ),
+				$editor ? __( 'Cloudflare® blocked requests to the WordPress admin or media uploads', 'pixelated-origin-lock' ) : __( 'No blocks on the WordPress admin or media uploads', 'pixelated-origin-lock' ),
+				$editor ? __( 'Blocks there are often mistakes that stop you or your editors, for example when uploading an image. Check them on Cloudflare® activity and look up their Ray ID™ values.', 'pixelated-origin-lock' ) : __( 'In the last 7 days of the Cloudflare® security log, nothing in the WordPress admin or media uploads was blocked.', 'pixelated-origin-lock' ),
 				'',
 				'activity'
 			);
@@ -319,7 +319,7 @@ final class SecurityChecks {
 		$missing = array(
 			'settings' => array( __( 'HTTPS settings', 'pixelated-origin-lock' ), 'Zone Settings' ),
 			'rules'    => array( __( 'Login protection rules', 'pixelated-origin-lock' ), 'Zone WAF' ),
-			'insights' => array( __( 'Cloudflare\'s security findings (Security Insights)', 'pixelated-origin-lock' ), 'Security Center Insights' ),
+			'insights' => array( __( 'The Cloudflare® security findings (Security Insights)', 'pixelated-origin-lock' ), 'Security Center Insights' ),
 		);
 		foreach ( $missing as $area => $text ) {
 			$error = (string) ( $data[ $area . '_error' ] ?? '' );
@@ -334,7 +334,7 @@ final class SecurityChecks {
 				'no_permission' === $error
 					/* translators: %s: Cloudflare permission name, e.g. "Zone WAF" */
 					? sprintf( __( 'The API token does not have the Zone > %s > Read permission. Blocking is not affected.', 'pixelated-origin-lock' ), $text[1] )
-					: __( 'Cloudflare could not be asked. The plugin tries again tomorrow, or choose "Check now".', 'pixelated-origin-lock' ),
+					: __( 'Cloudflare® could not be asked. The plugin tries again tomorrow, or choose "Check now".', 'pixelated-origin-lock' ),
 				'',
 				'no_permission' === $error ? 'permissions' : ''
 			);
@@ -370,7 +370,7 @@ final class SecurityChecks {
 			$copy = array(
 				'status'  => 'low' === $insight['severity'] ? self::OPTIONAL : self::LOOK,
 				'title'   => self::class_title( $issue_class ),
-				'meaning' => '' !== $text ? $text : __( 'Cloudflare\'s Security Insights lists this as something to review. Its page in Cloudflare explains the risk and the recommended fix.', 'pixelated-origin-lock' ),
+				'meaning' => '' !== $text ? $text : __( 'The Cloudflare® Security Insights lists this as something to review. Its page in Cloudflare® explains the risk and the recommended fix.', 'pixelated-origin-lock' ),
 				'link'    => self::fix_page( $issue_class ),
 			);
 		}
@@ -382,7 +382,7 @@ final class SecurityChecks {
 		// Always a way to Cloudflare's own explanation: its fix link, or Security Insights.
 		$own               = (string) ( $insight['link'] ?? '' );
 		$copy['url']       = '' !== $own ? $own : self::INSIGHTS_URL;
-		$copy['url_label'] = '' !== $own ? __( 'See Cloudflare\'s recommendation', 'pixelated-origin-lock' ) : __( 'Open Security Insights in Cloudflare', 'pixelated-origin-lock' );
+		$copy['url_label'] = '' !== $own ? __( 'See the Cloudflare® recommendation', 'pixelated-origin-lock' ) : __( 'Open Security Insights in Cloudflare®', 'pixelated-origin-lock' );
 		return $copy;
 	}
 
@@ -404,32 +404,32 @@ final class SecurityChecks {
 			case 'manage_bot_fight_mode':
 				return $copy( self::OPTIONAL, __( 'Bot Fight Mode is off', 'pixelated-origin-lock' ), __( 'Bot Fight Mode challenges known bots for free. It cannot be turned off for single addresses, so it can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack. Turn it on only if you can live with that.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG );
 			case 'security_txt_not_enabled':
-				return $copy( self::OPTIONAL, __( 'No security.txt file', 'pixelated-origin-lock' ), __( 'A security.txt file tells researchers how to report a security problem with your site. Cloudflare can serve one for you.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG );
+				return $copy( self::OPTIONAL, __( 'No security.txt file', 'pixelated-origin-lock' ), __( 'A security.txt file tells researchers how to report a security problem with your site. Cloudflare® can serve one for you.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG );
 			case 'spf_record_missing':
 				return $copy( self::LOOK, __( 'No SPF email record', 'pixelated-origin-lock' ), __( 'Without SPF, anyone can send email that claims to come from your domain, and WordPress\'s own emails are more likely to land in spam. If the domain sends no email at all, publish "v=spf1 -all".', 'pixelated-origin-lock' ), DashboardLinks::DNS );
 			case 'spf_record_too_many_lookups':
 				return $copy(
 					self::LOOK,
 					__( 'Your SPF email record needs too many lookups', 'pixelated-origin-lock' ),
-					__( 'Mail servers stop after 10 DNS lookups, so checks on email from your domain fail and it may land in spam. Remove services you no longer send email through from the record.', 'pixelated-origin-lock' ) . ( '' !== $detail ? ' ' . sprintf( /* translators: %s: part of the record */ __( 'Cloudflare points at: %s', 'pixelated-origin-lock' ), $detail ) : '' ),
+					__( 'Mail servers stop after 10 DNS lookups, so checks on email from your domain fail and it may land in spam. Remove services you no longer send email through from the record.', 'pixelated-origin-lock' ) . ( '' !== $detail ? ' ' . sprintf( /* translators: %s: part of the record */ __( 'Cloudflare® points at: %s', 'pixelated-origin-lock' ), $detail ) : '' ),
 					DashboardLinks::DNS
 				);
 			case 'dmarc_record_missing':
 				return $copy( self::LOOK, __( 'No DMARC email record', 'pixelated-origin-lock' ), __( 'DMARC tells mail servers what to do with email that claims to come from your domain but fails its checks, which makes your domain harder to use for phishing.', 'pixelated-origin-lock' ), DashboardLinks::DNS );
 			case 'tls_ecdsa_p256':
-				return $copy( self::OPTIONAL, __( 'About the certificate Cloudflare shows visitors (ECDSA P-256)', 'pixelated-origin-lock' ), __( 'Cloudflare flags the type of key on the certificate it shows visitors for this domain: ECDSA with the P-256 curve. Cloudflare renews the certificates it manages (Universal and Advanced) itself; if you uploaded your own certificate, check it under Edge Certificates. Cloudflare\'s recommendation says whether anything needs doing.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS );
+				return $copy( self::OPTIONAL, __( 'About the certificate Cloudflare® shows visitors (ECDSA P-256)', 'pixelated-origin-lock' ), __( 'Cloudflare® flags the type of key on the certificate it shows visitors for this domain: ECDSA with the P-256 curve. Cloudflare® renews the certificates it manages (Universal and Advanced) itself; if you uploaded your own certificate, check it under Edge Certificates. The Cloudflare® recommendation says whether anything needs doing.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS );
 		}
 		$families = array(
 			'/tls_version|min_tls|tls_1_[01]/' => array( self::OPTIONAL, __( 'Old TLS versions are allowed', 'pixelated-origin-lock' ), __( 'Some addresses on this domain accept TLS 1.0 or 1.1, which browsers stopped using years ago and which have known weaknesses. Set Minimum TLS Version to TLS 1.2 under Edge Certificates; real visitors are not affected.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
 			'/always_use_https/'               => array( self::LOOK, __( 'Always Use HTTPS is off', 'pixelated-origin-lock' ), __( 'Visitors who type http:// stay on an unencrypted page, where logins and forms can be read in transit. Turn on Always Use HTTPS under Edge Certificates.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
 			'/hsts/'                           => array( self::OPTIONAL, __( 'HSTS is off', 'pixelated-origin-lock' ), __( 'HSTS makes browsers always use HTTPS for this site. Turn it on only once HTTPS works everywhere, subdomains included: browsers remember it for months, so it is hard to undo.', 'pixelated-origin-lock' ), DashboardLinks::EDGE_CERTS ),
-			'/unproxied|proxy/'                => array( self::LOOK, __( 'A DNS record bypasses Cloudflare', 'pixelated-origin-lock' ), __( 'A DNS record is set to "DNS only" (grey cloud), so its address is public and requests to it skip Cloudflare. If it points at this server, anyone can find the server\'s address. Turn on the proxy (orange cloud) for it in DNS, or remove it if it is not needed.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
+			'/unproxied|proxy/'                => array( self::LOOK, __( 'A DNS record bypasses Cloudflare®', 'pixelated-origin-lock' ), __( 'A DNS record is set to "DNS only" (grey cloud), so its address is public and requests to it skip Cloudflare®. If it points at this server, anyone can find the server\'s address. Turn on the proxy (orange cloud) for it in DNS, or remove it if it is not needed.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
 			'/dangling/'                       => array( self::LOOK, __( 'A DNS record points at something that no longer exists', 'pixelated-origin-lock' ), __( 'Someone else could claim what it points at and serve their own content on your subdomain. Remove the record in DNS if you no longer use it.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
 			'/spf/'                            => array( self::LOOK, __( 'Your SPF email record needs attention', 'pixelated-origin-lock' ), __( 'SPF lists the servers allowed to send email for your domain. A problem with it lets others send email in your name and makes your own email more likely to land in spam.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
 			'/dmarc/'                          => array( self::LOOK, __( 'Your DMARC email record needs attention', 'pixelated-origin-lock' ), __( 'DMARC tells mail servers what to do with email that claims to come from your domain but fails its checks. As it is, spoofed email is not blocked.', 'pixelated-origin-lock' ), DashboardLinks::DNS ),
-			'/mfa|two_factor|2fa/'             => array( self::LOOK, __( 'A Cloudflare account member does not use two-factor login', 'pixelated-origin-lock' ), __( 'Anyone who learns their password can change your Cloudflare settings, including turning off this protection. Ask them to turn on two-factor authentication in their Cloudflare profile.', 'pixelated-origin-lock' ), '' ),
-			'/managed_rule|waf/'               => array( self::OPTIONAL, __( 'Cloudflare\'s managed security rules are not in use', 'pixelated-origin-lock' ), __( 'Cloudflare\'s managed rules block known attacks on WordPress and its plugins. They come with paid plans.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_RULES ),
-			'/bot/'                            => array( self::OPTIONAL, __( 'A bot protection setting is off', 'pixelated-origin-lock' ), __( 'Cloudflare suggests a change to how it handles bots. Bot protection can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack, so test after turning it on.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG ),
+			'/mfa|two_factor|2fa/'             => array( self::LOOK, __( 'A Cloudflare® account member does not use two-factor login', 'pixelated-origin-lock' ), __( 'Anyone who learns their password can change your Cloudflare® settings, including turning off this protection. Ask them to turn on two-factor authentication in their Cloudflare® profile.', 'pixelated-origin-lock' ), '' ),
+			'/managed_rule|waf/'               => array( self::OPTIONAL, __( 'The Cloudflare® managed security rules are not in use', 'pixelated-origin-lock' ), __( 'The Cloudflare® managed rules block known attacks on WordPress and its plugins. They come with paid plans.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_RULES ),
+			'/bot/'                            => array( self::OPTIONAL, __( 'A bot protection setting is off', 'pixelated-origin-lock' ), __( 'Cloudflare® suggests a change to how it handles bots. Bot protection can also block services a WordPress site relies on, such as uptime monitors, payment webhooks and Jetpack, so test after turning it on.', 'pixelated-origin-lock' ), DashboardLinks::SECURITY_CONFIG ),
 		);
 		foreach ( $families as $pattern => $entry ) {
 			if ( preg_match( $pattern, $issue_class ) ) {

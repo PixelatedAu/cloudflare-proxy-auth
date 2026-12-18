@@ -40,7 +40,7 @@ final class ServerIpDetector {
 				return;
 			}
 			if ( IpRanges::contains( $normal ) ) {
-				Logger::log( Logger::DEBUG, Logger::CH_DETECTION, sprintf( 'Ignored %s from %s: it belongs to Cloudflare.', $normal, $source ) );
+				Logger::log( Logger::DEBUG, Logger::CH_DETECTION, sprintf( 'Ignored %s from %s: it belongs to Cloudflare®.', $normal, $source ) );
 				return;
 			}
 			if ( isset( $found[ $normal ] ) ) {
@@ -96,7 +96,7 @@ final class ServerIpDetector {
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$dns  = $host ? gethostbynamel( $host ) : false;
 		foreach ( is_array( $dns ) ? $dns : array() as $ip ) {
-			$add( $ip, __( 'site DNS', 'pixelated-origin-lock' ), __( 'Your domain resolves directly to this address (not through Cloudflare).', 'pixelated-origin-lock' ), false, 'dns' );
+			$add( $ip, __( 'site DNS', 'pixelated-origin-lock' ), __( 'Your domain resolves directly to this address (not through Cloudflare®).', 'pixelated-origin-lock' ), false, 'dns' );
 		}
 
 		$list = array_values( $found );

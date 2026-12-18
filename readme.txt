@@ -4,27 +4,27 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.3
+Stable tag: 0.8.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Only allow requests that come through Cloudflare. Everything else gets a 403.
+Only allow requests that come through Cloudflare®. Everything else gets a 403.
 
 == Description ==
 
-If someone finds your server's real IP address, they can skip Cloudflare's firewall, bot protection and DDoS protection entirely. This plugin closes that gap: requests that did not come through your Cloudflare setup are refused.
+If someone finds your server's real IP address, they can skip the Cloudflare® firewall, bot protection and DDoS protection entirely. This plugin closes that gap: requests that did not come through your Cloudflare® setup are refused.
 
-* Recognise Cloudflare traffic by a secret header, by Cloudflare's IP ranges, or both together (recommended).
+* Recognise Cloudflare® traffic by a secret header, by the Cloudflare® IP ranges, or both together (recommended).
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
-* Optional automatic key management and rotation through the Cloudflare API, every day by default or at an interval you choose.
-* Cloudflare activity: see what Cloudflare blocked on your site and why, and look up the Ray ID from a Cloudflare block page.
-* Cloudflare security checks: HTTPS settings, login protection and Cloudflare's own security findings, in plain words.
+* Optional automatic key management and rotation through the Cloudflare® API, every day by default or at an interval you choose.
+* Cloudflare® activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
+* Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
 
-Cloudflare® is a registered trademark of Cloudflare, Inc. This plugin is not made, endorsed or supported by Cloudflare, Inc.
+Cloudflare®, Ray ID™, API Shield® and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. This plugin is not made, endorsed or supported by Cloudflare, Inc.
 
 Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Number (ABN) 63 404 386 031. Released under the GNU General Public License v3 or later.
 
@@ -32,11 +32,11 @@ Copyright (C) 2026 Pixelated (https://pixelated.com.au), Australian Business Num
 
 This plugin connects to Cloudflare, Inc. services:
 
-* **Cloudflare IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare addresses current. No site data is sent.
-* **Cloudflare trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from Cloudflare's GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare activity page, at most every 15 minutes and when you look up a Ray ID. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, Cloudflare's Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
+* **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
+* **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
+* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
 
-Cloudflare terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
+Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
 == Frequently Asked Questions ==
 
@@ -52,7 +52,7 @@ To find out what keeps changing the file, turn on ".htaccess debug mode" (Settin
 
 = How do I remove everything? =
 
-Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the Cloudflare rule it created. If something is left that only you can remove (a header rule you created in Cloudflare by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
+Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the Cloudflare® rule it created. If something is left that only you can remove (a header rule you created in Cloudflare® by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
 
 = I need to troubleshoot. Do I have to deactivate the plugin? =
 
@@ -72,32 +72,38 @@ Yes, with the secret header method. The plugin detects that setting and explains
 
 == Changelog ==
 
+= 0.8.4 =
+* **New:** the WordPress dashboard widget shows a column chart of blocked requests over the last 14 days: what Cloudflare® blocked and what Origin Lock blocked itself. Hover over a day for its numbers. Cloudflare® numbers fill in over the days after updating, because the plugin reads a week at a time.
+* **Changed:** once Origin Lock is set up, the Setup Wizard leaves the menu. Run it again with "Run the Setup Wizard Again" at the top of Origin Lock > Settings.
+* Changed: Cloudflare® and its product names carry their trademark marks (Cloudflare®, Ray ID™, API Shield®, Cloudflare Tunnel™).
+* Fix: on Cloudflare® activity, the "Refresh now" button and the Security Events link line up.
+
 = 0.8.3 =
-* **Changed:** on Cloudflare activity, the same request blocked the same way several times within a few minutes now shows once under "Latest", with how many times (for example "3 times in 2 minutes"). Scanners often send an attack two or three times in a row. The pop-up's arrows still step through each Ray ID.
+* **Changed:** on Cloudflare® activity, the same request blocked the same way several times within a few minutes now shows once under "Latest", with how many times (for example "3 times in 2 minutes"). Scanners often send an attack two or three times in a row. The pop-up's arrows still step through each Ray ID™.
 
 = 0.8.2 =
-* **Changed:** on Cloudflare activity, looking up a Ray ID opens the answer in a pop-up instead of reloading the page. Choose a Ray ID under "Latest" and use the arrows, or the left and right arrow keys, to step through the other blocks without closing it.
-* New: "Open this event in Cloudflare" opens the request itself in Cloudflare's Security Events, filtered by its Ray ID, instead of the general Security Events page. Sites connected before this version look up their Cloudflare account once to build the link.
+* **Changed:** on Cloudflare® activity, looking up a Ray ID™ opens the answer in a pop-up instead of reloading the page. Choose a Ray ID™ under "Latest" and use the arrows, or the left and right arrow keys, to step through the other blocks without closing it.
+* New: "Open this event in Cloudflare®" opens the request itself in the Cloudflare® Security Events, filtered by its Ray ID™, instead of the general Security Events page. Sites connected before this version look up their Cloudflare® account once to build the link.
 * Fix: "Blocked by One of your custom security rules" now reads "Blocked by one of your custom security rules".
 
 = 0.8.1 =
-* **New:** Token permissions (Settings > Key and Cloudflare) lists every permission the API token can have, what each is for, whether it works, and the steps to add a missing one. "Check permissions" checks them again. Every message about a missing permission now links there instead of giving its own steps.
+* **New:** Token permissions (Settings > Key and Cloudflare®) lists every permission the API token can have, what each is for, whether it works, and the steps to add a missing one. "Check permissions" checks them again. Every message about a missing permission now links there instead of giving its own steps.
 * **Changed:** the number on the Origin Lock menu now counts only the messages at the top of the Origin Lock dashboard. Security checks that need a look no longer add to it.
-* Changed: Cloudflare's own security findings are described in plain words, including old TLS versions, DNS records that bypass Cloudflare, email records, two-factor login and the certificate key type (ECDSA P-256). Each links to the Cloudflare page where it is fixed and to Cloudflare's own recommendation.
+* Changed: findings from Cloudflare® Security Insights are described in plain words, including old TLS versions, DNS records that bypass Cloudflare®, email records, two-factor login and the certificate key type (ECDSA P-256). Each links to the Cloudflare® page where it is fixed and to the recommendation from Cloudflare®.
 * Changed: hiding or showing a security check no longer reloads the page.
-* Fix: findings the plugin did not know linked to a Cloudflare page that did not list them. They now open Security Insights, where Cloudflare lists them.
-* Fix: Cloudflare's "old TLS versions" finding no longer repeats the plugin's own "Oldest TLS version allowed" check.
+* Fix: findings the plugin did not know linked to a Cloudflare® page that did not list them. They now open Security Insights, where Cloudflare® lists them.
+* Fix: the Cloudflare® "old TLS versions" finding no longer repeats the plugin's own "Oldest TLS version allowed" check.
 
 = 0.8.0 =
-* **New:** Cloudflare activity (Origin Lock > Cloudflare activity): what Cloudflare blocked or challenged on your site in the last 24 hours and 7 days, sorted into kinds (logins, admin and uploads; probes for private files; known attacks; everything else), with the top addresses, rules and countries and the latest blocks. Read-only, and visitors' IP addresses are never read or stored.
-* **New:** "Why was this blocked?": paste the Ray ID from Cloudflare's block page to see which Cloudflare feature or rule blocked the request, which part of the site it hit, and what to do if it was a mistake.
-* **New:** Cloudflare security checks on the Origin Lock dashboard, read every day: Always Use HTTPS, the oldest TLS version allowed, HSTS, whether a custom security rule protects the WordPress login page, blocks on the WordPress admin or media uploads, and Cloudflare's own Security Insights findings (such as missing SPF or DMARC email records), each in plain words with a link to the right Cloudflare page. Checks show "Needs a look", "Optional", "OK" or "Not checked". Hide a check that does not apply to your site.
-* **Changed:** Cloudflare activity and the security checks need three more read-only permissions on the API token. Blocking works without them. Token permissions (Settings > Key and Cloudflare) shows which ones are missing and how to add them.
-* New: the dashboard widget shows how many requests Cloudflare blocked in the last 24 hours.
-* New: AI assistants can read Cloudflare activity, look up Ray IDs and read the security checks with the get-cloudflare-activity, lookup-ray-id and get-security-checks abilities. run-checks also re-reads the security checks.
+* **New:** Cloudflare® activity (Origin Lock > Cloudflare® activity): what Cloudflare® blocked or challenged on your site in the last 24 hours and 7 days, sorted into kinds (logins, admin and uploads; probes for private files; known attacks; everything else), with the top addresses, rules and countries and the latest blocks. Read-only, and visitors' IP addresses are never read or stored.
+* **New:** "Why was this blocked?": paste the Ray ID™ from the Cloudflare® block page to see which Cloudflare® feature or rule blocked the request, which part of the site it hit, and what to do if it was a mistake.
+* **New:** Cloudflare® security checks on the Origin Lock dashboard, read every day: Always Use HTTPS, the oldest TLS version allowed, HSTS, whether a custom security rule protects the WordPress login page, blocks on the WordPress admin or media uploads, and the findings from Cloudflare® Security Insights (such as missing SPF or DMARC email records), each in plain words with a link to the right Cloudflare® page. Checks show "Needs a look", "Optional", "OK" or "Not checked". Hide a check that does not apply to your site.
+* **Changed:** Cloudflare® activity and the security checks need three more read-only permissions on the API token. Blocking works without them. Token permissions (Settings > Key and Cloudflare®) shows which ones are missing and how to add them.
+* New: the dashboard widget shows how many requests Cloudflare® blocked in the last 24 hours.
+* New: AI assistants can read Cloudflare® activity, look up Ray ID™ values and read the security checks with the get-cloudflare-activity, lookup-ray-id and get-security-checks abilities. run-checks also re-reads the security checks.
 
 = 0.7.0 =
-* **New:** the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
+* **New:** the secret header and the Cloudflare® IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare® and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.
 * New: ".htaccess debug mode" (Settings > .htaccess). While on, emails about restored .htaccess rules attach a copy of the file as it was before the fix, with Origin Lock's keys removed, and start with a warning to turn the mode off (in both the HTML and plain-text versions of the email). It turns itself off after 7 days. Also available to AI assistants as the set-htaccess-debug ability.
 * New: choose how often the automatic key changes, from every hour to every 90 days (hours, days or weeks). Every day stays the default and the recommendation. Also reported by the get-status ability.
 * New: the Origin Lock menu shows a count when messages are waiting on its dashboard.
@@ -116,32 +122,32 @@ Yes, with the secret header method. The plugin detects that setting and explains
 
 = 0.5.0 =
 * **New:** "Keep Origin Lock running" (Settings > Access), an optional must-use loader that starts the plugin even if it is switched off without its own deactivation step. Recommended when access is restricted. Managers deactivating the plugin removes the loader; it is put back on activation, repaired if missing, and removed on uninstall. A notice explains when the plugin is only running because of the loader.
-* New: boxes that ask you to change something (the token permission notice, "not behind Cloudflare" and "checks could not be completed") have a "Validate your changes" button that runs the checks again.
+* New: boxes that ask you to change something (the token permission notice, "not behind Cloudflare®" and "checks could not be completed") have a "Validate your changes" button that runs the checks again.
 * "Check now" and "Validate your changes" have icons.
-* The "Full (strict)" steps link only to Cloudflare's encryption mode page ("Configure").
+* The "Full (strict)" steps link only to the Cloudflare® encryption mode page ("Configure").
 
 = 0.4.0 =
 * New: WordPress Abilities API support (WordPress 6.9+), so AI assistants connected through MCP and REST API clients can get the status, run the checks, read the log, pause or resume blocking, and rotate the key. Only people allowed to manage the plugin can use them. Turn them off with the pxol_abilities_enabled filter.
-* Token instructions: adding the Zone Settings Read permission now uses Cloudflare's "Search for permission groups..." field.
-* The steps for switching to "Full (strict)" link straight to the SSL/TLS pages in Cloudflare.
+* Token instructions: adding the Zone Settings Read permission now uses the Cloudflare® "Search for permission groups..." field.
+* The steps for switching to "Full (strict)" link straight to the SSL/TLS pages in Cloudflare®.
 
 = 0.3.1 =
-* The "Connection from Cloudflare to this server" box is now a card on the dashboard, with its details always shown.
+* The "Connection from Cloudflare® to this server" box is now a card on the dashboard, with its details always shown.
 * When the API token cannot read the SSL/TLS mode, the card shows a notice with the steps to update the token's permissions. Close it until the next check, or press Ignore to hide it.
 * The dashboard uses the full width of the screen and adds a column when there is room.
 * Fixed the dashboard scrolling sideways on phones.
 
 = 0.3.0 =
-* New: reads Cloudflare's SSL/TLS encryption mode (needs the optional Zone > Zone Settings > Read token permission, now included in the "Create the token" link). The dashboard notice states the real mode: "Full (strict)" shows as encrypted and verified; "Full", "Flexible" and "Off" explain the risk and, when the server's certificate already supports it, how to switch to "Full (strict)".
+* New: reads the Cloudflare® SSL/TLS encryption mode (needs the optional Zone > Zone Settings > Read token permission, now included in the "Create the token" link). The dashboard notice states the real mode: "Full (strict)" shows as encrypted and verified; "Full", "Flexible" and "Off" explain the risk and, when the server's certificate already supports it, how to switch to "Full (strict)".
 * The connection check has a fifth, optional step for the SSL/TLS mode; a missing permission shows as a warning, not a failure.
 * The mode is checked on connecting, on "Check now", on "Run the check again" and daily, and appears in the dashboard widget for managers.
-* **Existing tokens keep working. To see the mode, add Zone > Zone Settings > Read to the token in Cloudflare.**
+* **Existing tokens keep working. To see the mode, add Zone > Zone Settings > Read to the token in Cloudflare®.**
 
 = 0.2.5 =
 * "Confirm it from outside": removed the "Not confirmed" notice. The card still says where the address came from, and its guide to the 000 result covers a wrong address.
 
 = 0.2.4 =
-* "Confirm it from outside": the curl command now includes -k. Servers with a Cloudflare Origin Certificate (trusted only by Cloudflare) made curl stop at the certificate and print 000 instead of the status code. It also stops after 10 seconds.
+* "Confirm it from outside": the curl command now includes -k. Servers with a Cloudflare® Origin Certificate (trusted only by Cloudflare®) made curl stop at the certificate and print 000 instead of the status code. It also stops after 10 seconds.
 * The card explains each result: 403 (blocked, as wanted), 000 (no answer: a firewall or the wrong address, and how to tell which) and 200/301/302 (not blocked).
 * An address only known as the server's outgoing address is marked "Not confirmed", with advice to ask the host for the incoming one.
 
@@ -159,27 +165,27 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * The certificate notice has Technical details listing each address tried and what it answered with.
 
 = 0.2.0 =
-* Setup wizard: connecting Cloudflare now happens on one page. The token is checked without leaving the page, the result shows above the button, and the key and header rule are created (or the key replaced) in the same step. Continue unlocks once it works.
+* Setup wizard: connecting Cloudflare® now happens on one page. The token is checked without leaving the page, the result shows above the button, and the key and header rule are created (or the key replaced) in the same step. Continue unlocks once it works.
 * Setup wizard: new "Who can manage" step.
 * Removed the Zone ID field: with the pre-filled token permissions the domain is always found automatically.
-* **Removed:** the option to turn on blocking without verifying the path through Cloudflare.
+* **Removed:** the option to turn on blocking without verifying the path through Cloudflare®.
 * **New:** WordPress dashboard widget: full status for people who manage the plugin; a simple protected / not protected for other users, and the managers are emailed when there is a fault.
-* Checks the certificate this server presents to Cloudflare (Cloudflare Origin Certificate, public, self-signed or missing) and shows its status and advice on the dashboard.
+* Checks the certificate this server presents to Cloudflare® (Cloudflare® Origin Certificate, public, self-signed or missing) and shows its status and advice on the dashboard.
 * Settings are split into tabs.
 * Removed the "Options Explained" page (each option is explained where it is chosen).
 * The "server rewrites visitor IPs" notice is replaced by a "?" explanation in the checks table.
 
 = 0.1.2 =
-* Fix: the "Create the token in Cloudflare" link now pre-fills Zone > Transform Rules > Edit. It filled in the account-level permission before, which cannot edit the domain's rules.
+* Fix: the "Create the token in Cloudflare®" link now pre-fills Zone > Transform Rules > Edit. It filled in the account-level permission before, which cannot edit the domain's rules.
 
 = 0.1.1 =
 * Setup wizard: big choices start unselected (unless only one is available) and must be chosen to continue; choices are kept when going Back; key management has its own step with no separate Save button.
-* Instructions and error messages link straight to the right Cloudflare dashboard page.
-* Cloudflare errors show what Cloudflare actually said (request, HTTP status and message) under "Technical details".
+* Instructions and error messages link straight to the right Cloudflare® dashboard page.
+* Cloudflare® errors show what Cloudflare® actually said (request, HTTP status and message) under "Technical details".
 * Connection check tells network, token, domain and Transform Rules permission problems apart, step by step.
 * A token that cannot see any domains, or not this one, gets its own explanation listing the domains it can see.
 * Zone ID can be entered by hand when the domain is not found automatically.
-* "Create the token in Cloudflare" button opens the token form with the permissions filled in.
+* "Create the token in Cloudflare®" button opens the token form with the permissions filled in.
 * Settings: the token, Zone ID and connection check now sit inside the Automatic key option; the other option has a switch button.
 
 = 0.1.0 =
@@ -189,5 +195,5 @@ Yes, with the secret header method. The plugin detects that setting and explains
 * Header rule covers www and non-www hostnames by default.
 * Deactivation explains what to do if the rules cannot be removed.
 * Pause blocking for a set time instead of deactivating; choose whether deactivation keeps the .htaccess rules.
-* Deleting the plugin lists anything you must remove by hand (Cloudflare rule or API token, wp-config.php lines) before it goes ahead.
+* Deleting the plugin lists anything you must remove by hand (Cloudflare® rule or API token, wp-config.php lines) before it goes ahead.
 * .htaccess rules record when they were last updated.

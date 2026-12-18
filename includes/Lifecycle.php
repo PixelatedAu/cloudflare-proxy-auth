@@ -142,7 +142,7 @@ final class Lifecycle {
 		$detail   = $e instanceof Errors\OriginLockException ? Errors\ErrorCatalog::get( $e->error_code(), $e->context() ) : null;
 
 		$html  = '<h1>' . esc_html__( 'The .htaccess rules could not be removed', 'pixelated-origin-lock' ) . '</h1>';
-		$html .= '<p>' . esc_html__( 'Deactivating Origin Lock normally removes its rules from .htaccess, but this time the file could not be changed. If you deactivate anyway, the rules stay in place and keep blocking visitors who do not come through Cloudflare, with nothing in WordPress to remind you they are there.', 'pixelated-origin-lock' ) . '</p>';
+		$html .= '<p>' . esc_html__( 'Deactivating Origin Lock normally removes its rules from .htaccess, but this time the file could not be changed. If you deactivate anyway, the rules stay in place and keep blocking visitors who do not come through Cloudflare®, with nothing in WordPress to remind you they are there.', 'pixelated-origin-lock' ) . '</p>';
 		if ( $detail ) {
 			$html .= '<p><strong>' . esc_html( $detail['title'] ) . '</strong><br>' . esc_html( $detail['explanation'] ) . '</p>';
 		}

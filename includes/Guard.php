@@ -114,7 +114,7 @@ final class Guard {
 
 		if ( $decision['allow'] ) {
 			if ( 'pending' === $decision['slot'] ) {
-				KeyManager::promote_pending( 'Cloudflare started sending it' );
+				KeyManager::promote_pending( 'Cloudflare® started sending it' );
 			}
 			Probe::maybe_respond( $server, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Probe uses its own one-time token.
 			return;
@@ -162,7 +162,7 @@ final class Guard {
 		$labels = array(
 			'missing_key'       => 'no secret header',
 			'invalid_key'       => 'wrong secret header',
-			'not_cloudflare_ip' => 'not a Cloudflare address',
+			'not_cloudflare_ip' => 'not a Cloudflare® address',
 		);
 		return $labels[ $reason ] ?? $reason;
 	}

@@ -125,8 +125,8 @@ class TokenPermissionsTest extends TestCase {
 		$this->assertSame( 1, substr_count( $html, '#pxol-permissions' ), 'One link, not two' );
 
 		$this->assertSame(
-			'See <a href="' . esc_url( TokenPermissions::url() ) . '">Token permissions (Settings &gt; Key and Cloudflare)</a> and <a href="' . esc_url( admin_url( 'admin.php?page=pxol-settings&tab=key' ) ) . '">Settings &gt; Key and Cloudflare</a>.',
-			View::place_links( esc_html( 'See Token permissions (Settings > Key and Cloudflare) and Settings > Key and Cloudflare.' ) )
+			'See <a href="' . esc_url( TokenPermissions::url() ) . '">Token permissions (Settings &gt; Key and Cloudflare®)</a> and <a href="' . esc_url( admin_url( 'admin.php?page=pxol-settings&tab=key' ) ) . '">Settings &gt; Key and Cloudflare®</a>.',
+			View::place_links( esc_html( 'See Token permissions (Settings > Key and Cloudflare®) and Settings > Key and Cloudflare®.' ) )
 		);
 	}
 }

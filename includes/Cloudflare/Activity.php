@@ -29,12 +29,19 @@ final class Activity {
 	public const EVENT_LIMIT = 500;
 
 	/**
+	 * Days of hourly block counts kept for the dashboard chart. Each refresh
+	 * reads the last week, so a longer history builds up over time.
+	 */
+	public const HISTORY_DAYS = 14;
+
+	/**
 	 * Counts and events for the last day and week, one GraphQL request.
 	 */
 	private const QUERY = 'query($zone: String!, $day: Time!, $week: Time!, $now: Time!) {
 	viewer { zones(filter: { zoneTag: $zone }) {
 		day: httpRequestsAdaptiveGroups(filter: { datetime_geq: $day, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
 		week: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
+		hours: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "block" }, limit: 200) { count dimensions { datetimeHour } }
 		events: firewallEventsAdaptive(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 500, orderBy: [datetime_DESC]) {
 			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval
 		}
@@ -140,6 +147,8 @@ final class Activity {
 			'day'     => $previous['day'] ?? null,
 			'week'    => $previous['week'] ?? null,
 			'events'  => $previous['events'] ?? null,
+			'hours'   => $previous['hours'] ?? array(),
+			'since'   => (int) ( $previous['since'] ?? 0 ),
 		);
 
 		try {
@@ -151,7 +160,7 @@ final class Activity {
 					'week' => self::iso( $now - WEEK_IN_SECONDS ),
 					'now'  => self::iso( $now ),
 				),
-				'read Cloudflare activity'
+				'read Cloudflare® activity'
 			);
 			$zone     = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$snapshot = array_merge(
@@ -161,16 +170,85 @@ final class Activity {
 					'day'     => self::counts( (array) ( $zone['day'] ?? array() ) ),
 					'week'    => self::counts( (array) ( $zone['week'] ?? array() ) ),
 					'events'  => array_map( array( self::class, 'event' ), array_slice( (array) ( $zone['events'] ?? array() ), 0, self::EVENT_LIMIT ) ),
+					'hours'   => self::merge_hours( (array) $snapshot['hours'], (array) ( $zone['hours'] ?? array() ), $now ),
+					'since'   => $snapshot['since'] ? min( $snapshot['since'], $now - WEEK_IN_SECONDS ) : $now - WEEK_IN_SECONDS,
 				)
 			);
 		} catch ( OriginLockException $e ) {
 			$snapshot['error']  = self::error_kind( $e->error_code() );
 			$snapshot['detail'] = (string) ( $e->context()['detail'] ?? $e->error_code() );
-			Logger::log( Logger::NOTICE, Logger::CH_CLOUDFLARE, 'Could not read Cloudflare activity.', array( 'error' => $e->error_code() ) + $e->context() );
+			Logger::log( Logger::NOTICE, Logger::CH_CLOUDFLARE, 'Could not read Cloudflare® activity.', array( 'error' => $e->error_code() ) + $e->context() );
 		}
 
 		Store::set( self::OPTION, $snapshot );
 		return $snapshot;
+	}
+
+	/**
+	 * Add newly read hourly block counts to the stored ones. An hour read
+	 * again keeps the larger count (the oldest hour of a read is partial),
+	 * and hours older than HISTORY_DAYS are dropped.
+	 *
+	 * @param array<int|string, mixed> $stored Hour start (Unix time) => blocked requests.
+	 * @param array<int, mixed>        $rows   httpRequestsAdaptiveGroups rows with datetimeHour.
+	 * @param int                      $now    Current time.
+	 * @return array<int, int>
+	 */
+	public static function merge_hours( array $stored, array $rows, int $now ): array {
+		$hours = array();
+		foreach ( $stored as $hour => $count ) {
+			$hours[ (int) $hour ] = (int) $count;
+		}
+		foreach ( $rows as $row ) {
+			$hour = is_array( $row ) ? (int) strtotime( (string) ( $row['dimensions']['datetimeHour'] ?? '' ) ) : 0;
+			if ( $hour > 0 ) {
+				$hours[ $hour ] = max( $hours[ $hour ] ?? 0, (int) ( $row['count'] ?? 0 ) );
+			}
+		}
+		$cutoff = $now - ( self::HISTORY_DAYS + 1 ) * DAY_IN_SECONDS;
+		$hours  = array_filter( $hours, static fn( $hour ) => $hour >= $cutoff, ARRAY_FILTER_USE_KEY );
+		ksort( $hours );
+		return $hours;
+	}
+
+	/**
+	 * Requests Cloudflare blocked on each of the last days, by the site's
+	 * own calendar days. A day before the stored history began is null
+	 * (unknown), not zero.
+	 *
+	 * @param int $days Number of days, ending today.
+	 * @return array<string, int|null>|null Date (Y-m-d) => count, oldest first; null without a snapshot.
+	 */
+	public static function daily_blocks( int $days = self::HISTORY_DAYS ): ?array {
+		$last = self::last();
+		if ( ! $last || empty( $last['since'] ) ) {
+			return null;
+		}
+		return self::by_day( (array) ( $last['hours'] ?? array() ), (int) $last['since'], $days );
+	}
+
+	/**
+	 * Hourly counts summed into the site's calendar days.
+	 *
+	 * @param array<int|string, mixed> $hours Hour start (Unix time) => count.
+	 * @param int                      $since Counts are known from this time on.
+	 * @param int                      $days  Number of days, ending today.
+	 * @return array<string, int|null> Date (Y-m-d) => count, oldest first.
+	 */
+	public static function by_day( array $hours, int $since, int $days ): array {
+		$out   = array();
+		$today = new \DateTimeImmutable( 'today', wp_timezone() );
+		for ( $i = $days - 1; $i >= 0; $i-- ) {
+			$day                            = $today->modify( '-' . $i . ' days' );
+			$out[ $day->format( 'Y-m-d' ) ] = $day->modify( '+1 day' )->getTimestamp() <= $since ? null : 0;
+		}
+		foreach ( $hours as $hour => $count ) {
+			$date = wp_date( 'Y-m-d', (int) $hour );
+			if ( is_string( $date ) && array_key_exists( $date, $out ) ) {
+				$out[ $date ] = (int) $out[ $date ] + (int) $count;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -433,8 +511,8 @@ final class Activity {
 		);
 
 		if ( empty( $result['found'] ) ) {
-			$out['headline'] = __( 'Cloudflare has no record of this Ray ID for this domain.', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Cloudflare keeps a sample of requests for 30 days, so it may not have kept this one. The Ray ID may also belong to another website. If the person can make it happen again, ask for the new Ray ID straight away.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Cloudflare® has no record of this Ray ID™ for this domain.', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Cloudflare® keeps a sample of requests for 30 days, so it may not have kept this one. The Ray ID™ may also belong to another website. If the person can make it happen again, ask for the new Ray ID™ straight away.', 'pixelated-origin-lock' );
 			return $out;
 		}
 
@@ -456,15 +534,15 @@ final class Activity {
 			$out['advice']   = __( 'A security rule matched this request but did not stop it.', 'pixelated-origin-lock' );
 		} elseif ( $status >= 500 ) {
 			/* translators: %d: HTTP status code */
-			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
-			$out['advice']   = __( 'Errors in the 500s come from this server or from Cloudflare\'s connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
+			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare®: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'Errors in the 500s come from this server or from the Cloudflare® connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
 		} elseif ( 403 === $status ) {
-			$out['headline'] = __( 'Not blocked by Cloudflare: Cloudflare passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare, so it was not Origin Lock.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
 		} else {
 			/* translators: %d: HTTP status code */
-			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );
-			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID on the page they saw.', 'pixelated-origin-lock' );
+			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare® passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID™ on the page they saw.', 'pixelated-origin-lock' );
 		}
 		return $out;
 	}

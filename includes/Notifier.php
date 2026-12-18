@@ -89,7 +89,7 @@ final class Notifier {
 		} else {
 			/* translators: %s: site name */
 			$subject = sprintf( __( '[%s] Origin Lock could not restore its .htaccess rules', 'pixelated-origin-lock' ), $site );
-			$result  = __( 'The plugin could not put the rules back. WordPress pages are still checked by the plugin, but images, scripts and other files can be reached without going through Cloudflare until this is fixed.', 'pixelated-origin-lock' );
+			$result  = __( 'The plugin could not put the rules back. WordPress pages are still checked by the plugin, but images, scripts and other files can be reached without going through Cloudflare® until this is fixed.', 'pixelated-origin-lock' );
 		}
 
 		$lines = array(

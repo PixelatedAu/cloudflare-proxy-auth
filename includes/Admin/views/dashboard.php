@@ -98,8 +98,8 @@ $pxol_modes     = array(
 		<h2><?php esc_html_e( 'Your request right now', 'pixelated-origin-lock' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'This is how your own visit to this page reached the server.', 'pixelated-origin-lock' ); ?></p>
 		<table class="widefat striped pxol-table"><tbody>
-			<tr><th><?php esc_html_e( 'Came through Cloudflare', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( View::yes_no( $pxol_browser['via_cloudflare'] ) ); ?></td></tr>
-			<tr><th><?php esc_html_e( 'Connecting address', 'pixelated-origin-lock' ); ?></th><td><code><?php echo esc_html( $pxol_browser['remote_addr'] ); ?></code> <?php echo $pxol_browser['remote_is_cf'] ? esc_html__( '(Cloudflare)', 'pixelated-origin-lock' ) : ''; ?></td></tr>
+			<tr><th><?php esc_html_e( 'Came through Cloudflare®', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( View::yes_no( $pxol_browser['via_cloudflare'] ) ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'Connecting address', 'pixelated-origin-lock' ); ?></th><td><code><?php echo esc_html( $pxol_browser['remote_addr'] ); ?></code> <?php echo $pxol_browser['remote_is_cf'] ? esc_html__( '(Cloudflare®)', 'pixelated-origin-lock' ) : ''; ?></td></tr>
 			<tr><th><?php esc_html_e( 'Secret header', 'pixelated-origin-lock' ); ?></th><td>
 				<?php
 				if ( '' !== $pxol_browser['key_slot'] ) {
@@ -157,7 +157,7 @@ $pxol_modes     = array(
 	<h2><?php esc_html_e( 'If you ever get locked out', 'pixelated-origin-lock' ); ?></h2>
 	<ol>
 		<li><?php esc_html_e( 'Add this line to wp-config.php (above "That\'s all, stop editing"):', 'pixelated-origin-lock' ); ?> <code>define( 'PXOL_EMERGENCY_DISABLE', true );</code></li>
-		<li><?php esc_html_e( 'If .htaccess blocking was on, also delete the block between "# BEGIN force all traffic through Cloudflare" and "# END force all traffic through Cloudflare" in .htaccess, using FTP or your host\'s file manager.', 'pixelated-origin-lock' ); ?></li>
+		<li><?php esc_html_e( 'If .htaccess blocking was on, also delete the block between "# BEGIN force all traffic through Cloudflare®" and "# END force all traffic through Cloudflare®" in .htaccess, using FTP or your host\'s file manager.', 'pixelated-origin-lock' ); ?></li>
 		<li><?php esc_html_e( 'With WP-CLI you can run:', 'pixelated-origin-lock' ); ?> <code>wp origin-lock off</code></li>
 	</ol>
 </div>

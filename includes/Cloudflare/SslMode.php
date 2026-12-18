@@ -50,7 +50,7 @@ final class SslMode {
 		}
 		$result = array_merge( array( 'time' => time() ), $read );
 		Scheduler::set_state( 'ssl_mode', $result );
-		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Checked Cloudflare\'s SSL/TLS mode.', $result );
+		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Checked the Cloudflare® SSL/TLS mode.', $result );
 		return $result;
 	}
 
@@ -107,7 +107,7 @@ final class SslMode {
 	 */
 	public static function switch_steps(): string {
 		/* translators: 1: "SSL/TLS", 2: "Configure" (Cloudflare dashboard names) */
-		return sprintf( __( 'In Cloudflare, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ), 'SSL/TLS', '"Configure"' );
+		return sprintf( __( 'In Cloudflare®, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ), 'SSL/TLS', '"Configure"' );
 	}
 
 	/**
@@ -116,7 +116,7 @@ final class SslMode {
 	public static function switch_steps_html(): string {
 		return sprintf(
 			/* translators: 1: "SSL/TLS", 2: "Configure" (Cloudflare dashboard names) */
-			esc_html__( 'In Cloudflare, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ),
+			esc_html__( 'In Cloudflare®, open %1$s, choose %2$s next to the encryption mode, and select "Full (strict)".', 'pixelated-origin-lock' ),
 			'SSL/TLS',
 			DashboardLinks::html( DashboardLinks::SSL_TLS_CONFIG, '"Configure"' )
 		);
@@ -145,8 +145,8 @@ final class SslMode {
 			return array(
 				'level'   => 'good',
 				/* translators: %s: mode name */
-				'summary' => $summary( __( 'Encrypted and verified (Cloudflare SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
-				'advice'  => __( 'Cloudflare checks this server\'s certificate on every connection, so traffic between Cloudflare and this server is encrypted and verified. As long as your site loads, the certificate is valid.', 'pixelated-origin-lock' ),
+				'summary' => $summary( __( 'Encrypted and verified (Cloudflare® SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
+				'advice'  => __( 'Cloudflare® checks this server\'s certificate on every connection, so traffic between Cloudflare® and this server is encrypted and verified. As long as your site loads, the certificate is valid.', 'pixelated-origin-lock' ),
 				'switch'  => false,
 			);
 		}
@@ -154,10 +154,10 @@ final class SslMode {
 			return array(
 				'level'   => 'warning',
 				/* translators: %s: mode name */
-				'summary' => $summary( __( 'Encrypted, but the certificate is not checked (Cloudflare SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
+				'summary' => $summary( __( 'Encrypted, but the certificate is not checked (Cloudflare® SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
 				'advice'  => $ready
-					? __( 'Traffic between Cloudflare and this server is encrypted, but Cloudflare does not check the certificate, so it cannot tell this server from an impostor. Your certificate already works with "Full (strict)", so you can switch now.', 'pixelated-origin-lock' ) . ' ' . $switch
-					: __( 'Traffic between Cloudflare and this server is encrypted, but Cloudflare does not check the certificate. Before switching to "Full (strict)", make sure this server has a valid certificate for your domain: a free Cloudflare Origin Certificate is the simplest. If the site shows Cloudflare error 526 after switching, switch back and check the certificate.', 'pixelated-origin-lock' ),
+					? __( 'Traffic between Cloudflare® and this server is encrypted, but Cloudflare® does not check the certificate, so it cannot tell this server from an impostor. Your certificate already works with "Full (strict)", so you can switch now.', 'pixelated-origin-lock' ) . ' ' . $switch
+					: __( 'Traffic between Cloudflare® and this server is encrypted, but Cloudflare® does not check the certificate. Before switching to "Full (strict)", make sure this server has a valid certificate for your domain: a free Cloudflare® Origin Certificate is the simplest. If the site shows Cloudflare® error 526 after switching, switch back and check the certificate.', 'pixelated-origin-lock' ),
 				'switch'  => $ready,
 			);
 		}
@@ -165,10 +165,10 @@ final class SslMode {
 			return array(
 				'level'   => 'error',
 				/* translators: %s: mode name */
-				'summary' => $summary( __( 'Not encrypted (Cloudflare SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
-				'advice'  => __( 'Cloudflare connects to this server over plain HTTP, so traffic between them is not encrypted, and sites that redirect to HTTPS can get stuck in a redirect loop.', 'pixelated-origin-lock' ) . ' ' . ( $ready
+				'summary' => $summary( __( 'Not encrypted (Cloudflare® SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
+				'advice'  => __( 'Cloudflare® connects to this server over plain HTTP, so traffic between them is not encrypted, and sites that redirect to HTTPS can get stuck in a redirect loop.', 'pixelated-origin-lock' ) . ' ' . ( $ready
 					? __( 'Your certificate already works with "Full (strict)", so you can switch now.', 'pixelated-origin-lock' ) . ' ' . $switch
-					: __( 'Install a Cloudflare Origin Certificate on this server (or ask your host to), then switch to "Full (strict)".', 'pixelated-origin-lock' ) ),
+					: __( 'Install a Cloudflare® Origin Certificate on this server (or ask your host to), then switch to "Full (strict)".', 'pixelated-origin-lock' ) ),
 				'switch'  => $ready,
 			);
 		}
@@ -176,16 +176,16 @@ final class SslMode {
 			return array(
 				'level'   => 'error',
 				/* translators: %s: mode name */
-				'summary' => $summary( __( 'HTTPS is turned off (Cloudflare SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
-				'advice'  => __( 'Cloudflare is not using HTTPS for this site, so visitors\' connections are not encrypted. Turn on HTTPS in Cloudflare\'s SSL/TLS settings and choose "Full (strict)", with a Cloudflare Origin Certificate on this server.', 'pixelated-origin-lock' ),
+				'summary' => $summary( __( 'HTTPS is turned off (Cloudflare® SSL/TLS mode: %s)', 'pixelated-origin-lock' ) ),
+				'advice'  => __( 'Cloudflare® is not using HTTPS for this site, so visitors\' connections are not encrypted. Turn on HTTPS in the Cloudflare® SSL/TLS settings and choose "Full (strict)", with a Cloudflare® Origin Certificate on this server.', 'pixelated-origin-lock' ),
 				'switch'  => $ready,
 			);
 		}
 		return array(
 			'level'   => 'info',
 			/* translators: %s: mode name */
-			'summary' => $summary( __( 'Unrecognised Cloudflare SSL/TLS mode (%s)', 'pixelated-origin-lock' ) ),
-			'advice'  => __( 'The plugin does not recognise this mode. Check it in Cloudflare\'s SSL/TLS settings.', 'pixelated-origin-lock' ),
+			'summary' => $summary( __( 'Unrecognised Cloudflare® SSL/TLS mode (%s)', 'pixelated-origin-lock' ) ),
+			'advice'  => __( 'The plugin does not recognise this mode. Check it in the Cloudflare® SSL/TLS settings.', 'pixelated-origin-lock' ),
 			'switch'  => false,
 		);
 	}

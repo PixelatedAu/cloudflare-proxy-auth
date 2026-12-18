@@ -258,7 +258,7 @@ class SecurityChecksTest extends TestCase {
 		ob_start();
 		\Pixelated\OriginLock\Admin\View::security_checks_card();
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'Cloudflare security checks', $html );
+		$this->assertStringContainsString( 'Cloudflare® security checks', $html );
 		$this->assertStringContainsString( 'Always Use HTTPS is off', $html );
 		$this->assertStringContainsString( 'Hidden checks (1)', $html );
 
@@ -313,16 +313,16 @@ class SecurityChecksTest extends TestCase {
 		$checks = array_column( SecurityChecks::checks(), null, 'id' );
 
 		$this->assertArrayNotHasKey( 'cf-tls_version_old', $checks, 'Covered by "Oldest TLS version allowed"' );
-		$this->assertSame( 'About the certificate Cloudflare shows visitors (ECDSA P-256)', $checks['cf-tls_ecdsa_p256']['title'] );
+		$this->assertSame( 'About the certificate Cloudflare® shows visitors (ECDSA P-256)', $checks['cf-tls_ecdsa_p256']['title'] );
 		$this->assertSame( 'https://dash.cloudflare.com/abc/example.org/ssl-tls/edge-certificates', $checks['cf-tls_ecdsa_p256']['url'] );
-		$this->assertSame( "See Cloudflare's recommendation", $checks['cf-tls_ecdsa_p256']['url_label'] );
-		$this->assertSame( 'A DNS record bypasses Cloudflare', $checks['cf-unproxied_a_record']['title'] );
+		$this->assertSame( 'See the Cloudflare® recommendation', $checks['cf-tls_ecdsa_p256']['url_label'] );
+		$this->assertSame( 'A DNS record bypasses Cloudflare®', $checks['cf-unproxied_a_record']['title'] );
 		$this->assertSame( \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS, $checks['cf-unproxied_a_record']['link'] );
 		$this->assertStringContainsString( 'Found on: old.example.org.', $checks['cf-unproxied_a_record']['meaning'] );
 		$this->assertSame( 1, count( array_filter( array_keys( $checks ), static fn( $id ) => 'cf-unproxied_a_record' === $id ) ), 'Once, not per hostname' );
 		$this->assertSame( 'Something brand new', $checks['cf-something_brand_new']['title'] );
 		$this->assertSame( SecurityChecks::INSIGHTS_URL, $checks['cf-something_brand_new']['url'], 'A link outside Cloudflare is not used' );
-		$this->assertStringNotContainsString( 'Open Security in Cloudflare for the details', (string) wp_json_encode( $checks ) );
+		$this->assertStringNotContainsString( 'Open Security in Cloudflare® for the details', (string) wp_json_encode( $checks ) );
 
 		// Without the HTTPS settings, the TLS finding is shown in plain words.
 		$data             = SecurityChecks::last();

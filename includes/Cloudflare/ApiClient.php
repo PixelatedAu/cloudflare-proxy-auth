@@ -167,7 +167,7 @@ final class ApiClient {
 				'tried'   => $tried,
 				'visible' => null === $visible ? 'could not be listed' : ( $visible ? implode( ', ', $visible ) : 'none' ),
 				'request' => 'GET /zones?name=…',
-				'detail'  => 'Cloudflare answered successfully, with no matching zone.',
+				'detail'  => 'Cloudflare® answered successfully, with no matching zone.',
 			)
 		);
 	}
@@ -210,7 +210,7 @@ final class ApiClient {
 				$add( $label, 'skip', __( 'Not checked, because the step above failed.', 'pixelated-origin-lock' ) );
 			}
 		};
-		$l_net   = __( 'Reach the Cloudflare API', 'pixelated-origin-lock' );
+		$l_net   = __( 'Reach the Cloudflare® API', 'pixelated-origin-lock' );
 		$l_token = __( 'Token is valid and active', 'pixelated-origin-lock' );
 		$l_zone  = __( 'Token can see this domain', 'pixelated-origin-lock' );
 		$l_rules = self::rules_label();
@@ -233,7 +233,7 @@ final class ApiClient {
 			$expires = (string) ( $result['expires_on'] ?? '' );
 			if ( 'active' !== $status ) {
 				/* translators: %s: token status from Cloudflare */
-				$add( $l_token, 'fail', sprintf( __( 'Cloudflare says the token is "%s", not active.', 'pixelated-origin-lock' ), $status ), $verify['detail'] );
+				$add( $l_token, 'fail', sprintf( __( 'Cloudflare® says the token is "%s", not active.', 'pixelated-origin-lock' ), $status ), $verify['detail'] );
 				$skip( array( $l_zone, $l_rules, $l_ssl ) );
 				return $checks;
 			}
@@ -244,7 +244,7 @@ final class ApiClient {
 			$zones = $this->raw( 'GET', '/zones?per_page=1' );
 			if ( ! $zones['ok'] ) {
 				/* translators: %d: HTTP status */
-				$add( $l_token, 'fail', sprintf( __( 'Cloudflare did not accept the token (HTTP %d).', 'pixelated-origin-lock' ), $verify['status'] ), $verify['detail'] );
+				$add( $l_token, 'fail', sprintf( __( 'Cloudflare® did not accept the token (HTTP %d).', 'pixelated-origin-lock' ), $verify['status'] ), $verify['detail'] );
 				$skip( array( $l_zone, $l_rules, $l_ssl ) );
 				return $checks;
 			}
@@ -277,18 +277,18 @@ final class ApiClient {
 			$add( $l_rules, 'fail', __( 'The token is not allowed to use Transform Rules on this domain. Add the permission Zone > Transform Rules > Edit to the token.', 'pixelated-origin-lock' ), $rules['detail'] );
 		} else {
 			/* translators: %d: HTTP status */
-			$add( $l_rules, 'fail', sprintf( __( 'Cloudflare answered with HTTP %d.', 'pixelated-origin-lock' ), $rules['status'] ), $rules['detail'] );
+			$add( $l_rules, 'fail', sprintf( __( 'Cloudflare® answered with HTTP %d.', 'pixelated-origin-lock' ), $rules['status'] ), $rules['detail'] );
 		}
 
 		// 5 (optional): the SSL/TLS mode.
 		$ssl = $this->ssl_mode( $zone_id );
 		if ( '' !== $ssl['value'] ) {
 			/* translators: %s: SSL/TLS mode */
-			$add( $l_ssl, 'pass', sprintf( __( 'Yes. Cloudflare\'s SSL/TLS mode for this domain is %s.', 'pixelated-origin-lock' ), SslMode::label( $ssl['value'] ) ) );
+			$add( $l_ssl, 'pass', sprintf( __( 'Yes. The Cloudflare® SSL/TLS mode for this domain is %s.', 'pixelated-origin-lock' ), SslMode::label( $ssl['value'] ) ) );
 		} elseif ( 'no_permission' === $ssl['error'] ) {
-			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: Token permissions (Settings > Key and Cloudflare) shows how to add Zone > Zone Settings > Read, so the plugin can check that Cloudflare verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
+			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: Token permissions (Settings > Key and Cloudflare®) shows how to add Zone > Zone Settings > Read, so the plugin can check that Cloudflare® verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
 		} else {
-			$add( $l_ssl, 'warn', __( 'Cloudflare did not return the SSL/TLS mode. This is optional and does not affect blocking.', 'pixelated-origin-lock' ), $ssl['detail'] );
+			$add( $l_ssl, 'warn', __( 'Cloudflare® did not return the SSL/TLS mode. This is optional and does not affect blocking.', 'pixelated-origin-lock' ), $ssl['detail'] );
 		}
 		return $checks;
 	}
@@ -505,7 +505,7 @@ final class ApiClient {
 			$detail = 'Not JSON: ' . substr( wp_strip_all_tags( $response['body'] ), 0, 200 );
 		}
 
-		Logger::log( Logger::DEBUG, Logger::CH_CLOUDFLARE, sprintf( 'Cloudflare API %s %s → %d', $method, strtok( $path, '?' ), $status ), array( 'detail' => $detail ) );
+		Logger::log( Logger::DEBUG, Logger::CH_CLOUDFLARE, sprintf( 'Cloudflare® API %s %s → %d', $method, strtok( $path, '?' ), $status ), array( 'detail' => $detail ) );
 
 		return array(
 			'ok'     => $status >= 200 && $status < 300 && is_array( $data ) && ! empty( $data['success'] ),

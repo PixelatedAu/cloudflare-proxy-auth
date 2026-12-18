@@ -113,11 +113,20 @@ class ActivityTest extends TestCase {
 						),
 					),
 					'events' => array( self::row( '/wp-config.php.bak' ) ),
+					'hours'  => array(
+						array(
+							'count'      => 7,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
 				)
 			)
 		);
 
 		$snapshot = Activity::refresh();
+		$this->assertSame( array( 7 ), array_values( $snapshot['hours'] ) );
+		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['since'] );
+		$this->assertStringContainsString( 'securityAction: \\"block\\"', end( $this->requests )['args']['body'] );
 
 		$this->assertSame( '', $snapshot['error'] );
 		$this->assertSame(
@@ -322,6 +331,45 @@ class ActivityTest extends TestCase {
 	}
 
 	/**
+	 * Hourly block counts build up a history: re-read hours keep the larger
+	 * count, old hours drop off, and days are the site's own calendar days.
+	 */
+	public function test_hour_history_and_days() {
+		$now   = time();
+		$hour  = $now - $now % HOUR_IN_SECONDS;
+		$row   = static fn( int $time, int $count ) => array(
+			'count'      => $count,
+			'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\TH:i:s\Z', $time ) ),
+		);
+		$hours = Activity::merge_hours(
+			array(
+				$hour - 20 * DAY_IN_SECONDS => 9,
+				$hour - DAY_IN_SECONDS      => 5,
+			),
+			array( $row( $hour - DAY_IN_SECONDS, 3 ), $row( $hour, 4 ), array( 'junk' ) ),
+			$now
+		);
+		$this->assertSame(
+			array(
+				$hour - DAY_IN_SECONDS => 5,
+				$hour                  => 4,
+			),
+			$hours
+		);
+
+		update_option( 'timezone_string', 'Australia/Sydney' );
+		$days = Activity::by_day( $hours, $now - 3 * DAY_IN_SECONDS, 14 );
+		$this->assertCount( 14, $days );
+		$this->assertSame( wp_date( 'Y-m-d', $now ), array_key_last( $days ) );
+		$this->assertSame( 4, $days[ wp_date( 'Y-m-d', $hour ) ] );
+		$this->assertNull( reset( $days ), 'Before the history began: unknown, not zero' );
+		$this->assertSame( 9, array_sum( array_filter( $days ) ) );
+		update_option( 'timezone_string', '' );
+
+		$this->assertNull( Activity::daily_blocks(), 'No snapshot yet' );
+	}
+
+	/**
 	 * A lookup searches short windows first and explains what it finds.
 	 */
 	public function test_lookup_ray() {
@@ -355,7 +403,7 @@ class ActivityTest extends TestCase {
 		$this->assertEqualsWithDelta( 21 * DAY_IN_SECONDS, strtotime( $vars['to'] ) - strtotime( $vars['from'] ) + 7 * DAY_IN_SECONDS, 5, 'Second window is 7 to 21 days back' );
 
 		$verdict = Activity::explain( $result );
-		$this->assertStringContainsString( 'Blocked by Cloudflare Managed Rules', $verdict['headline'] );
+		$this->assertStringContainsString( 'Blocked by Cloudflare® Managed Rules', $verdict['headline'] );
 		$this->assertStringContainsString( 'skips the managed rules for this path', $verdict['advice'] );
 		$this->assertSame( 'uploads', BlockExplainer::part( $verdict['path'] ) );
 
