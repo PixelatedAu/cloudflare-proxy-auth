@@ -1,0 +1,251 @@
+<?php
+/**
+ * Cloudflare activity view: what Cloudflare blocked, and Ray ID lookup.
+ *
+ * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
+ */
+
+namespace Pixelated\OriginLock\Admin;
+
+use Pixelated\OriginLock\Cloudflare\Activity;
+use Pixelated\OriginLock\Cloudflare\BlockExplainer;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
+use Pixelated\OriginLock\Errors\ErrorCatalog;
+use Pixelated\OriginLock\Errors\OriginLockException;
+
+defined( 'ABSPATH' ) || exit;
+
+$pxol_when = static fn( int $time ) => wp_date( get_option( 'date_format' ) . ' H:i', $time );
+$pxol_ago  = static fn( int $time ) => sprintf(
+	/* translators: %s: time since, e.g. "5 mins" */
+	__( '%s ago', 'pixelated-origin-lock' ),
+	human_time_diff( $time )
+);
+$pxol_pct  = static function ( int $part, int $whole ): string {
+	if ( $whole < 1 || $part < 1 ) {
+		return '0%';
+	}
+	$share = 100 * $part / $whole;
+	return $share < 1 ? '<1%' : number_format_i18n( $share ) . '%';
+};
+?>
+<h1><?php esc_html_e( 'Cloudflare activity', 'pixelated-origin-lock' ); ?></h1>
+
+<?php if ( ! Activity::available() ) : ?>
+	<div class="pxol-card">
+		<p><?php esc_html_e( 'This page shows what Cloudflare blocked on your site, and why. It reads Cloudflare\'s analytics with the plugin\'s API token, so it needs the plugin connected to Cloudflare (the automatic key, under Settings).', 'pixelated-origin-lock' ); ?></p>
+		<p><a class="button button-primary" href="<?php echo esc_url( Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'key' ) ) ); ?>"><?php esc_html_e( 'Connect to Cloudflare', 'pixelated-origin-lock' ); ?></a></p>
+	</div>
+	<?php
+	return;
+endif;
+
+$pxol_snapshot = Activity::refresh_if_stale();
+$pxol_error    = (string) ( $pxol_snapshot['error'] ?? '' );
+$pxol_day      = $pxol_snapshot['day'] ?? null;
+$pxol_week     = $pxol_snapshot['week'] ?? null;
+$pxol_events   = is_array( $pxol_snapshot['events'] ?? null ) ? $pxol_snapshot['events'] : null;
+$pxol_zone     = (string) ( $pxol_snapshot['zone'] ?? '' );
+
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only lookup.
+$pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET['ray'] ) ) : '';
+?>
+<p class="description">
+	<?php
+	/* translators: %s: domain */
+	echo esc_html( sprintf( __( 'What Cloudflare blocked or challenged on %s before it reached this server. Read-only: change rules in Cloudflare\'s dashboard.', 'pixelated-origin-lock' ), $pxol_zone ) );
+	?>
+</p>
+
+<?php
+if ( 'no_permission' === $pxol_error ) {
+	View::error_entry( ErrorCatalog::get( 'cf_analytics_permission', array( 'detail' => (string) $pxol_snapshot['detail'] ) ) );
+	echo '<p>';
+	View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) );
+	echo '</p>';
+	return;
+}
+if ( '' !== $pxol_error ) {
+	echo '<div class="notice notice-warning inline"><p>';
+	echo esc_html(
+		$pxol_day
+			/* translators: %s: time since */
+			? sprintf( __( 'Cloudflare could not be asked just now, so these numbers are from %s. The plugin tries again in a few minutes.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) )
+			: __( 'Cloudflare could not be asked just now. The plugin tries again in a few minutes.', 'pixelated-origin-lock' )
+	);
+	echo '</p><p class="pxol-small">' . esc_html( (string) $pxol_snapshot['detail'] ) . '</p></div>';
+}
+?>
+
+<?php if ( $pxol_day && $pxol_week ) : ?>
+<div class="pxol-stats">
+	<div class="pxol-card pxol-stat">
+		<span><?php esc_html_e( 'Blocked, last 24 hours', 'pixelated-origin-lock' ); ?></span>
+		<strong><?php echo esc_html( number_format_i18n( (int) $pxol_day['blocked'] ) ); ?></strong>
+	</div>
+	<div class="pxol-card pxol-stat">
+		<span><?php esc_html_e( 'Challenged, last 24 hours', 'pixelated-origin-lock' ); ?></span>
+		<strong><?php echo esc_html( number_format_i18n( (int) $pxol_day['challenged'] ) ); ?></strong>
+	</div>
+	<div class="pxol-card pxol-stat">
+		<span><?php esc_html_e( 'Blocked, last 7 days', 'pixelated-origin-lock' ); ?></span>
+		<strong><?php echo esc_html( number_format_i18n( (int) $pxol_week['blocked'] ) ); ?></strong>
+		<?php /* translators: %s: number of requests */ ?>
+		<span><?php echo esc_html( sprintf( __( 'of %s requests', 'pixelated-origin-lock' ), number_format_i18n( (int) $pxol_week['total'] ) ) ); ?></span>
+	</div>
+</div>
+<?php endif; ?>
+
+<div class="pxol-card pxol-wide" id="pxol-ray">
+	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
+	<p><?php esc_html_e( 'When someone sees Cloudflare\'s "Sorry, you have been blocked" page, it shows a Ray ID at the bottom. Paste it here to see what blocked them and what to do about it.', 'pixelated-origin-lock' ); ?></p>
+	<form method="get" class="pxol-ray-form" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>#pxol-ray">
+		<input type="hidden" name="page" value="<?php echo esc_attr( Admin::PAGE_ACTIVITY ); ?>">
+		<label class="screen-reader-text" for="pxol-ray-input"><?php esc_html_e( 'Ray ID', 'pixelated-origin-lock' ); ?></label>
+		<input type="text" id="pxol-ray-input" name="ray" class="regular-text" value="<?php echo esc_attr( $pxol_ray_input ); ?>" placeholder="<?php esc_attr_e( 'e.g. 8f2a1b3c4d5e6f70-SYD', 'pixelated-origin-lock' ); ?>" autocomplete="off" spellcheck="false">
+		<?php submit_button( __( 'Look up', 'pixelated-origin-lock' ), 'secondary', '', false ); ?>
+	</form>
+	<?php
+	if ( '' !== $pxol_ray_input ) {
+		try {
+			$pxol_lookup  = Activity::lookup_ray( $pxol_ray_input );
+			$pxol_verdict = Activity::explain( $pxol_lookup );
+			echo '<div class="pxol-ray-result">';
+			echo '<p><strong>' . esc_html( $pxol_verdict['headline'] ) . '</strong></p>';
+			if ( $pxol_lookup['found'] ) {
+				$pxol_facts = array(
+					__( 'When', 'pixelated-origin-lock' ) => $pxol_verdict['when'] ? $pxol_when( $pxol_verdict['when'] ) . ' (' . $pxol_ago( $pxol_verdict['when'] ) . ')' : '',
+					__( 'Request', 'pixelated-origin-lock' ) => trim( $pxol_verdict['method'] . ' ' . $pxol_verdict['path'] ),
+					__( 'Part of the site', 'pixelated-origin-lock' ) => BlockExplainer::part_label( BlockExplainer::part( $pxol_verdict['path'] ) ),
+					__( 'From', 'pixelated-origin-lock' ) => Activity::country_name( $pxol_verdict['country'] ),
+					__( 'Rule', 'pixelated-origin-lock' ) => $pxol_verdict['rule'],
+					__( 'Ray ID', 'pixelated-origin-lock' ) => $pxol_lookup['ray'],
+				);
+				echo '<table class="widefat striped pxol-facts"><tbody>';
+				foreach ( array_filter( $pxol_facts, 'strlen' ) as $pxol_name => $pxol_value ) {
+					echo '<tr><th>' . esc_html( $pxol_name ) . '</th><td>' . esc_html( $pxol_value ) . '</td></tr>';
+				}
+				echo '</tbody></table>';
+			}
+			echo '<p>' . esc_html( $pxol_verdict['advice'] ) . '</p>';
+			echo '<p>' . DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Open Security Events in Cloudflare', 'pixelated-origin-lock' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
+			echo '</div>';
+		} catch ( OriginLockException $pxol_e ) {
+			View::error_entry( ErrorCatalog::get( $pxol_e->error_code(), $pxol_e->context() ) );
+		}
+	}
+	?>
+</div>
+
+<?php
+if ( null === $pxol_events ) {
+	return;
+}
+$pxol_summary = Activity::summary( $pxol_events );
+$pxol_total   = $pxol_summary['weight'];
+$pxol_kinds   = BlockExplainer::kinds();
+?>
+<div class="pxol-card pxol-wide">
+	<h2><?php esc_html_e( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ); ?></h2>
+	<?php if ( ! $pxol_summary['sampled'] ) : ?>
+		<p><?php esc_html_e( 'Cloudflare\'s security log has no blocked or challenged requests for this domain in the last 7 days.', 'pixelated-origin-lock' ); ?></p>
+	<?php else : ?>
+		<table class="widefat striped">
+			<thead><tr>
+				<th><?php esc_html_e( 'Kind', 'pixelated-origin-lock' ); ?></th>
+				<th><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th>
+				<th><?php esc_html_e( 'What it means', 'pixelated-origin-lock' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $pxol_summary['kinds'] as $pxol_kind => $pxol_weight ) : ?>
+				<?php
+				if ( ! $pxol_weight ) {
+					continue;
+				}
+				?>
+				<tr>
+					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['label'] ); ?></td>
+					<td><?php echo esc_html( $pxol_pct( $pxol_weight, $pxol_total ) ); ?></td>
+					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['meaning'] ); ?></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+
+		<div class="pxol-grid pxol-top-lists">
+			<?php
+			$pxol_lists = array(
+				'paths'     => array( __( 'Top addresses', 'pixelated-origin-lock' ), __( 'Address', 'pixelated-origin-lock' ) ),
+				'rules'     => array( __( 'Top rules', 'pixelated-origin-lock' ), __( 'Rule or feature', 'pixelated-origin-lock' ) ),
+				'countries' => array( __( 'Top countries', 'pixelated-origin-lock' ), __( 'Country', 'pixelated-origin-lock' ) ),
+			);
+			foreach ( $pxol_lists as $pxol_list => $pxol_heads ) :
+				?>
+				<div>
+					<h3><?php echo esc_html( $pxol_heads[0] ); ?></h3>
+					<table class="widefat striped">
+						<thead><tr><th><?php echo esc_html( $pxol_heads[1] ); ?></th><th><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th></tr></thead>
+						<tbody>
+						<?php foreach ( $pxol_summary[ $pxol_list ] as $pxol_row ) : ?>
+							<tr>
+								<td>
+								<?php
+								if ( 'paths' === $pxol_list ) {
+									echo '<code>' . esc_html( $pxol_row['key'] ) . '</code><br><span class="pxol-small">' . esc_html( BlockExplainer::part_label( BlockExplainer::part( $pxol_row['key'] ) ) ) . '</span>';
+								} elseif ( 'countries' === $pxol_list ) {
+									echo esc_html( Activity::country_name( $pxol_row['key'] ) );
+								} else {
+									echo esc_html( $pxol_row['key'] );
+								}
+								?>
+								</td>
+								<td><?php echo esc_html( $pxol_pct( $pxol_row['weight'], $pxol_total ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endforeach; ?>
+		</div>
+
+		<h3><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
+		<table class="widefat striped">
+			<thead><tr>
+				<th><?php esc_html_e( 'When', 'pixelated-origin-lock' ); ?></th>
+				<th><?php esc_html_e( 'Request', 'pixelated-origin-lock' ); ?></th>
+				<th><?php esc_html_e( 'What and why', 'pixelated-origin-lock' ); ?></th>
+				<th><?php esc_html_e( 'Ray ID', 'pixelated-origin-lock' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $pxol_summary['latest'] as $pxol_event ) : ?>
+				<tr>
+					<td class="pxol-nowrap"><?php echo esc_html( $pxol_ago( (int) $pxol_event['time'] ) ); ?></td>
+					<td><code><?php echo esc_html( trim( $pxol_event['method'] . ' ' . $pxol_event['path'] ) ); ?></code></td>
+					<td>
+						<?php echo esc_html( BlockExplainer::action_text( (string) $pxol_event['action'] ) . ': ' . ( '' !== $pxol_event['rule'] ? $pxol_event['rule'] : BlockExplainer::source_name( (string) $pxol_event['source'] ) ) ); ?>
+					</td>
+					<td><a href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	<?php endif; ?>
+
+	<p class="description">
+		<?php
+		$pxol_note = $pxol_summary['sampled'] && $pxol_summary['weight'] > $pxol_summary['sampled']
+			/* translators: %d: number of events */
+			? sprintf( __( 'Shares are estimated from %d events in Cloudflare\'s sampled security log; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] )
+			/* translators: %d: number of events */
+			: sprintf( __( 'Based on %d events in Cloudflare\'s security log; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] );
+		/* translators: %s: time since */
+		echo esc_html( $pxol_note . ' ' . sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) ) );
+		?>
+	</p>
+	<p>
+		<?php View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) ); ?>
+		<?php echo DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Security Events in Cloudflare', 'pixelated-origin-lock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html(). ?>
+	</p>
+</div>

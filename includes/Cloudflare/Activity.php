@@ -1,0 +1,456 @@
+<?php
+/**
+ * What Cloudflare blocked on this site, read from its GraphQL Analytics API.
+ *
+ * @package Pixelated\OriginLock
+ * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
+ * @license   GPL-3.0-or-later
+ */
+
+namespace Pixelated\OriginLock\Cloudflare;
+
+use Pixelated\OriginLock\Errors\OriginLockException;
+use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\Settings;
+use Pixelated\OriginLock\Support\Store;
+
+/**
+ * Keeps a snapshot of Cloudflare's request counts (exact) and its security
+ * event log for the last 7 days (sampled on most plans), refreshed at most
+ * every 15 minutes, and looks up single requests by Ray ID.
+ *
+ * Read-only and needs the optional Zone > Analytics > Read permission.
+ * Visitors' IP addresses are never requested or stored.
+ */
+final class Activity {
+
+	public const OPTION      = 'pxol_activity';
+	public const MAX_AGE     = 15 * MINUTE_IN_SECONDS;
+	public const EVENT_LIMIT = 500;
+
+	/**
+	 * Counts and events for the last day and week, one GraphQL request.
+	 */
+	private const QUERY = 'query($zone: String!, $day: Time!, $week: Time!, $now: Time!) {
+	viewer { zones(filter: { zoneTag: $zone }) {
+		day: httpRequestsAdaptiveGroups(filter: { datetime_geq: $day, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
+		week: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
+		events: firewallEventsAdaptive(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 500, orderBy: [datetime_DESC]) {
+			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval
+		}
+	} }
+}';
+
+	/**
+	 * One request by Ray ID: the security event (if any) and the request itself.
+	 */
+	private const RAY_QUERY = 'query($zone: String!, $from: Time!, $to: Time!, $ray: String!) {
+	viewer { zones(filter: { zoneTag: $zone }) {
+		event: firewallEventsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 5, orderBy: [datetime_ASC]) {
+			datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName
+		}
+		request: httpRequestsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 1) {
+			datetime securityAction securitySource edgeResponseStatus clientRequestHTTPMethodName clientRequestPath clientCountryName
+		}
+	} }
+}';
+
+	/**
+	 * Whether the plugin can read Cloudflare's analytics at all (connected
+	 * with an API token).
+	 */
+	public static function available(): bool {
+		return Connector::connected();
+	}
+
+	/**
+	 * The stored snapshot for the connected domain, or null.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function last(): ?array {
+		$snapshot = Store::get( self::OPTION, null );
+		if ( ! is_array( $snapshot ) || ( $snapshot['zone_id'] ?? '' ) !== (string) Settings::get( 'cf_zone_id' ) ) {
+			return null;
+		}
+		return $snapshot;
+	}
+
+	/**
+	 * Forget the snapshot (on disconnect and uninstall).
+	 */
+	public static function forget(): void {
+		Store::delete( self::OPTION );
+	}
+
+	/**
+	 * Refresh when the snapshot is older than 15 minutes. Never throws.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function refresh_if_stale(): ?array {
+		$last = self::last();
+		if ( $last && time() - (int) ( $last['time'] ?? 0 ) < self::MAX_AGE ) {
+			return $last;
+		}
+		return self::refresh();
+	}
+
+	/**
+	 * Hourly task: keep the snapshot fresh for the dashboard widget, but stop
+	 * asking daily-at-most while the token lacks the permission.
+	 */
+	public static function scheduled_refresh(): void {
+		if ( ! self::available() ) {
+			return;
+		}
+		$last = self::last();
+		if ( $last && 'no_permission' === ( $last['error'] ?? '' ) && time() - (int) $last['time'] < DAY_IN_SECONDS ) {
+			return;
+		}
+		self::refresh_if_stale();
+	}
+
+	/**
+	 * Read counts and events now and store them. On failure the previous
+	 * numbers are kept and the error is recorded. Never throws.
+	 *
+	 * @return array<string, mixed>|null Snapshot, or null when not connected.
+	 */
+	public static function refresh(): ?array {
+		if ( ! self::available() ) {
+			return null;
+		}
+		$zone_id  = (string) Settings::get( 'cf_zone_id' );
+		$now      = time();
+		$previous = self::last();
+		$snapshot = array(
+			'zone_id' => $zone_id,
+			'zone'    => (string) Settings::get( 'cf_zone_name' ),
+			'time'    => $now,
+			'fetched' => (int) ( $previous['fetched'] ?? 0 ),
+			'error'   => '',
+			'detail'  => '',
+			'day'     => $previous['day'] ?? null,
+			'week'    => $previous['week'] ?? null,
+			'events'  => $previous['events'] ?? null,
+		);
+
+		try {
+			$data     = ApiClient::from_storage()->graphql(
+				self::QUERY,
+				array(
+					'zone' => $zone_id,
+					'day'  => self::iso( $now - DAY_IN_SECONDS ),
+					'week' => self::iso( $now - WEEK_IN_SECONDS ),
+					'now'  => self::iso( $now ),
+				),
+				'read Cloudflare activity'
+			);
+			$zone     = (array) ( $data['viewer']['zones'][0] ?? array() );
+			$snapshot = array_merge(
+				$snapshot,
+				array(
+					'fetched' => $now,
+					'day'     => self::counts( (array) ( $zone['day'] ?? array() ) ),
+					'week'    => self::counts( (array) ( $zone['week'] ?? array() ) ),
+					'events'  => array_map( array( self::class, 'event' ), array_slice( (array) ( $zone['events'] ?? array() ), 0, self::EVENT_LIMIT ) ),
+				)
+			);
+		} catch ( OriginLockException $e ) {
+			$snapshot['error']  = self::error_kind( $e->error_code() );
+			$snapshot['detail'] = (string) ( $e->context()['detail'] ?? $e->error_code() );
+			Logger::log( Logger::NOTICE, Logger::CH_CLOUDFLARE, 'Could not read Cloudflare activity.', array( 'error' => $e->error_code() ) + $e->context() );
+		}
+
+		Store::set( self::OPTION, $snapshot );
+		return $snapshot;
+	}
+
+	/**
+	 * Short error kind for a catalogue code.
+	 *
+	 * @param string $code Error code.
+	 */
+	private static function error_kind( string $code ): string {
+		$kinds = array(
+			'cf_analytics_permission' => 'no_permission',
+			'cf_token_invalid'        => 'token_invalid',
+			'cf_rate_limited'         => 'rate_limited',
+		);
+		return $kinds[ $code ] ?? 'failed';
+	}
+
+	/**
+	 * Blocked, challenged and total requests from grouped counts.
+	 *
+	 * @param array<int, mixed> $groups httpRequestsAdaptiveGroups rows.
+	 * @return array{blocked: int, challenged: int, total: int}
+	 */
+	public static function counts( array $groups ): array {
+		$counts = array(
+			'blocked'    => 0,
+			'challenged' => 0,
+			'total'      => 0,
+		);
+		foreach ( $groups as $group ) {
+			$count            = (int) ( $group['count'] ?? 0 );
+			$action           = strtolower( (string) ( $group['dimensions']['securityAction'] ?? '' ) );
+			$counts['total'] += $count;
+			if ( 'block' === $action ) {
+				$counts['blocked'] += $count;
+			} elseif ( str_contains( $action, 'challenge' ) && ! preg_match( '/solved|bypass|passed/', $action ) ) {
+				$counts['challenged'] += $count;
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * One stored event, without anything that identifies the visitor.
+	 *
+	 * @param mixed $row firewallEventsAdaptive row.
+	 * @return array{ray: string, time: int, action: string, source: string, rule: string, method: string, path: string, country: string, weight: int}
+	 */
+	public static function event( $row ): array {
+		$row = is_array( $row ) ? $row : array();
+		return array(
+			'ray'     => strtolower( substr( (string) ( $row['rayName'] ?? '' ), 0, 32 ) ),
+			'time'    => (int) strtotime( (string) ( $row['datetime'] ?? '' ) ),
+			'action'  => substr( (string) ( $row['action'] ?? '' ), 0, 40 ),
+			'source'  => substr( (string) ( $row['source'] ?? '' ), 0, 40 ),
+			'rule'    => substr( (string) ( $row['description'] ?? '' ), 0, 200 ),
+			'method'  => substr( (string) ( $row['clientRequestHTTPMethodName'] ?? '' ), 0, 10 ),
+			'path'    => substr( (string) ( $row['clientRequestPath'] ?? '' ), 0, 300 ),
+			'country' => substr( (string) ( $row['clientCountryName'] ?? '' ), 0, 60 ),
+			'weight'  => max( 1, (int) ( $row['sampleInterval'] ?? 1 ) ),
+		);
+	}
+
+	/**
+	 * Whether an event's action stopped the request (blocked or challenged).
+	 *
+	 * @param string $action Action.
+	 */
+	public static function stopped( string $action ): bool {
+		$action = strtolower( $action );
+		return 'block' === $action
+			|| str_contains( $action, 'connection' )
+			|| ( str_contains( $action, 'challenge' ) && ! preg_match( '/solved|bypass|passed/', $action ) );
+	}
+
+	/**
+	 * Shares by kind and the top paths, rules and countries, from the
+	 * sampled events that stopped a request. Each event counts as many
+	 * requests as Cloudflare's sample stands for.
+	 *
+	 * @param array<int, array<string, mixed>> $events Stored events.
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>}
+	 */
+	public static function summary( array $events ): array {
+		$stopped = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
+		$kinds   = array_fill_keys( array_keys( BlockExplainer::kinds() ), 0 );
+		$paths   = array();
+		$rules   = array();
+		$places  = array();
+		$weight  = 0;
+		foreach ( $stopped as $event ) {
+			$w               = (int) $event['weight'];
+			$weight         += $w;
+			$kind            = BlockExplainer::kind( (string) $event['path'], (string) $event['rule'] );
+			$kinds[ $kind ] += $w;
+			$rule            = '' !== $event['rule'] ? (string) $event['rule'] : BlockExplainer::source_name( (string) $event['source'] );
+			self::tally( $paths, (string) $event['path'], $w );
+			self::tally( $rules, $rule, $w );
+			self::tally( $places, (string) $event['country'], $w );
+		}
+		return array(
+			'weight'    => $weight,
+			'sampled'   => count( $stopped ),
+			'kinds'     => $kinds,
+			'paths'     => self::top( $paths ),
+			'rules'     => self::top( $rules ),
+			'countries' => self::top( $places ),
+			'latest'    => array_slice( $stopped, 0, 25 ),
+		);
+	}
+
+	/**
+	 * Add to a tally.
+	 *
+	 * @param array<string, int> $tally Tally.
+	 * @param string             $key   Key.
+	 * @param int                $w     Weight.
+	 */
+	private static function tally( array &$tally, string $key, int $w ): void {
+		if ( '' !== $key ) {
+			$tally[ $key ] = ( $tally[ $key ] ?? 0 ) + $w;
+		}
+	}
+
+	/**
+	 * The biggest entries of a tally, ties by name.
+	 *
+	 * @param array<string, int> $tally Tally.
+	 * @param int                $n     How many.
+	 * @return array<int, array{key: string, weight: int}>
+	 */
+	private static function top( array $tally, int $n = 10 ): array {
+		uksort(
+			$tally,
+			static fn( $a, $b ) => array( $tally[ $b ], (string) $a ) <=> array( $tally[ $a ], (string) $b )
+		);
+		$out = array();
+		foreach ( array_slice( $tally, 0, $n, true ) as $key => $w ) {
+			$out[] = array(
+				'key'    => (string) $key,
+				'weight' => $w,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Look up one request by its Ray ID, searching up to 30 days back.
+	 *
+	 * Short windows first: Cloudflare samples more coarsely over longer
+	 * periods, so one 30-day search can miss a request a 7-day one finds.
+	 * At most 3 GraphQL requests.
+	 *
+	 * @param string $input What was pasted.
+	 * @return array{ray: string, found: bool, event: array<string, mixed>|null, request: array<string, mixed>|null}
+	 * @throws OriginLockException When the Ray ID is malformed or Cloudflare cannot be asked.
+	 */
+	public static function lookup_ray( string $input ): array {
+		$ray = BlockExplainer::parse_ray( $input );
+		if ( null === $ray ) {
+			throw new OriginLockException( 'ray_id_invalid' );
+		}
+		if ( ! self::available() ) {
+			throw new OriginLockException( 'cf_token_missing' );
+		}
+		$api  = ApiClient::from_storage();
+		$zone = (string) Settings::get( 'cf_zone_id' );
+		$now  = time();
+		foreach ( array( array( 0, 7 ), array( 7, 21 ), array( 21, 30 ) ) as $window ) {
+			// Stay a few minutes inside Cloudflare's 30-day limit.
+			$from    = $now - $window[1] * DAY_IN_SECONDS + ( 30 === $window[1] ? 5 * MINUTE_IN_SECONDS : 0 );
+			$data    = $api->graphql(
+				self::RAY_QUERY,
+				array(
+					'zone' => $zone,
+					'from' => self::iso( $from ),
+					'to'   => self::iso( $now - $window[0] * DAY_IN_SECONDS ),
+					'ray'  => $ray,
+				),
+				'look up a Ray ID'
+			);
+			$found   = (array) ( $data['viewer']['zones'][0] ?? array() );
+			$event   = $found['event'][0] ?? null;
+			$request = $found['request'][0] ?? null;
+			if ( $event || $request ) {
+				return array(
+					'ray'     => $ray,
+					'found'   => true,
+					'event'   => is_array( $event ) ? self::event( $event + array( 'rayName' => $ray ) ) : null,
+					'request' => is_array( $request ) ? array(
+						'time'    => (int) strtotime( (string) ( $request['datetime'] ?? '' ) ),
+						'action'  => (string) ( $request['securityAction'] ?? '' ),
+						'source'  => (string) ( $request['securitySource'] ?? '' ),
+						'status'  => (int) ( $request['edgeResponseStatus'] ?? 0 ),
+						'method'  => (string) ( $request['clientRequestHTTPMethodName'] ?? '' ),
+						'path'    => (string) ( $request['clientRequestPath'] ?? '' ),
+						'country' => (string) ( $request['clientCountryName'] ?? '' ),
+					) : null,
+				);
+			}
+		}
+		return array(
+			'ray'     => $ray,
+			'found'   => false,
+			'event'   => null,
+			'request' => null,
+		);
+	}
+
+	/**
+	 * Plain-language verdict for a lookup.
+	 *
+	 * @param array<string, mixed> $result lookup_ray() result.
+	 * @return array{headline: string, advice: string, when: int, method: string, path: string, country: string, rule: string}
+	 */
+	public static function explain( array $result ): array {
+		$event   = $result['event'] ?? null;
+		$request = $result['request'] ?? null;
+		$facts   = $event ? $event : ( $request ? $request : array() );
+		$out     = array(
+			'headline' => '',
+			'advice'   => '',
+			'when'     => (int) ( $facts['time'] ?? 0 ),
+			'method'   => (string) ( $facts['method'] ?? '' ),
+			'path'     => (string) ( $facts['path'] ?? '' ),
+			'country'  => (string) ( $facts['country'] ?? '' ),
+			'rule'     => (string) ( $event['rule'] ?? '' ),
+		);
+
+		if ( empty( $result['found'] ) ) {
+			$out['headline'] = __( 'Cloudflare has no record of this Ray ID for this domain.', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Cloudflare keeps a sample of requests for 30 days, so it may not have kept this one. The Ray ID may also belong to another website. If the person can make it happen again, ask for the new Ray ID straight away.', 'pixelated-origin-lock' );
+			return $out;
+		}
+
+		$source = (string) ( $event['source'] ?? ( $request['source'] ?? '' ) );
+		$action = (string) ( $event['action'] ?? ( $request['action'] ?? '' ) );
+		if ( $event && self::stopped( $action ) ) {
+			/* translators: 1: what happened (e.g. "Blocked"), 2: Cloudflare feature */
+			$out['headline'] = sprintf( __( '%1$s by %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), BlockExplainer::source_name( $source ) );
+			$out['advice']   = BlockExplainer::is_probe( $out['path'] )
+				? __( 'The address is a private file no WordPress site serves, so this was almost certainly a scanner. Nothing to do.', 'pixelated-origin-lock' )
+				: BlockExplainer::source_fix( $source );
+			return $out;
+		}
+
+		$status = (int) ( $request['status'] ?? 0 );
+		if ( $event ) {
+			/* translators: 1: what happened (e.g. "Logged only"), 2: Cloudflare feature */
+			$out['headline'] = sprintf( __( '%1$s: %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), BlockExplainer::source_name( $source ) );
+			$out['advice']   = __( 'A security rule matched this request but did not stop it.', 'pixelated-origin-lock' );
+		} elseif ( $status >= 500 ) {
+			/* translators: %d: HTTP status code */
+			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'Errors in the 500s come from this server or from Cloudflare\'s connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
+		} elseif ( 403 === $status ) {
+			$out['headline'] = __( 'Not blocked by Cloudflare: Cloudflare passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare, so it was not Origin Lock.', 'pixelated-origin-lock' );
+		} else {
+			/* translators: %d: HTTP status code */
+			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID on the page they saw.', 'pixelated-origin-lock' );
+		}
+		return $out;
+	}
+
+	/**
+	 * A country's name from its two-letter code, when PHP can tell.
+	 *
+	 * @param string $code Code, e.g. AU.
+	 */
+	public static function country_name( string $code ): string {
+		if ( 2 === strlen( $code ) && 'XX' !== strtoupper( $code ) && class_exists( '\Locale' ) ) {
+			$name = \Locale::getDisplayRegion( '-' . strtoupper( $code ), get_user_locale() );
+			if ( is_string( $name ) && '' !== $name && strtoupper( $code ) !== $name ) {
+				return $name;
+			}
+		}
+		return $code;
+	}
+
+	/**
+	 * Time in the form GraphQL expects.
+	 *
+	 * @param int $time Unix time.
+	 */
+	private static function iso( int $time ): string {
+		return gmdate( 'Y-m-d\TH:i:s\Z', $time );
+	}
+}

@@ -13,6 +13,8 @@
 
 namespace Pixelated\OriginLock;
 
+use Pixelated\OriginLock\Cloudflare\Activity;
+use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
@@ -35,6 +37,8 @@ final class Abilities {
 	public const ROTATE_KEY     = 'pixelated-origin-lock/rotate-key';
 	public const AUTO_UPDATES   = 'pixelated-origin-lock/set-auto-updates';
 	public const HTACCESS_DEBUG = 'pixelated-origin-lock/set-htaccess-debug';
+	public const GET_ACTIVITY   = 'pixelated-origin-lock/get-cloudflare-activity';
+	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
 
 	/**
 	 * Hook in, only where WordPress has the Abilities API.
@@ -166,6 +170,129 @@ final class Abilities {
 								),
 							),
 						),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		$share_list = static fn( string $name ) => array(
+			'type'  => 'array',
+			'items' => array(
+				'type'       => 'object',
+				'properties' => array(
+					$name   => array( 'type' => 'string' ),
+					'share' => array(
+						'type'        => 'number',
+						'description' => __( 'Estimated share of blocked and challenged requests, in percent.', 'pixelated-origin-lock' ),
+					),
+				),
+			),
+		);
+		$counts     = array(
+			'type'       => array( 'object', 'null' ),
+			'properties' => array(
+				'blocked'    => array( 'type' => 'integer' ),
+				'challenged' => array( 'type' => 'integer' ),
+				'total'      => array( 'type' => 'integer' ),
+			),
+		);
+
+		self::add(
+			self::GET_ACTIVITY,
+			array(
+				'label'            => __( 'Get Cloudflare activity', 'pixelated-origin-lock' ),
+				'description'      => __( 'What Cloudflare blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from Cloudflare\'s sampled security log, the kinds of blocks, top addresses, rules and countries, and the latest blocks with their Ray IDs. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare with the Analytics Read token permission.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'activity' ),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'available'     => array(
+							'type'        => 'boolean',
+							'description' => __( 'Whether the plugin is connected to Cloudflare with an API token.', 'pixelated-origin-lock' ),
+						),
+						'domain'        => array( 'type' => 'string' ),
+						'updated'       => array(
+							'type'   => array( 'string', 'null' ),
+							'format' => 'date-time',
+						),
+						'error'         => array(
+							'type'        => 'string',
+							'description' => __( 'Empty when the last read worked; "no_permission" when the token lacks Zone > Analytics > Read; otherwise why Cloudflare could not be asked.', 'pixelated-origin-lock' ),
+						),
+						'last_24_hours' => $counts,
+						'last_7_days'   => $counts,
+						'kinds'         => $share_list( 'kind' ),
+						'top_paths'     => $share_list( 'path' ),
+						'top_rules'     => $share_list( 'rule' ),
+						'top_countries' => $share_list( 'country' ),
+						'latest'        => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'time'    => array(
+										'type'   => 'string',
+										'format' => 'date-time',
+									),
+									'action'  => array( 'type' => 'string' ),
+									'method'  => array( 'type' => 'string' ),
+									'path'    => array( 'type' => 'string' ),
+									'rule'    => array( 'type' => 'string' ),
+									'country' => array( 'type' => 'string' ),
+									'ray_id'  => array( 'type' => 'string' ),
+								),
+							),
+						),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::LOOKUP_RAY,
+			array(
+				'label'            => __( 'Look up a Cloudflare Ray ID', 'pixelated-origin-lock' ),
+				'description'      => __( 'Explains why Cloudflare blocked a request: give the Ray ID shown at the bottom of Cloudflare\'s block page. Returns which Cloudflare feature or rule acted, the request, and what to do if it was a mistake. Searches up to 30 days back; Cloudflare keeps only a sample, so some requests cannot be found. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'lookup_ray' ),
+				'input_schema'     => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'ray_id' => array(
+							'type'        => 'string',
+							'minLength'   => 16,
+							'maxLength'   => 100,
+							'description' => __( 'The Ray ID, for example 8f2a1b3c4d5e6f70 or 8f2a1b3c4d5e6f70-SYD.', 'pixelated-origin-lock' ),
+						),
+					),
+					'required'             => array( 'ray_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'ray_id'  => array( 'type' => 'string' ),
+						'found'   => array( 'type' => 'boolean' ),
+						'verdict' => array( 'type' => 'string' ),
+						'advice'  => array( 'type' => 'string' ),
+						'time'    => array(
+							'type'   => array( 'string', 'null' ),
+							'format' => 'date-time',
+						),
+						'method'  => array( 'type' => 'string' ),
+						'path'    => array( 'type' => 'string' ),
+						'part'    => array( 'type' => 'string' ),
+						'country' => array( 'type' => 'string' ),
+						'rule'    => array( 'type' => 'string' ),
 					),
 				),
 				'annotations'      => array(
@@ -420,6 +547,86 @@ final class Abilities {
 		return array(
 			'total'   => (int) $result['total'],
 			'entries' => $entries,
+		);
+	}
+
+	/**
+	 * Cloudflare activity.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function activity(): array {
+		$available = Activity::available();
+		$snapshot  = $available ? Activity::refresh_if_stale() : null;
+		$events    = is_array( $snapshot['events'] ?? null ) ? $snapshot['events'] : array();
+		$summary   = Activity::summary( $events );
+		$total     = max( 1, $summary['weight'] );
+		$share     = static fn( int $w ) => round( 100 * $w / $total, 1 );
+		$list      = static fn( array $rows, string $name ) => array_map(
+			static fn( $row ) => array(
+				$name   => $row['key'],
+				'share' => $share( $row['weight'] ),
+			),
+			$rows
+		);
+		$kinds     = array();
+		foreach ( BlockExplainer::kinds() as $kind => $text ) {
+			$kinds[] = array(
+				'kind'  => $text['label'],
+				'share' => $share( (int) $summary['kinds'][ $kind ] ),
+			);
+		}
+		return array(
+			'available'     => $available,
+			'domain'        => (string) ( $snapshot['zone'] ?? '' ),
+			'updated'       => empty( $snapshot['fetched'] ) ? null : gmdate( 'c', (int) $snapshot['fetched'] ),
+			'error'         => $available ? (string) ( $snapshot['error'] ?? '' ) : 'not_connected',
+			'last_24_hours' => $snapshot['day'] ?? null,
+			'last_7_days'   => $snapshot['week'] ?? null,
+			'kinds'         => $summary['sampled'] ? $kinds : array(),
+			'top_paths'     => $list( $summary['paths'], 'path' ),
+			'top_rules'     => $list( $summary['rules'], 'rule' ),
+			'top_countries' => $list( $summary['countries'], 'country' ),
+			'latest'        => array_map(
+				static fn( $e ) => array(
+					'time'    => gmdate( 'c', (int) $e['time'] ),
+					'action'  => BlockExplainer::action_text( (string) $e['action'] ),
+					'method'  => (string) $e['method'],
+					'path'    => (string) $e['path'],
+					'rule'    => '' !== $e['rule'] ? (string) $e['rule'] : BlockExplainer::source_name( (string) $e['source'] ),
+					'country' => (string) $e['country'],
+					'ray_id'  => (string) $e['ray'],
+				),
+				array_slice( $summary['latest'], 0, 10 )
+			),
+		);
+	}
+
+	/**
+	 * Look up a Ray ID.
+	 *
+	 * @param array<string, mixed>|null $input ray_id.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function lookup_ray( $input = null ) {
+		$ray = is_array( $input ) ? (string) ( $input['ray_id'] ?? '' ) : '';
+		return self::guard(
+			static function () use ( $ray ) {
+				$result  = Activity::lookup_ray( $ray );
+				$verdict = Activity::explain( $result );
+				return array(
+					'ray_id'  => $result['ray'],
+					'found'   => $result['found'],
+					'verdict' => $verdict['headline'],
+					'advice'  => $verdict['advice'],
+					'time'    => $verdict['when'] ? gmdate( 'c', $verdict['when'] ) : null,
+					'method'  => $verdict['method'],
+					'path'    => $verdict['path'],
+					'part'    => $result['found'] ? BlockExplainer::part_label( BlockExplainer::part( $verdict['path'] ) ) : '',
+					'country' => $verdict['country'],
+					'rule'    => $verdict['rule'],
+				);
+			}
 		);
 	}
 
