@@ -249,6 +249,25 @@ final class ErrorCatalog {
 					__( 'Check https://www.cloudflarestatus.com for incidents, then try again later. Automatic tasks will retry on their own.', 'pixelated-origin-lock' ),
 				),
 			),
+			'cf_analytics_permission'      => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
+				'severity'    => 'warning',
+				'title'       => __( 'The API token cannot read Cloudflare\'s analytics', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Blocking is not affected. To show what Cloudflare blocked and to look up Ray IDs, the token needs one more permission, which only lets it read.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'In Cloudflare, open My Profile, then API Tokens, and edit the token for this site (normally named "Origin Lock").', 'pixelated-origin-lock' ),
+					__( 'Add the permission Zone > Analytics > Read, then choose "Continue to summary" and "Update token".', 'pixelated-origin-lock' ),
+					__( 'Come back to Cloudflare activity and choose "Refresh now".', 'pixelated-origin-lock' ),
+				),
+			),
+			'ray_id_invalid'               => array(
+				'severity'    => 'warning',
+				'title'       => __( 'That does not look like a Ray ID', 'pixelated-origin-lock' ),
+				'explanation' => __( 'A Ray ID is 16 letters and numbers, such as 8f2a1b3c4d5e6f70, sometimes followed by a dash and a three-letter location (8f2a1b3c4d5e6f70-SYD). Cloudflare shows it at the bottom of its error and block pages.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Ask the person who was blocked for the Ray ID at the bottom of the page they saw, or a screenshot of it, and paste it again.', 'pixelated-origin-lock' ),
+				),
+			),
 			'cf_api_error'                 => array(
 				'severity'    => 'error',
 				'title'       => __( 'Cloudflare returned an error', 'pixelated-origin-lock' ),

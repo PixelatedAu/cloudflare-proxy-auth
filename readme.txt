@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -18,6 +18,7 @@ If someone finds your server's real IP address, they can skip Cloudflare's firew
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
 * Optional automatic key management and rotation through the Cloudflare API, every day by default or at an interval you choose.
+* Cloudflare activity: see what Cloudflare blocked on your site and why, and look up the Ray ID from a Cloudflare block page.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
@@ -32,7 +33,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare addresses current. No site data is sent.
 * **Cloudflare trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account.
+* **Cloudflare API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from Cloudflare's GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare activity page, at most every 15 minutes and when you look up a Ray ID. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database.
 
 Cloudflare terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -69,6 +70,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes, with the secret header method. The plugin detects that setting and explains why the IP method cannot be used with it.
 
 == Changelog ==
+
+= 0.8.0 =
+* **New:** Cloudflare activity (Origin Lock > Cloudflare activity): what Cloudflare blocked or challenged on your site in the last 24 hours and 7 days, sorted into kinds (logins, admin and uploads; probes for private files; known attacks; everything else), with the top addresses, rules and countries and the latest blocks. Read-only, and visitors' IP addresses are never read or stored.
+* **New:** "Why was this blocked?": paste the Ray ID from Cloudflare's block page to see which Cloudflare feature or rule blocked the request, which part of the site it hit, and what to do if it was a mistake.
+* **Changed:** Cloudflare activity needs the API token permission Zone > Analytics > Read, now included in the "Create the token" link. Existing tokens keep working for blocking; the Cloudflare activity page explains how to add the permission.
+* New: the dashboard widget shows how many requests Cloudflare blocked in the last 24 hours.
+* New: AI assistants can read Cloudflare activity and look up Ray IDs with the get-cloudflare-activity and lookup-ray-id abilities.
 
 = 0.7.0 =
 * **New:** the secret header and Cloudflare's IP addresses can be used together, and that is now the recommended choice: a request must come from Cloudflare and carry the key. Method is now two checkboxes in the wizard and Settings. Existing sites keep their current method, and their .htaccess rules are unchanged.

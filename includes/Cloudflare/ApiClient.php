@@ -21,7 +21,8 @@ use Pixelated\OriginLock\Support\Store;
  *
  * Only API tokens are accepted (never the account-wide Global API Key).
  * The token needs Zone > Transform Rules > Edit and Zone > Zone > Read;
- * Zone > Zone Settings > Read is optional (SSL/TLS mode).
+ * Zone > Zone Settings > Read (SSL/TLS mode) and Zone > Analytics > Read
+ * (Cloudflare activity) are optional.
  */
 final class ApiClient {
 
@@ -94,6 +95,7 @@ final class ApiClient {
 	 */
 	public static function forget_token(): void {
 		Store::delete( self::TOKEN_OPTION );
+		Activity::forget();
 	}
 
 	/**
@@ -316,6 +318,61 @@ final class ApiClient {
 	}
 
 	/**
+	 * Run a query against Cloudflare's GraphQL Analytics API (needs the
+	 * optional Zone > Analytics > Read permission).
+	 *
+	 * GraphQL answers HTTP 200 with an "errors" list for most problems, so
+	 * the message decides: a missing permission becomes cf_analytics_permission.
+	 *
+	 * @param string               $query     Query.
+	 * @param array<string, mixed> $variables Variables.
+	 * @param string               $action    What is being done (for messages).
+	 * @return array<string, mixed> The "data" part of the answer.
+	 * @throws OriginLockException On any failure.
+	 */
+	public function graphql( string $query, array $variables, string $action ): array {
+		$response = $this->raw(
+			'POST',
+			'/graphql',
+			array(
+				'query'     => $query,
+				'variables' => $variables,
+			)
+		);
+		$status   = $response['status'];
+		$body     = $response['body'];
+		$errors   = isset( $body['errors'] ) && is_array( $body['errors'] ) ? $body['errors'] : array();
+		$messages = implode( '; ', array_filter( array_map( static fn( $err ) => is_array( $err ) ? (string) ( $err['message'] ?? '' ) : '', $errors ) ) );
+		$context  = array(
+			'action'  => $action,
+			'status'  => $status,
+			'detail'  => '' !== $messages ? $messages : $response['detail'],
+			'request' => 'POST /graphql',
+			'zone'    => Settings::get( 'cf_zone_name' ),
+		);
+
+		if ( 401 === $status || ( 400 === $status && self::has_error_code( $response['errors'], array( 6003, 6111, 9109, 10000 ) ) ) ) {
+			throw new OriginLockException( 'cf_token_invalid', $context );
+		}
+		if ( 403 === $status || preg_match( '/not authori[sz]ed|authentication|permission|does not have access/i', $messages ) ) {
+			throw new OriginLockException( 'cf_analytics_permission', $context );
+		}
+		if ( 429 === $status || preg_match( '/rate limit|budget/i', $messages ) ) {
+			throw new OriginLockException( 'cf_rate_limited', $context );
+		}
+		if ( $status >= 500 ) {
+			throw new OriginLockException( 'cf_api_unavailable', $context );
+		}
+		if ( ! $response['json'] ) {
+			throw new OriginLockException( 'cf_unexpected_response', $context );
+		}
+		if ( $errors || ! isset( $body['data'] ) || ! is_array( $body['data'] ) ) {
+			throw new OriginLockException( 'cf_api_error', $context );
+		}
+		return $body['data'];
+	}
+
+	/**
 	 * Label of the Transform Rules step in diagnose().
 	 */
 	public static function rules_label(): string {
@@ -387,7 +444,7 @@ final class ApiClient {
 	 * @param string     $method HTTP method.
 	 * @param string     $path   Path below /client/v4.
 	 * @param array|null $body   JSON body.
-	 * @return array{ok: bool, status: int, result: mixed, errors: array, detail: string, json: bool}
+	 * @return array{ok: bool, status: int, result: mixed, errors: array, detail: string, json: bool, body: array}
 	 * @throws OriginLockException When the request could not be made at all (network).
 	 */
 	private function raw( string $method, string $path, ?array $body = null ): array {
@@ -421,6 +478,7 @@ final class ApiClient {
 			'errors' => $errors,
 			'detail' => '' !== $detail ? $detail : 'HTTP ' . $status,
 			'json'   => is_array( $data ),
+			'body'   => is_array( $data ) ? $data : array(),
 		);
 	}
 

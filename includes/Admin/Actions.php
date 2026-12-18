@@ -62,6 +62,7 @@ final class Actions {
 		'pxol_resume'           => 'resume',
 		'pxol_auto_updates'     => 'auto_updates',
 		'pxol_htaccess_debug'   => 'htaccess_debug',
+		'pxol_refresh_activity' => 'refresh_activity',
 	);
 
 	/**
@@ -126,6 +127,19 @@ final class Actions {
 		}
 		wp_safe_redirect( $redirect );
 		exit;
+	}
+
+	/**
+	 * Read Cloudflare activity again now.
+	 */
+	private static function refresh_activity(): void {
+		$snapshot = \Pixelated\OriginLock\Cloudflare\Activity::refresh();
+		$error    = (string) ( $snapshot['error'] ?? '' );
+		if ( '' === $error ) {
+			Notices::flash( 'success', __( 'Cloudflare activity is up to date.', 'pixelated-origin-lock' ) );
+		} elseif ( 'no_permission' !== $error ) {
+			Notices::flash( 'warning', __( 'Cloudflare could not be asked just now. The details are below.', 'pixelated-origin-lock' ) );
+		}
 	}
 
 	/**

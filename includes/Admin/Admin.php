@@ -27,6 +27,7 @@ final class Admin {
 	public const PAGE_WIZARD    = 'pxol-wizard';
 	public const PAGE_SETTINGS  = 'pxol-settings';
 	public const PAGE_LOGS      = 'pxol-logs';
+	public const PAGE_ACTIVITY  = 'pxol-activity';
 
 	/**
 	 * The copyright line at the foot of Origin Lock's own pages (other admin
@@ -79,6 +80,7 @@ final class Admin {
 		);
 		$pages = array(
 			self::PAGE_DASHBOARD => array( __( 'Dashboard', 'pixelated-origin-lock' ), 'render_dashboard' ),
+			self::PAGE_ACTIVITY  => array( __( 'Cloudflare activity', 'pixelated-origin-lock' ), 'render_activity' ),
 			self::PAGE_WIZARD    => array( __( 'Setup Wizard', 'pixelated-origin-lock' ), 'render_wizard' ),
 			self::PAGE_SETTINGS  => array( __( 'Settings', 'pixelated-origin-lock' ), 'render_settings' ),
 			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
@@ -236,6 +238,13 @@ final class Admin {
 	 */
 	public static function render_dashboard(): void {
 		self::render( 'dashboard' );
+	}
+
+	/**
+	 * Cloudflare activity page.
+	 */
+	public static function render_activity(): void {
+		self::render( 'activity' );
 	}
 
 	/**

@@ -129,6 +129,10 @@ final class DashboardWidget {
 		}
 		$label          = Settings::MODE_ENFORCE === $settings['mode'] ? __( 'Blocked in the last 24 hours', 'pixelated-origin-lock' ) : __( 'Would have been blocked (24 hours)', 'pixelated-origin-lock' );
 		$rows[ $label ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
+		$activity       = \Pixelated\OriginLock\Cloudflare\Activity::last();
+		if ( $activity && is_array( $activity['day'] ?? null ) ) {
+			$rows[ __( 'Blocked by Cloudflare (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
+		}
 
 		$certificate = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
 		if ( $certificate ) {
@@ -144,7 +148,7 @@ final class DashboardWidget {
 			echo '<tr><th>' . esc_html( $name ) . '</th><td>' . esc_html( (string) $value ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a></p>';
+		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
 	}
 
 	/**

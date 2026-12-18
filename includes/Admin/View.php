@@ -999,7 +999,7 @@ final class View {
 			echo '<ol class="pxol-steps">';
 			self::step_items(
 				array(
-					__( 'The button opens Cloudflare\'s token form with the name and permissions already filled in (log in first if asked). The third permission, Zone Settings Read, is optional: it lets the plugin check Cloudflare\'s SSL/TLS mode.', 'pixelated-origin-lock' ),
+					__( 'The button opens Cloudflare\'s token form with the name and permissions already filled in (log in first if asked). The last two permissions, Zone Settings Read and Analytics Read, are optional: they let the plugin check Cloudflare\'s SSL/TLS mode and show what Cloudflare blocked.', 'pixelated-origin-lock' ),
 					__( 'Under Zone Resources, choose "Include", "Specific zone" and this site\'s domain.', 'pixelated-origin-lock' ),
 					__( 'Optional, but safer: under Client IP Address Filtering, allow only your server\'s outgoing address.', 'pixelated-origin-lock' ),
 					__( 'Press "Continue to summary", then "Create Token", and copy the token. Cloudflare shows it only once.', 'pixelated-origin-lock' ),
@@ -1011,7 +1011,7 @@ final class View {
 			self::step_items(
 				array(
 					array( __( 'Open API Tokens in Cloudflare, choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
-					__( 'Permissions: add "Zone / Zone / Read" and "Zone / Transform Rules / Edit", plus (optional) "Zone / Zone Settings / Read" so the plugin can check the SSL/TLS mode.', 'pixelated-origin-lock' ),
+					__( 'Permissions: add "Zone / Zone / Read" and "Zone / Transform Rules / Edit", plus (optional) "Zone / Zone Settings / Read" so the plugin can check the SSL/TLS mode and "Zone / Analytics / Read" so it can show what Cloudflare blocked.', 'pixelated-origin-lock' ),
 					__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
 				)
 			);
