@@ -186,6 +186,10 @@ final class Admin {
 				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
 				'connectFailed' => __( 'The request failed. Check your connection and try again; if it keeps failing, the plugin log has details.', 'pixelated-origin-lock' ),
 				'refresh'       => __( 'Show the rule settings', 'pixelated-origin-lock' ),
+				'rayLoading'    => __( 'Asking Cloudflare…', 'pixelated-origin-lock' ),
+				/* translators: 1: position, 2: number of blocks, e.g. "3 of 25" */
+				'rayPosition'   => __( '%1$s of %2$s', 'pixelated-origin-lock' ),
+				'rayFailed'     => __( 'Cloudflare could not be asked just now. Check your connection and try again.', 'pixelated-origin-lock' ),
 			)
 		);
 	}

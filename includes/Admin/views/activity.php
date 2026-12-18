@@ -13,17 +13,15 @@ use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
-use Pixelated\OriginLock\Errors\OriginLockException;
 
 defined( 'ABSPATH' ) || exit;
 
-$pxol_when = static fn( int $time ) => wp_date( get_option( 'date_format' ) . ' H:i', $time );
-$pxol_ago  = static fn( int $time ) => sprintf(
+$pxol_ago = static fn( int $time ) => sprintf(
 	/* translators: %s: time since, e.g. "5 mins" */
 	__( '%s ago', 'pixelated-origin-lock' ),
 	human_time_diff( $time )
 );
-$pxol_pct  = static function ( int $part, int $whole ): string {
+$pxol_pct = static function ( int $part, int $whole ): string {
 	if ( $whole < 1 || $part < 1 ) {
 		return '0%';
 	}
@@ -101,7 +99,7 @@ if ( '' !== $pxol_error ) {
 <div class="pxol-card pxol-wide" id="pxol-ray">
 	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
 	<p><?php esc_html_e( 'When someone sees Cloudflare\'s "Sorry, you have been blocked" page, it shows a Ray ID at the bottom. Paste it here to see what blocked them and what to do about it.', 'pixelated-origin-lock' ); ?></p>
-	<form method="get" class="pxol-ray-form" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>#pxol-ray">
+	<form method="get" class="pxol-ray-form" data-pxol-nonce="<?php echo esc_attr( wp_create_nonce( 'pxol_lookup_ray' ) ); ?>" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>#pxol-ray">
 		<input type="hidden" name="page" value="<?php echo esc_attr( Admin::PAGE_ACTIVITY ); ?>">
 		<label class="screen-reader-text" for="pxol-ray-input"><?php esc_html_e( 'Ray ID', 'pixelated-origin-lock' ); ?></label>
 		<input type="text" id="pxol-ray-input" name="ray" class="regular-text" value="<?php echo esc_attr( $pxol_ray_input ); ?>" placeholder="<?php esc_attr_e( 'e.g. 8f2a1b3c4d5e6f70-SYD', 'pixelated-origin-lock' ); ?>" autocomplete="off" spellcheck="false">
@@ -109,35 +107,23 @@ if ( '' !== $pxol_error ) {
 	</form>
 	<?php
 	if ( '' !== $pxol_ray_input ) {
-		try {
-			$pxol_lookup  = Activity::lookup_ray( $pxol_ray_input );
-			$pxol_verdict = Activity::explain( $pxol_lookup );
-			echo '<div class="pxol-ray-result">';
-			echo '<p><strong>' . esc_html( $pxol_verdict['headline'] ) . '</strong></p>';
-			if ( $pxol_lookup['found'] ) {
-				$pxol_facts = array(
-					__( 'When', 'pixelated-origin-lock' ) => $pxol_verdict['when'] ? $pxol_when( $pxol_verdict['when'] ) . ' (' . $pxol_ago( $pxol_verdict['when'] ) . ')' : '',
-					__( 'Request', 'pixelated-origin-lock' ) => trim( $pxol_verdict['method'] . ' ' . $pxol_verdict['path'] ),
-					__( 'Part of the site', 'pixelated-origin-lock' ) => BlockExplainer::part_label( BlockExplainer::part( $pxol_verdict['path'] ) ),
-					__( 'From', 'pixelated-origin-lock' ) => Activity::country_name( $pxol_verdict['country'] ),
-					__( 'Rule', 'pixelated-origin-lock' ) => $pxol_verdict['rule'],
-					__( 'Ray ID', 'pixelated-origin-lock' ) => $pxol_lookup['ray'],
-				);
-				echo '<table class="widefat striped pxol-facts"><tbody>';
-				foreach ( array_filter( $pxol_facts, 'strlen' ) as $pxol_name => $pxol_value ) {
-					echo '<tr><th>' . esc_html( $pxol_name ) . '</th><td>' . esc_html( $pxol_value ) . '</td></tr>';
-				}
-				echo '</tbody></table>';
-			}
-			echo '<p>' . esc_html( $pxol_verdict['advice'] ) . '</p>';
-			echo '<p>' . DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Open Security Events in Cloudflare', 'pixelated-origin-lock' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
-			echo '</div>';
-		} catch ( OriginLockException $pxol_e ) {
-			View::error_entry( ErrorCatalog::get( $pxol_e->error_code(), $pxol_e->context() ) );
-		}
+		View::ray_result( $pxol_ray_input );
 	}
 	?>
 </div>
+
+<dialog class="pxol-ray-dialog" aria-labelledby="pxol-ray-dialog-title">
+	<div class="pxol-ray-dialog-head">
+		<h2 id="pxol-ray-dialog-title"><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
+		<div class="pxol-ray-dialog-nav" hidden>
+			<button type="button" class="button pxol-ray-prev" aria-label="<?php esc_attr_e( 'Newer block', 'pixelated-origin-lock' ); ?>"><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span></button>
+			<span class="pxol-ray-position" aria-live="polite"></span>
+			<button type="button" class="button pxol-ray-next" aria-label="<?php esc_attr_e( 'Older block', 'pixelated-origin-lock' ); ?>"><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></button>
+		</div>
+		<button type="button" class="pxol-ray-close" aria-label="<?php esc_attr_e( 'Close', 'pixelated-origin-lock' ); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+	</div>
+	<div class="pxol-ray-dialog-body" aria-live="polite"></div>
+</dialog>
 
 <?php
 if ( null === $pxol_events ) {
@@ -211,7 +197,8 @@ $pxol_kinds   = BlockExplainer::kinds();
 		</div>
 
 		<h3><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
-		<table class="widefat striped">
+		<p class="description"><?php esc_html_e( 'Choose a Ray ID to see what blocked it. Use the arrows in the window to step through the others.', 'pixelated-origin-lock' ); ?></p>
+		<table class="widefat striped pxol-latest">
 			<thead><tr>
 				<th><?php esc_html_e( 'When', 'pixelated-origin-lock' ); ?></th>
 				<th><?php esc_html_e( 'Request', 'pixelated-origin-lock' ); ?></th>
@@ -226,7 +213,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 					<td>
 						<?php echo esc_html( BlockExplainer::action_text( (string) $pxol_event['action'] ) . ': ' . ( '' !== $pxol_event['rule'] ? $pxol_event['rule'] : BlockExplainer::source_name( (string) $pxol_event['source'] ) ) ); ?>
 					</td>
-					<td><a href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a></td>
+					<td><a class="pxol-ray-link" data-pxol-ray="<?php echo esc_attr( $pxol_event['ray'] ); ?>" href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a></td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>

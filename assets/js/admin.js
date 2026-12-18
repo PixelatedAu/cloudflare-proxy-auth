@@ -203,4 +203,130 @@
 				HTMLFormElement.prototype.submit.call( form ); // Fall back to the normal form (its button is named "submit").
 			} );
 	} );
+
+	// Ray ID lookups in a pop-up on Cloudflare activity, with the arrows (or
+	// arrow keys) stepping through the "Latest" list. Without JavaScript the
+	// form and links reload the page with the result instead.
+	var rayDialog = document.querySelector( '.pxol-ray-dialog' );
+	var rayForm = document.querySelector( '.pxol-ray-form' );
+	if ( rayDialog && rayForm && rayDialog.showModal && window.fetch && strings.ajaxUrl ) {
+		var rayBody = rayDialog.querySelector( '.pxol-ray-dialog-body' );
+		var rayNav = rayDialog.querySelector( '.pxol-ray-dialog-nav' );
+		var rayPrev = rayDialog.querySelector( '.pxol-ray-prev' );
+		var rayNext = rayDialog.querySelector( '.pxol-ray-next' );
+		var rayPosition = rayDialog.querySelector( '.pxol-ray-position' );
+		var rayCache = {};
+		var rayList = [];
+		var rayIndex = 0;
+		var rayWanted = '';
+
+		var fetchRay = function ( ray ) {
+			if ( ! rayCache[ ray ] ) {
+				var data = new FormData();
+				data.set( 'action', 'pxol_lookup_ray' );
+				data.set( '_pxol_nonce', rayForm.getAttribute( 'data-pxol-nonce' ) );
+				data.set( 'ray', ray );
+				rayCache[ ray ] = window.fetch( strings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' } )
+					.then( function ( response ) {
+						return response.json();
+					} )
+					.then( function ( json ) {
+						if ( ! json || ! json.success ) {
+							throw new Error( 'pxol' );
+						}
+						return json.data.html;
+					} )
+					.catch( function ( error ) {
+						delete rayCache[ ray ];
+						throw error;
+					} );
+			}
+			return rayCache[ ray ];
+		};
+
+		var showRay = function ( ray ) {
+			rayWanted = ray;
+			rayBody.innerHTML = '<p class="pxol-ray-loading"><span class="spinner is-active"></span> ' + ( strings.rayLoading || '' ) + '</p>';
+			if ( rayList.length > 1 ) {
+				rayNav.hidden = false;
+				rayPosition.textContent = ( strings.rayPosition || '%1$s / %2$s' ).replace( '%1$s', rayIndex + 1 ).replace( '%2$s', rayList.length );
+				rayPrev.disabled = rayIndex < 1;
+				rayNext.disabled = rayIndex >= rayList.length - 1;
+			} else {
+				rayNav.hidden = true;
+			}
+			if ( ! rayDialog.open ) {
+				rayDialog.showModal();
+			}
+			fetchRay( ray ).then( function ( html ) {
+				if ( rayWanted === ray ) {
+					rayBody.innerHTML = html;
+				}
+			} ).catch( function () {
+				if ( rayWanted === ray ) {
+					rayBody.innerHTML = '<div class="notice notice-error inline"><p>' + ( strings.rayFailed || '' ) + '</p></div>';
+				}
+			} );
+			// Look the next one up while this one is read.
+			if ( rayList.length > 1 && rayIndex < rayList.length - 1 ) {
+				fetchRay( rayList[ rayIndex + 1 ] ).catch( function () {} );
+			}
+		};
+
+		var step = function ( by ) {
+			var to = rayIndex + by;
+			if ( rayList.length > 1 && to >= 0 && to < rayList.length ) {
+				rayIndex = to;
+				showRay( rayList[ rayIndex ] );
+			}
+		};
+
+		rayForm.addEventListener( 'submit', function ( event ) {
+			var ray = rayForm.elements.ray.value.trim();
+			if ( '' === ray ) {
+				return;
+			}
+			event.preventDefault();
+			rayList = [ ray ];
+			rayIndex = 0;
+			showRay( ray );
+		} );
+
+		document.addEventListener( 'click', function ( event ) {
+			var link = event.target.closest( '.pxol-ray-link' );
+			if ( ! link || event.ctrlKey || event.metaKey || event.shiftKey ) {
+				return;
+			}
+			event.preventDefault();
+			var links = Array.prototype.slice.call( document.querySelectorAll( '.pxol-ray-link' ) );
+			rayList = links.map( function ( el ) {
+				return el.getAttribute( 'data-pxol-ray' );
+			} );
+			rayIndex = Math.max( 0, links.indexOf( link ) );
+			showRay( rayList[ rayIndex ] );
+		} );
+
+		rayPrev.addEventListener( 'click', function () {
+			step( -1 );
+		} );
+		rayNext.addEventListener( 'click', function () {
+			step( 1 );
+		} );
+		rayDialog.querySelector( '.pxol-ray-close' ).addEventListener( 'click', function () {
+			rayDialog.close();
+		} );
+		rayDialog.addEventListener( 'keydown', function ( event ) {
+			if ( 'ArrowLeft' === event.key ) {
+				step( -1 );
+			} else if ( 'ArrowRight' === event.key ) {
+				step( 1 );
+			}
+		} );
+		// A click on the backdrop (outside the box) closes it.
+		rayDialog.addEventListener( 'click', function ( event ) {
+			if ( event.target === rayDialog ) {
+				rayDialog.close();
+			}
+		} );
+	}
 }() );

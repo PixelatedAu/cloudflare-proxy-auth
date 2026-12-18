@@ -336,6 +336,58 @@ class ActivityTest extends TestCase {
 	}
 
 	/**
+	 * The pop-up's lookup answers with the result as HTML, only with a valid
+	 * nonce, and the page carries the pop-up and the Ray ID links it steps through.
+	 */
+	public function test_lookup_by_ajax() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Test fixture: the handler checks the nonce.
+		$this->connect();
+		$this->mock_http(
+			static fn() => self::graphql(
+				array(
+					'event'   => array( self::row( '/wp-login.php', 'Login rule' ) ),
+					'request' => array(),
+				)
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter(
+			'wp_die_ajax_handler',
+			static fn() => static function () {
+				throw new \RuntimeException( 'done' );
+			}
+		);
+		$ask = static function ( string $nonce ): string {
+			$_POST    = array(
+				'_pxol_nonce' => $nonce,
+				'ray'         => '8f2a1b3c4d5e6f70-SYD',
+			);
+			$_REQUEST = $_POST;
+			ob_start();
+			try {
+				\Pixelated\OriginLock\Admin\Actions::lookup_ray_ajax();
+			} catch ( \RuntimeException $e ) {
+				unset( $e );
+			}
+			return (string) ob_get_clean();
+		};
+
+		$json = json_decode( $ask( wp_create_nonce( 'pxol_lookup_ray' ) ), true );
+		$this->assertTrue( $json['success'] );
+		$this->assertStringContainsString( 'pxol-ray-result', $json['data']['html'] );
+		$this->assertStringContainsString( '8f2a1b3c4d5e6f70', $json['data']['html'] );
+
+		$asked = count( $this->requests );
+		$json  = json_decode( $ask( 'bad' ), true );
+		$this->assertFalse( $json['success'] );
+		$this->assertSame( $asked, count( $this->requests ), 'Nothing asked without a valid nonce' );
+		$_POST    = array();
+		$_REQUEST = array();
+		// phpcs:enable
+	}
+
+	/**
 	 * Requests Cloudflare passed on are explained as not blocked by Cloudflare.
 	 */
 	public function test_explain_passed_requests() {
@@ -355,6 +407,18 @@ class ActivityTest extends TestCase {
 		$this->assertStringContainsString( 'this site refused it', Activity::explain( $request( 403 ) )['headline'] );
 		$this->assertStringContainsString( 'HTTP 502', Activity::explain( $request( 502 ) )['headline'] );
 		$this->assertStringContainsString( 'HTTP 200', Activity::explain( $request( 200 ) )['headline'] );
+
+		// Feature names read naturally mid-sentence.
+		$custom = array(
+			'found'   => true,
+			'event'   => array(
+				'action' => 'block',
+				'source' => 'firewallCustom',
+				'path'   => '/wp-login.php',
+			),
+			'request' => null,
+		);
+		$this->assertSame( 'Blocked by one of your custom security rules.', Activity::explain( $custom )['headline'] );
 	}
 
 	/**
@@ -407,6 +471,9 @@ class ActivityTest extends TestCase {
 		$this->assertStringContainsString( 'Probes for private files', $html );
 		$this->assertStringContainsString( '/wp-config.php', $html );
 		$this->assertStringNotContainsString( 'Something went wrong', $html );
+		$this->assertStringContainsString( '<dialog class="pxol-ray-dialog"', $html );
+		$this->assertStringContainsString( 'class="pxol-ray-link" data-pxol-ray="', $html );
+		$this->assertStringContainsString( 'data-pxol-nonce="', $html );
 		$this->assertSame( array(), $this->requests, 'A fresh snapshot is not read again' );
 	}
 
