@@ -55,9 +55,10 @@ final class Connector {
 		}
 		Settings::update(
 			array(
-				'cf_zone_id'   => $zone['id'],
-				'cf_zone_name' => $zone['name'],
-				'key_source'   => Settings::KEY_SOURCE_API,
+				'cf_zone_id'    => $zone['id'],
+				'cf_zone_name'  => $zone['name'],
+				'cf_account_id' => $zone['account'],
+				'key_source'    => Settings::KEY_SOURCE_API,
 			)
 		);
 		Notices::remove( 'cf_token_unreadable' );
@@ -86,6 +87,34 @@ final class Connector {
 			'zone'  => $zone['name'],
 			'hosts' => array_values( $hosts ),
 		);
+	}
+
+	/**
+	 * The Cloudflare account the domain belongs to, for direct links into
+	 * the dashboard. Sites connected before it was saved ask Cloudflare once
+	 * (with the required Zone Read permission), at most once a day if that fails.
+	 */
+	public static function account_id(): string {
+		$account = (string) Settings::get( 'cf_account_id' );
+		if ( '' !== $account || ! self::connected() ) {
+			return $account;
+		}
+		$tried = (int) \Pixelated\OriginLock\Scheduler::state( 'cf_account_lookup' );
+		if ( $tried > time() - DAY_IN_SECONDS ) {
+			return '';
+		}
+		\Pixelated\OriginLock\Scheduler::set_state( 'cf_account_lookup', time() );
+		try {
+			$read = ApiClient::from_storage()->read_optional( '/zones/' . rawurlencode( (string) Settings::get( 'cf_zone_id' ) ) );
+		} catch ( \Pixelated\OriginLock\Errors\OriginLockException $e ) {
+			return '';
+		}
+		$account = strtolower( (string) ( $read['result']['account']['id'] ?? '' ) );
+		if ( preg_match( '/^[a-f0-9]{32}$/', $account ) ) {
+			Settings::update( array( 'cf_account_id' => $account ) );
+			return $account;
+		}
+		return '';
 	}
 
 	/**

@@ -94,8 +94,9 @@ class CloudflareTest extends TestCase {
 					return self::cf_ok(
 						array(
 							array(
-								'id'   => str_repeat( 'a', 32 ),
-								'name' => 'example.com.au',
+								'id'      => str_repeat( 'a', 32 ),
+								'name'    => 'example.com.au',
+								'account' => array( 'id' => str_repeat( 'c', 32 ) ),
 							),
 						)
 					);
@@ -105,6 +106,7 @@ class CloudflareTest extends TestCase {
 		);
 		$zone = ( new ApiClient( str_repeat( 'a', 40 ) ) )->find_zone( 'www.shop.example.com.au' );
 		$this->assertSame( 'example.com.au', $zone['name'] );
+		$this->assertSame( str_repeat( 'c', 32 ), $zone['account'], 'The account, for direct dashboard links' );
 		$this->assertCount( 3, $this->requests );
 	}
 

@@ -13,6 +13,7 @@ use Pixelated\OriginLock\Abilities;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Settings;
@@ -377,6 +378,7 @@ class ActivityTest extends TestCase {
 		$this->assertTrue( $json['success'] );
 		$this->assertStringContainsString( 'pxol-ray-result', $json['data']['html'] );
 		$this->assertStringContainsString( '8f2a1b3c4d5e6f70', $json['data']['html'] );
+		$this->assertStringContainsString( 'Open this event in Cloudflare', $json['data']['html'] );
 
 		$asked = count( $this->requests );
 		$json  = json_decode( $ask( 'bad' ), true );
@@ -385,6 +387,41 @@ class ActivityTest extends TestCase {
 		$_POST    = array();
 		$_REQUEST = array();
 		// phpcs:enable
+	}
+
+	/**
+	 * Lookups link straight to the event in Cloudflare's Security Events.
+	 * Sites connected before the account was saved ask Cloudflare once.
+	 */
+	public function test_event_link() {
+		$this->connect();
+		$account = str_repeat( 'b', 32 );
+		$this->mock_http(
+			static fn( $url ) => str_ends_with( $url, '/zones/' . self::ZONE )
+				? self::cf_ok(
+					array(
+						'id'      => self::ZONE,
+						'account' => array( 'id' => $account ),
+					)
+				)
+				: self::cf_error( 404, 7003, 'unexpected' )
+		);
+
+		$this->assertSame(
+			'https://dash.cloudflare.com/' . $account . '/example.org/security/analytics/events?ray-id=8f2a1b3c4d5e6f70',
+			DashboardLinks::event_url( '8F2A1B3C4D5E6F70' )
+		);
+		$this->assertSame( $account, Settings::get( 'cf_account_id' ) );
+		DashboardLinks::event_url( '8f2a1b3c4d5e6f70' );
+		$this->assertCount( 1, $this->requests, 'Asked once, then saved' );
+
+		$this->assertSame( DashboardLinks::url( DashboardLinks::SECURITY_EVENTS ), DashboardLinks::event_url( 'not-a-ray' ) );
+
+		// Without the account (and after a failed try), the general page; not asked again the same day.
+		Settings::update( array( 'cf_account_id' => '' ) );
+		\Pixelated\OriginLock\Scheduler::set_state( 'cf_account_lookup', time() );
+		$this->assertSame( DashboardLinks::url( DashboardLinks::SECURITY_EVENTS ), DashboardLinks::event_url( '8f2a1b3c4d5e6f70' ) );
+		$this->assertCount( 1, $this->requests );
 	}
 
 	/**

@@ -74,6 +74,7 @@ Yes, with the secret header method. The plugin detects that setting and explains
 
 = 0.8.2 =
 * **Changed:** on Cloudflare activity, looking up a Ray ID opens the answer in a pop-up instead of reloading the page. Choose a Ray ID under "Latest" and use the arrows, or the left and right arrow keys, to step through the other blocks without closing it.
+* New: "Open this event in Cloudflare" opens the request itself in Cloudflare's Security Events, filtered by its Ray ID, instead of the general Security Events page. Sites connected before this version look up their Cloudflare account once to build the link.
 * Fix: "Blocked by One of your custom security rules" now reads "Blocked by one of your custom security rules".
 
 = 0.8.1 =

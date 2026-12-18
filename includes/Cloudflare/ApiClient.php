@@ -138,7 +138,7 @@ final class ApiClient {
 	 * Find the zone that serves a hostname, trying parent domains in turn.
 	 *
 	 * @param string $host Hostname, e.g. www.example.com.au.
-	 * @return array{id: string, name: string}
+	 * @return array{id: string, name: string, account: string}
 	 * @throws OriginLockException When no zone matches.
 	 */
 	public function find_zone( string $host ): array {
@@ -151,8 +151,9 @@ final class ApiClient {
 			$result  = $this->call( 'GET', '/zones?name=' . rawurlencode( $name ), null, 'find zone' );
 			if ( is_array( $result ) && ! empty( $result[0]['id'] ) ) {
 				return array(
-					'id'   => (string) $result[0]['id'],
-					'name' => (string) $result[0]['name'],
+					'id'      => (string) $result[0]['id'],
+					'name'    => (string) $result[0]['name'],
+					'account' => (string) ( $result[0]['account']['id'] ?? '' ),
 				);
 			}
 			array_shift( $labels );
