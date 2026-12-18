@@ -165,4 +165,42 @@
 			hint.remove();
 		}
 	} );
+
+	// Security checks: hide or show a check without reloading the page (the form still works without JavaScript).
+	document.addEventListener( 'submit', function ( event ) {
+		var form = event.target;
+		var card = form.closest( '.pxol-security-checks' );
+		if ( ! card || ! form.elements.action || 'pxol_check_visibility' !== form.elements.action.value || ! window.fetch || ! strings.ajaxUrl ) {
+			return;
+		}
+		event.preventDefault();
+		var folded = card.querySelector( '.pxol-checks-body details' );
+		var open = folded ? folded.open : false;
+		card.querySelectorAll( '.pxol-checks input[type="submit"]' ).forEach( function ( button ) {
+			button.disabled = true;
+		} );
+		window.fetch( strings.ajaxUrl, { method: 'POST', body: new FormData( form ), credentials: 'same-origin' } )
+			.then( function ( response ) {
+				return response.json();
+			} )
+			.then( function ( json ) {
+				if ( ! json || ! json.success || ! json.data || ! json.data.html ) {
+					throw new Error( 'pxol' );
+				}
+				var holder = document.createElement( 'div' );
+				holder.innerHTML = json.data.html;
+				var fresh = holder.querySelector( '.pxol-security-checks' );
+				if ( ! fresh ) {
+					throw new Error( 'pxol' );
+				}
+				var details = fresh.querySelector( '.pxol-checks-body details' );
+				if ( details && open ) {
+					details.open = true;
+				}
+				card.replaceWith( fresh );
+			} )
+			.catch( function () {
+				HTMLFormElement.prototype.submit.call( form ); // Fall back to the normal form (its button is named "submit").
+			} );
+	} );
 }() );

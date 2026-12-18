@@ -227,8 +227,9 @@ class HtaccessDebugTest extends TestCase {
 	}
 
 	/**
-	 * The menu count covers notices, the emergency switch and the SSL hint,
-	 * and the bubble is added to the Origin Lock menu.
+	 * The menu count covers only the messages at the top of the dashboard
+	 * (not the setup prompt, the SSL hint or security checks), and the
+	 * bubble is added to the Origin Lock menu.
 	 */
 	public function test_menu_count() {
 		global $menu, $submenu;
@@ -244,6 +245,21 @@ class HtaccessDebugTest extends TestCase {
 		);
 		HtaccessDebug::enable();
 		$this->assertSame( 2, Admin::attention_count() );
+		$this->assertCount( 3, Admin::top_messages(), 'The setup prompt is shown, not counted' );
+
+		// Messages lower on the page do not count.
+		\Pixelated\OriginLock\Scheduler::set_state(
+			'ssl_mode',
+			array(
+				'time'  => time(),
+				'value' => '',
+				'error' => 'no_permission',
+			)
+		);
+		$this->assertSame( 2, Admin::attention_count(), 'The SSL permission hint is in the connection card' );
+		ob_start();
+		\Pixelated\OriginLock\Admin\View::top_messages();
+		$this->assertSame( 3, substr_count( (string) ob_get_clean(), 'class="notice ' ), 'The dashboard shows what is counted, plus the setup prompt' );
 
 		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- Test fixture.
 		$menu    = array( array( 'Origin Lock', 'manage_options', Admin::PAGE_DASHBOARD ) );

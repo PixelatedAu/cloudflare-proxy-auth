@@ -250,14 +250,12 @@ final class ErrorCatalog {
 				),
 			),
 			'cf_analytics_permission'      => array(
-				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
+				'link'        => 'permissions',
 				'severity'    => 'warning',
 				'title'       => __( 'The API token cannot read Cloudflare\'s analytics', 'pixelated-origin-lock' ),
-				'explanation' => __( 'Blocking is not affected. To show what Cloudflare blocked and to look up Ray IDs, the token needs one more permission, which only lets it read.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Blocking is not affected. To show what Cloudflare blocked and to look up Ray IDs, the token needs the optional Zone > Analytics > Read permission, which only lets it read.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'In Cloudflare, open My Profile, then API Tokens, and edit the token for this site (normally named "Origin Lock").', 'pixelated-origin-lock' ),
-					__( 'Add the permission Zone > Analytics > Read, then choose "Continue to summary" and "Update token".', 'pixelated-origin-lock' ),
-					__( 'Come back to Cloudflare activity and choose "Refresh now".', 'pixelated-origin-lock' ),
+					__( 'Add the Zone > Analytics > Read permission to the token. The link below shows how, step by step.', 'pixelated-origin-lock' ),
 				),
 			),
 			'ray_id_invalid'               => array(

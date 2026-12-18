@@ -98,6 +98,13 @@ class SecurityChecksTest extends TestCase {
 	}
 
 	/**
+	 * How many shown checks need a look.
+	 */
+	private static function looks(): int {
+		return count( array_filter( SecurityChecks::checks(), static fn( $c ) => SecurityChecks::LOOK === $c['status'] && ! $c['hidden'] ) );
+	}
+
+	/**
 	 * Statuses by id.
 	 *
 	 * @param array $checks Checks.
@@ -156,7 +163,7 @@ class SecurityChecksTest extends TestCase {
 		$new = array_values( array_filter( SecurityChecks::checks(), static fn( $c ) => 'cf-some_new_finding' === $c['id'] ) )[0];
 		$this->assertSame( 'Do this first.', $new['meaning'] );
 		$this->assertSame( SecurityChecks::LOOK, SecurityChecks::checks()[0]['status'], 'Needs-a-look first' );
-		$this->assertSame( 2, SecurityChecks::attention() );
+		$this->assertSame( 2, self::looks() );
 	}
 
 	/**
@@ -174,7 +181,7 @@ class SecurityChecksTest extends TestCase {
 		$this->assertSame( SecurityChecks::NOT_CHECKED, $statuses['not-checked-settings'] );
 		$this->assertArrayNotHasKey( 'not-checked-rules', $statuses );
 		$this->assertSame( SecurityChecks::OPTIONAL, $statuses['wp-login-rule'] );
-		$this->assertSame( 0, SecurityChecks::attention() );
+		$this->assertSame( 0, self::looks() );
 		$insights = array_values( array_filter( $checks, static fn( $c ) => 'not-checked-insights' === $c['id'] ) )[0];
 		$this->assertStringContainsString( 'Zone > Security Center Insights > Read', $insights['meaning'] );
 	}
@@ -202,21 +209,21 @@ class SecurityChecksTest extends TestCase {
 	}
 
 	/**
-	 * Hidden checks are not counted and can be shown again.
+	 * Checks can be hidden and shown again; they never add to the menu count.
 	 */
 	public function test_hide_and_show() {
 		$this->connect();
 		$this->mock_cloudflare( array(), self::settings( 'off', '1.2', true ), array( 'absent' => true ) );
 		SecurityChecks::refresh();
-		$this->assertSame( 1, SecurityChecks::attention() );
-		$this->assertSame( 1, Admin::attention_count() - count( \Pixelated\OriginLock\Notices::rendered() ) - ( \Pixelated\OriginLock\Guard::bypassed() ? 1 : 0 ) );
+		$this->assertSame( 1, self::looks() );
+		$this->assertSame( 0, Admin::attention_count(), 'Checks are not counted in the menu: only the messages at the top are' );
 
 		SecurityChecks::set_hidden( 'always-https', true );
-		$this->assertSame( 0, SecurityChecks::attention() );
+		$this->assertSame( 0, self::looks() );
 		$this->assertTrue( array_column( SecurityChecks::checks(), 'hidden', 'id' )['always-https'] );
 
 		SecurityChecks::set_hidden( 'always-https', false );
-		$this->assertSame( 1, SecurityChecks::attention() );
+		$this->assertSame( 1, self::looks() );
 		$this->assertContains( SecurityChecks::HIDDEN_OPTION, \Pixelated\OriginLock\Support\Store::all_names() );
 	}
 
@@ -262,5 +269,144 @@ class SecurityChecksTest extends TestCase {
 			$this->assertTrue( array_column( $result['checks'], 'hidden', 'id' )['wp-login-rule'] );
 			$this->assertTrue( wp_get_ability( Abilities::GET_CHECKS )->get_meta_item( 'annotations' )['readonly'] );
 		}
+	}
+
+	/**
+	 * Findings get plain words and links: Cloudflare's own fix link when it
+	 * sent one, Security Insights (account level) otherwise; the TLS
+	 * finding is skipped when our own check shows the same thing.
+	 */
+	public function test_findings_wording_and_links() {
+		$this->connect();
+		$this->mock_cloudflare(
+			array(
+				array(
+					'issue_class'  => 'tls_version_old',
+					'severity'     => 'Moderate',
+					'resolve_text' => '',
+				),
+				array(
+					'issue_class'  => 'tls_ecdsa_p256',
+					'severity'     => 'Low',
+					'resolve_link' => 'https://dash.cloudflare.com/abc/example.org/ssl-tls/edge-certificates',
+				),
+				array(
+					'issue_class' => 'unproxied_a_record',
+					'severity'    => 'Critical',
+					'subject'     => 'old.example.org',
+				),
+				array(
+					'issue_class' => 'unproxied_a_record',
+					'severity'    => 'Critical',
+					'subject'     => 'mail.example.org',
+				),
+				array(
+					'issue_class'  => 'something_brand_new',
+					'severity'     => 'Moderate',
+					'resolve_link' => 'https://evil.example/phish',
+				),
+			),
+			self::settings( 'on', '1.0', true ),
+			array( 'absent' => true )
+		);
+		SecurityChecks::refresh();
+		$checks = array_column( SecurityChecks::checks(), null, 'id' );
+
+		$this->assertArrayNotHasKey( 'cf-tls_version_old', $checks, 'Covered by "Oldest TLS version allowed"' );
+		$this->assertSame( 'About the certificate Cloudflare shows visitors (ECDSA P-256)', $checks['cf-tls_ecdsa_p256']['title'] );
+		$this->assertSame( 'https://dash.cloudflare.com/abc/example.org/ssl-tls/edge-certificates', $checks['cf-tls_ecdsa_p256']['url'] );
+		$this->assertSame( "See Cloudflare's recommendation", $checks['cf-tls_ecdsa_p256']['url_label'] );
+		$this->assertSame( 'A DNS record bypasses Cloudflare', $checks['cf-unproxied_a_record']['title'] );
+		$this->assertSame( \Pixelated\OriginLock\Cloudflare\DashboardLinks::DNS, $checks['cf-unproxied_a_record']['link'] );
+		$this->assertStringContainsString( 'Found on: old.example.org.', $checks['cf-unproxied_a_record']['meaning'] );
+		$this->assertSame( 1, count( array_filter( array_keys( $checks ), static fn( $id ) => 'cf-unproxied_a_record' === $id ) ), 'Once, not per hostname' );
+		$this->assertSame( 'Something brand new', $checks['cf-something_brand_new']['title'] );
+		$this->assertSame( SecurityChecks::INSIGHTS_URL, $checks['cf-something_brand_new']['url'], 'A link outside Cloudflare is not used' );
+		$this->assertStringNotContainsString( 'Open Security in Cloudflare for the details', (string) wp_json_encode( $checks ) );
+
+		// Without the HTTPS settings, the TLS finding is shown in plain words.
+		$data             = SecurityChecks::last();
+		$data['settings'] = null;
+		$checks           = array_column( SecurityChecks::checks( $data ), null, 'id' );
+		$this->assertSame( 'Old TLS versions are allowed', $checks['cf-tls_version_old']['title'] );
+		$this->assertSame( \Pixelated\OriginLock\Cloudflare\DashboardLinks::EDGE_CERTS, $checks['cf-tls_version_old']['link'] );
+	}
+
+	/**
+	 * Cloudflare's fix links are kept only for Cloudflare's own sites.
+	 */
+	public function test_resolve_link() {
+		$this->assertSame( 'https://dash.cloudflare.com/?to=/:account/:zone/dns', SecurityChecks::resolve_link( '/?to=/:account/:zone/dns' ) );
+		$this->assertSame( 'https://dash.cloudflare.com/?to=/:account/:zone/dns', SecurityChecks::resolve_link( '/:account/:zone/dns' ) );
+		$this->assertSame( 'https://developers.cloudflare.com/dns/', SecurityChecks::resolve_link( 'https://developers.cloudflare.com/dns/' ) );
+		$this->assertSame( '', SecurityChecks::resolve_link( 'http://dash.cloudflare.com/x' ) );
+		$this->assertSame( '', SecurityChecks::resolve_link( 'javascript:alert(1)' ) );
+		$this->assertSame( '', SecurityChecks::resolve_link( 'https://dash.cloudflare.com.evil.example/' ) );
+		$this->assertSame( 'TLS ECDSA P-256', SecurityChecks::class_title( 'tls_ecdsa_p256' ) );
+	}
+
+	/**
+	 * "Not checked" rows link to Token permissions.
+	 */
+	public function test_not_checked_links_to_permissions() {
+		$this->connect();
+		$this->mock_cloudflare( null, null, array( 'absent' => true ) );
+		SecurityChecks::refresh();
+		ob_start();
+		\Pixelated\OriginLock\Admin\View::security_checks_card();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'tab=key#pxol-permissions', $html );
+		$this->assertStringNotContainsString( 'profile/api-tokens', $html );
+	}
+
+	/**
+	 * Hide and show without reloading: the answer is the card as it now looks.
+	 */
+	public function test_hide_by_ajax() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Test fixture: the handler checks the nonce.
+		$this->connect();
+		$this->mock_cloudflare( array(), self::settings( 'off', '1.2', true ), array( 'absent' => true ) );
+		SecurityChecks::refresh();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter(
+			'wp_die_ajax_handler',
+			static fn() => static function () {
+				throw new \RuntimeException( 'done' );
+			}
+		);
+		$_POST    = array(
+			'_pxol_nonce' => wp_create_nonce( 'pxol_check_visibility' ),
+			'pxol_check'  => 'always-https',
+			'pxol_hide'   => '1',
+		);
+		$_REQUEST = $_POST;
+		ob_start();
+		try {
+			\Pixelated\OriginLock\Admin\Actions::check_visibility_ajax();
+		} catch ( \RuntimeException $e ) {
+			unset( $e );
+		}
+		$json = json_decode( (string) ob_get_clean(), true );
+		$this->assertTrue( $json['success'] );
+		$this->assertStringContainsString( 'Hidden checks (1)', $json['data']['html'] );
+		$this->assertTrue( array_column( SecurityChecks::checks(), 'hidden', 'id' )['always-https'] );
+
+		// A wrong nonce changes nothing.
+		$_POST['_pxol_nonce'] = 'bad';
+		$_POST['pxol_hide']   = '';
+		$_REQUEST             = $_POST;
+		ob_start();
+		try {
+			\Pixelated\OriginLock\Admin\Actions::check_visibility_ajax();
+		} catch ( \RuntimeException $e ) {
+			unset( $e );
+		}
+		ob_end_clean();
+		$this->assertTrue( array_column( SecurityChecks::checks(), 'hidden', 'id' )['always-https'] );
+		$_POST    = array();
+		$_REQUEST = array();
+		// phpcs:enable
 	}
 }

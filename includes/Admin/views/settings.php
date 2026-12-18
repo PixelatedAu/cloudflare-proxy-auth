@@ -76,6 +76,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<?php View::ip_section(); ?>
 </div>
 	<?php endif; ?>
+	<?php View::token_permissions_card(); ?>
 <?php endif; ?>
 
 <?php if ( 'server' === $pxol_tab ) : ?>

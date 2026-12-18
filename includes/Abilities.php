@@ -16,10 +16,12 @@ namespace Pixelated\OriginLock;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\Connector;
+use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
+use Pixelated\OriginLock\Cloudflare\TokenPermissions;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
 
@@ -309,16 +311,16 @@ final class Abilities {
 			self::GET_CHECKS,
 			array(
 				'label'            => __( 'Get Cloudflare security checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'How the domain\'s Cloudflare settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and Cloudflare\'s own Security Insights findings. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the domain\'s Cloudflare settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and Cloudflare\'s own Security Insights findings. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'security_checks' ),
 				'output_schema'    => array(
 					'type'       => 'object',
 					'properties' => array(
-						'checked' => array(
+						'checked'           => array(
 							'type'   => array( 'string', 'null' ),
 							'format' => 'date-time',
 						),
-						'checks'  => array(
+						'checks'            => array(
 							'type'  => 'array',
 							'items' => array(
 								'type'       => 'object',
@@ -330,7 +332,23 @@ final class Abilities {
 									),
 									'title'   => array( 'type' => 'string' ),
 									'meaning' => array( 'type' => 'string' ),
+									'link'    => array( 'type' => 'string' ),
 									'hidden'  => array( 'type' => 'boolean' ),
+								),
+							),
+						),
+						'token_permissions' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'name'     => array( 'type' => 'string' ),
+									'required' => array( 'type' => 'boolean' ),
+									'purpose'  => array( 'type' => 'string' ),
+									'status'   => array(
+										'type' => 'string',
+										'enum' => array( TokenPermissions::OK, TokenPermissions::MISSING, TokenPermissions::UNKNOWN ),
+									),
 								),
 							),
 						),
@@ -600,16 +618,26 @@ final class Abilities {
 	public static function security_checks(): array {
 		$last = SecurityChecks::last();
 		return array(
-			'checked' => $last ? gmdate( 'c', (int) $last['time'] ) : null,
-			'checks'  => array_map(
+			'checked'           => $last ? gmdate( 'c', (int) $last['time'] ) : null,
+			'checks'            => array_map(
 				static fn( $c ) => array(
 					'id'      => $c['id'],
 					'status'  => $c['status'],
 					'title'   => $c['title'],
 					'meaning' => $c['meaning'],
+					'link'    => '' !== $c['url'] && '' === $c['link'] ? $c['url'] : DashboardLinks::url( $c['link'] ),
 					'hidden'  => $c['hidden'],
 				),
 				SecurityChecks::checks( $last )
+			),
+			'token_permissions' => array_map(
+				static fn( $p ) => array(
+					'name'     => $p['name'],
+					'required' => $p['required'],
+					'purpose'  => $p['purpose'],
+					'status'   => $p['status'],
+				),
+				TokenPermissions::all()
 			),
 		);
 	}
