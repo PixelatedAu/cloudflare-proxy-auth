@@ -10,6 +10,7 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Access;
+use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Guard;
 use Pixelated\OriginLock\Pause;
@@ -107,7 +108,7 @@ final class Admin {
 	 * closed or ignored it.
 	 */
 	public static function attention_count(): int {
-		$count = count( Notices::rendered() );
+		$count = count( Notices::rendered() ) + SecurityChecks::attention();
 		if ( Guard::bypassed() ) {
 			++$count;
 		}

@@ -131,6 +131,8 @@ $pxol_modes     = array(
 	</div>
 </div>
 
+<?php View::security_checks_card(); ?>
+
 <?php if ( Settings::MODE_ENFORCE === $pxol_settings['mode'] ) : ?>
 	<div class="pxol-card pxol-wide">
 		<h2><?php esc_html_e( 'Confirm it from outside', 'pixelated-origin-lock' ); ?></h2>

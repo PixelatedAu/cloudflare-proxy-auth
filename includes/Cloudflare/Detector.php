@@ -127,6 +127,7 @@ final class Detector {
 		try {
 			OriginCertificate::check();
 			SslMode::check();
+			SecurityChecks::refresh();
 		} catch ( \Throwable $e ) {
 			Logger::exception( $e, Logger::CH_DETECTION );
 		}

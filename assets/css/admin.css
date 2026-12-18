@@ -109,3 +109,5 @@
 .pxol-top-lists{margin-top:16px}
 .pxol-top-lists code{word-break:break-all}
 #pxol-ray{scroll-margin-top:48px}
+.pxol-checks td{vertical-align:top}
+.pxol-checks .pxol-badge{font-size:12px;padding:2px 10px}

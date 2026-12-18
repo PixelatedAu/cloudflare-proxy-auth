@@ -96,6 +96,7 @@ final class ApiClient {
 	public static function forget_token(): void {
 		Store::delete( self::TOKEN_OPTION );
 		Activity::forget();
+		SecurityChecks::forget();
 	}
 
 	/**
@@ -370,6 +371,40 @@ final class ApiClient {
 			throw new OriginLockException( 'cf_api_error', $context );
 		}
 		return $body['data'];
+	}
+
+	/**
+	 * Read something an optional permission covers. A missing permission or
+	 * an absent resource is an expected answer, not an error.
+	 *
+	 * @param string $path Path below /client/v4.
+	 * @return array{result: mixed, error: string, detail: string} error is '', no_permission, absent, token_invalid or failed.
+	 * @throws OriginLockException When the request could not be made at all (network).
+	 */
+	public function read_optional( string $path ): array {
+		$response = $this->raw( 'GET', $path );
+		if ( $response['ok'] ) {
+			return array(
+				'result' => $response['result'],
+				'error'  => '',
+				'detail' => '',
+			);
+		}
+		$status = $response['status'];
+		if ( 404 === $status ) {
+			$error = 'absent';
+		} elseif ( 403 === $status || self::has_error_code( $response['errors'], array( 9109, 10000 ) ) ) {
+			$error = 'no_permission';
+		} elseif ( 401 === $status || self::has_error_code( $response['errors'], array( 6003, 6111 ) ) ) {
+			$error = 'token_invalid';
+		} else {
+			$error = 'failed';
+		}
+		return array(
+			'result' => null,
+			'error'  => $error,
+			'detail' => $response['detail'],
+		);
 	}
 
 	/**
