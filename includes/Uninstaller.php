@@ -106,25 +106,25 @@ final class Uninstaller {
 			try {
 				$status = ( new TransformRule( ApiClient::from_storage() ) )->status();
 				if ( $status['exists'] ) {
-					$automatic[] = __( 'Delete the header rule the plugin created in Cloudflare.', 'pixelated-origin-lock' );
+					$automatic[] = __( 'Delete the header rule the plugin created in Cloudflare®.', 'pixelated-origin-lock' );
 				}
 			} catch ( \Throwable $e ) {
 				$manual[] = self::step(
 					sprintf(
 						/* translators: 1: header name, 2: error */
-						__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule that sets the %1$s header (named "Origin Lock"). The plugin could not reach Cloudflare to do it: %2$s', 'pixelated-origin-lock' ),
+						__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule that sets the %1$s header (named "Origin Lock"). The plugin could not reach Cloudflare® to do it: %2$s', 'pixelated-origin-lock' ),
 						$header,
 						$e->getMessage()
 					),
 					DashboardLinks::TRANSFORM_RULES
 				);
 			}
-			$manual[] = self::step( __( 'Delete the API token you created for this plugin: in Cloudflare, go to My Profile > API Tokens, find the token (for example "Origin Lock") and choose Delete. Nothing will use it any more, and an unused token is a needless risk.', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS );
+			$manual[] = self::step( __( 'Delete the API token you created for this plugin: in Cloudflare®, go to My Profile > API Tokens, find the token (for example "Origin Lock") and choose Delete. Nothing will use it any more, and an unused token is a needless risk.', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS );
 		} elseif ( KeyManager::has_key() ) {
 			$manual[] = self::step(
 				sprintf(
 					/* translators: %s: header name */
-					__( 'In the Cloudflare dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule you created that sets the %s header. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
+					__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule you created that sets the %s header. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
 					$header
 				),
 				DashboardLinks::TRANSFORM_RULES

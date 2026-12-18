@@ -54,7 +54,6 @@ final class Admin {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
-		add_filter( 'parent_file', array( self::class, 'wizard_parent' ) );
 		add_filter( 'submenu_file', array( self::class, 'wizard_menu_item' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'global_notice' ) );
@@ -81,7 +80,7 @@ final class Admin {
 		);
 		$pages = array(
 			self::PAGE_DASHBOARD => array( __( 'Dashboard', 'pixelated-origin-lock' ), 'render_dashboard' ),
-			self::PAGE_ACTIVITY  => array( __( 'Cloudflare activity', 'pixelated-origin-lock' ), 'render_activity' ),
+			self::PAGE_ACTIVITY  => array( __( 'Cloudflare® activity', 'pixelated-origin-lock' ), 'render_activity' ),
 			self::PAGE_WIZARD    => array( __( 'Setup Wizard', 'pixelated-origin-lock' ), 'render_wizard' ),
 			self::PAGE_SETTINGS  => array( __( 'Settings', 'pixelated-origin-lock' ), 'render_settings' ),
 			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
@@ -89,7 +88,18 @@ final class Admin {
 		foreach ( $pages as $slug => $page ) {
 			// Once set up, the wizard is reached from Settings only: registered without a parent, it has no menu item.
 			$parent = self::PAGE_WIZARD === $slug && self::configured() ? '' : self::PAGE_DASHBOARD;
-			add_submenu_page( $parent, $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ), $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
+			$title  = $page[0] . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' );
+			$hook   = add_submenu_page( $parent, $title, $page[0], Access::CAP, $slug, array( self::class, $page[1] ) );
+			if ( '' === $parent && $hook ) {
+				// A page without a menu item has no title, and its menu would stay closed.
+				add_action(
+					'load-' . $hook,
+					static function () use ( $title ) {
+						$GLOBALS['title']                    = $title; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The admin page title WordPress could not find.
+						$GLOBALS['_wp_real_parent_file'][''] = self::PAGE_DASHBOARD; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Only on this screen: open the Origin Lock menu.
+					}
+				);
+			}
 		}
 		self::add_count_bubble();
 	}
@@ -127,20 +137,6 @@ final class Admin {
 			return self::PAGE_SETTINGS;
 		}
 		return $submenu_file;
-	}
-
-	/**
-	 * The parent menu for the wizard once it has no menu item.
-	 *
-	 * @param string|mixed $parent_file The current parent menu.
-	 * @return string|mixed
-	 */
-	public static function wizard_parent( $parent_file ) {
-		global $plugin_page;
-		if ( self::PAGE_WIZARD === $plugin_page && self::configured() ) {
-			return self::PAGE_DASHBOARD;
-		}
-		return $parent_file;
 	}
 
 	/**
@@ -232,7 +228,7 @@ final class Admin {
 				'rayLoading'    => __( 'Asking Cloudflare…', 'pixelated-origin-lock' ),
 				/* translators: 1: position, 2: number of blocks, e.g. "3 of 25" */
 				'rayPosition'   => __( '%1$s of %2$s', 'pixelated-origin-lock' ),
-				'rayFailed'     => __( 'Cloudflare could not be asked just now. Check your connection and try again.', 'pixelated-origin-lock' ),
+				'rayFailed'     => __( 'Cloudflare® could not be asked just now. Check your connection and try again.', 'pixelated-origin-lock' ),
 			)
 		);
 	}

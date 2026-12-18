@@ -150,7 +150,7 @@ final class Cli {
 	}
 
 	/**
-	 * Rotate the key now through the Cloudflare API.
+	 * Rotate the key now through the Cloudflare® API.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -163,14 +163,14 @@ final class Cli {
 		unset( $args, $assoc_args );
 		try {
 			KeyManager::rotate_via_api();
-			\WP_CLI::success( 'The key was rotated and Cloudflare was updated.' );
+			\WP_CLI::success( 'The key was rotated and Cloudflare® was updated.' );
 		} catch ( OriginLockException $e ) {
 			\WP_CLI::error( $e->getMessage() );
 		}
 	}
 
 	/**
-	 * Refresh Cloudflare's IP list.
+	 * Refresh the Cloudflare® IP list.
 	 *
 	 * ## EXAMPLES
 	 *

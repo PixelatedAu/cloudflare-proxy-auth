@@ -403,7 +403,7 @@ class ActivityTest extends TestCase {
 		$this->assertEqualsWithDelta( 21 * DAY_IN_SECONDS, strtotime( $vars['to'] ) - strtotime( $vars['from'] ) + 7 * DAY_IN_SECONDS, 5, 'Second window is 7 to 21 days back' );
 
 		$verdict = Activity::explain( $result );
-		$this->assertStringContainsString( 'Blocked by Cloudflare Managed Rules', $verdict['headline'] );
+		$this->assertStringContainsString( 'Blocked by Cloudflare® Managed Rules', $verdict['headline'] );
 		$this->assertStringContainsString( 'skips the managed rules for this path', $verdict['advice'] );
 		$this->assertSame( 'uploads', BlockExplainer::part( $verdict['path'] ) );
 

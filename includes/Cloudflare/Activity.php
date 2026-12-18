@@ -160,7 +160,7 @@ final class Activity {
 					'week' => self::iso( $now - WEEK_IN_SECONDS ),
 					'now'  => self::iso( $now ),
 				),
-				'read Cloudflare activity'
+				'read Cloudflare® activity'
 			);
 			$zone     = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$snapshot = array_merge(
@@ -177,7 +177,7 @@ final class Activity {
 		} catch ( OriginLockException $e ) {
 			$snapshot['error']  = self::error_kind( $e->error_code() );
 			$snapshot['detail'] = (string) ( $e->context()['detail'] ?? $e->error_code() );
-			Logger::log( Logger::NOTICE, Logger::CH_CLOUDFLARE, 'Could not read Cloudflare activity.', array( 'error' => $e->error_code() ) + $e->context() );
+			Logger::log( Logger::NOTICE, Logger::CH_CLOUDFLARE, 'Could not read Cloudflare® activity.', array( 'error' => $e->error_code() ) + $e->context() );
 		}
 
 		Store::set( self::OPTION, $snapshot );
@@ -511,8 +511,8 @@ final class Activity {
 		);
 
 		if ( empty( $result['found'] ) ) {
-			$out['headline'] = __( 'Cloudflare has no record of this Ray ID for this domain.', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Cloudflare keeps a sample of requests for 30 days, so it may not have kept this one. The Ray ID may also belong to another website. If the person can make it happen again, ask for the new Ray ID straight away.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Cloudflare® has no record of this Ray ID™ for this domain.', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Cloudflare® keeps a sample of requests for 30 days, so it may not have kept this one. The Ray ID™ may also belong to another website. If the person can make it happen again, ask for the new Ray ID™ straight away.', 'pixelated-origin-lock' );
 			return $out;
 		}
 
@@ -534,15 +534,15 @@ final class Activity {
 			$out['advice']   = __( 'A security rule matched this request but did not stop it.', 'pixelated-origin-lock' );
 		} elseif ( $status >= 500 ) {
 			/* translators: %d: HTTP status code */
-			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
-			$out['advice']   = __( 'Errors in the 500s come from this server or from Cloudflare\'s connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
+			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare®: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'Errors in the 500s come from this server or from the Cloudflare® connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
 		} elseif ( 403 === $status ) {
-			$out['headline'] = __( 'Not blocked by Cloudflare: Cloudflare passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare, so it was not Origin Lock.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
 		} else {
 			/* translators: %d: HTTP status code */
-			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );
-			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID on the page they saw.', 'pixelated-origin-lock' );
+			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare® passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );
+			$out['advice']   = __( 'If the person still saw a block page, it may have been for a different request, such as an image or a form. Ask for the Ray ID™ on the page they saw.', 'pixelated-origin-lock' );
 		}
 		return $out;
 	}

@@ -47,7 +47,7 @@ final class BlockExplainer {
 	 */
 	public static function source_name( string $source ): string {
 		$names = array(
-			'firewallmanaged'             => __( 'Cloudflare Managed Rules (Web Application Firewall)', 'pixelated-origin-lock' ),
+			'firewallmanaged'             => __( 'Cloudflare® Managed Rules (Web Application Firewall)', 'pixelated-origin-lock' ),
 			'waf'                         => __( 'Web Application Firewall', 'pixelated-origin-lock' ),
 			'firewallcustom'              => __( 'One of your custom security rules', 'pixelated-origin-lock' ),
 			'firewallrules'               => __( 'One of your firewall rules', 'pixelated-origin-lock' ),
@@ -65,14 +65,14 @@ final class BlockExplainer {
 			'zonelockdown'                => __( 'A Zone Lockdown rule', 'pixelated-origin-lock' ),
 			'hot'                         => __( 'Hotlink Protection', 'pixelated-origin-lock' ),
 			'validation'                  => __( 'Request validation (a malformed request)', 'pixelated-origin-lock' ),
-			'apishield'                   => __( 'API Shield', 'pixelated-origin-lock' ),
-			'apishieldschemavalidation'   => __( 'API Shield schema validation', 'pixelated-origin-lock' ),
-			'apishieldtokenvalidation'    => __( 'API Shield token validation', 'pixelated-origin-lock' ),
-			'apishieldsequencemitigation' => __( 'API Shield sequence rules', 'pixelated-origin-lock' ),
+			'apishield'                   => __( 'API Shield®', 'pixelated-origin-lock' ),
+			'apishieldschemavalidation'   => __( 'API Shield® schema validation', 'pixelated-origin-lock' ),
+			'apishieldtokenvalidation'    => __( 'API Shield® token validation', 'pixelated-origin-lock' ),
+			'apishieldsequencemitigation' => __( 'API Shield® sequence rules', 'pixelated-origin-lock' ),
 			'dlp'                         => __( 'Data Loss Prevention', 'pixelated-origin-lock' ),
 		);
 		/* translators: %s: Cloudflare's internal name for a security feature */
-		return $names[ strtolower( $source ) ] ?? sprintf( __( 'Cloudflare security feature "%s"', 'pixelated-origin-lock' ), $source );
+		return $names[ strtolower( $source ) ] ?? sprintf( __( 'Cloudflare® security feature "%s"', 'pixelated-origin-lock' ), $source );
 	}
 
 	/**
@@ -81,26 +81,26 @@ final class BlockExplainer {
 	 * @param string $source Source.
 	 */
 	public static function source_fix( string $source ): string {
-		$rules = __( 'In Cloudflare, open Security, then Security rules.', 'pixelated-origin-lock' );
+		$rules = __( 'In Cloudflare®, open Security, then Security rules.', 'pixelated-origin-lock' );
 		switch ( strtolower( $source ) ) {
 			case 'firewallmanaged':
 			case 'waf':
 				return __( 'If this was a real person or a service you use, add a custom rule that skips the managed rules for this path only, as narrowly as you can.', 'pixelated-origin-lock' ) . ' ' . $rules;
 			case 'firewallcustom':
 			case 'firewallrules':
-				return __( 'A rule someone on your Cloudflare account created did this. Check whether it is broader than intended.', 'pixelated-origin-lock' ) . ' ' . $rules;
+				return __( 'A rule someone on your Cloudflare® account created did this. Check whether it is broader than intended.', 'pixelated-origin-lock' ) . ' ' . $rules;
 			case 'ratelimit':
 				return __( 'Too many requests came from one visitor in a short time. If a real person or tool needs more, raise the limit or leave this path out of the rule.', 'pixelated-origin-lock' ) . ' ' . $rules;
 			case 'bic':
 				return __( 'The request was missing normal browser headers, which is typical of scripts. If a service you rely on (an uptime monitor, a payment webhook) was blocked, turn the check off for its path with a Configuration Rule.', 'pixelated-origin-lock' );
 			case 'securitylevel':
-				return __( 'The visitor\'s IP address has a poor reputation. If real visitors are affected, lower the Security Level in Cloudflare\'s security settings.', 'pixelated-origin-lock' );
+				return __( 'The visitor\'s IP address has a poor reputation. If real visitors are affected, lower the Security Level in the Cloudflare® security settings.', 'pixelated-origin-lock' );
 			case 'botfight':
-				return __( 'Bot Fight Mode cannot be skipped for single paths. If it blocks a service you need, turn it off in Cloudflare\'s security settings.', 'pixelated-origin-lock' );
+				return __( 'Bot Fight Mode cannot be skipped for single paths. If it blocks a service you need, turn it off in the Cloudflare® security settings.', 'pixelated-origin-lock' );
 			case 'botmanagement':
-				return __( 'Cloudflare scored this request as a bot. Check your bot settings if a service you need is affected.', 'pixelated-origin-lock' );
+				return __( 'Cloudflare® scored this request as a bot. Check your bot settings if a service you need is affected.', 'pixelated-origin-lock' );
 			case 'l7ddos':
-				return __( 'Cloudflare treated the request as part of an attack. Usually there is nothing to do; if real visitors were affected, contact Cloudflare support.', 'pixelated-origin-lock' );
+				return __( 'Cloudflare® treated the request as part of an attack. Usually there is nothing to do; if real visitors were affected, contact Cloudflare® support.', 'pixelated-origin-lock' );
 			case 'asn':
 			case 'country':
 			case 'ip':
@@ -110,7 +110,7 @@ final class BlockExplainer {
 			case 'validation':
 				return __( 'Usually there is nothing to do.', 'pixelated-origin-lock' );
 			default:
-				return __( 'Open the event in Cloudflare\'s Security Events for the details.', 'pixelated-origin-lock' );
+				return __( 'Open the event in the Cloudflare® Security Events for the details.', 'pixelated-origin-lock' );
 		}
 	}
 
@@ -229,7 +229,7 @@ final class BlockExplainer {
 		return array(
 			self::KIND_SITE    => array(
 				'label'   => __( 'Logins, admin, uploads and the WordPress API', 'pixelated-origin-lock' ),
-				'meaning' => __( 'Could be you, your editors or a service you use, but also password guessing. If someone saw a Cloudflare block page, look up their Ray ID.', 'pixelated-origin-lock' ),
+				'meaning' => __( 'Could be you, your editors or a service you use, but also password guessing. If someone saw a Cloudflare® block page, look up their Ray ID™.', 'pixelated-origin-lock' ),
 			),
 			self::KIND_PROBES  => array(
 				'label'   => __( 'Probes for private files', 'pixelated-origin-lock' ),

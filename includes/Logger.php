@@ -54,8 +54,8 @@ final class Logger {
 		return array(
 			self::CH_ENFORCEMENT => __( 'Blocking', 'pixelated-origin-lock' ),
 			self::CH_HTACCESS    => __( '.htaccess', 'pixelated-origin-lock' ),
-			self::CH_CLOUDFLARE  => __( 'Cloudflare API', 'pixelated-origin-lock' ),
-			self::CH_IP_RANGES   => __( 'Cloudflare IP list', 'pixelated-origin-lock' ),
+			self::CH_CLOUDFLARE  => __( 'Cloudflare® API', 'pixelated-origin-lock' ),
+			self::CH_IP_RANGES   => __( 'Cloudflare® IP list', 'pixelated-origin-lock' ),
 			self::CH_KEYS        => __( 'Keys', 'pixelated-origin-lock' ),
 			self::CH_SETUP       => __( 'Setup', 'pixelated-origin-lock' ),
 			self::CH_DETECTION   => __( 'Detection', 'pixelated-origin-lock' ),

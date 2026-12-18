@@ -81,7 +81,7 @@ final class Configurator {
 		Logger::log(
 			Logger::NOTICE,
 			Logger::CH_SETUP,
-			Settings::MODE_ENFORCE === $mode ? 'Protection turned on: requests not coming through Cloudflare are now blocked.' : 'Monitor mode turned on: requests that would be blocked are logged but allowed.',
+			Settings::MODE_ENFORCE === $mode ? 'Protection turned on: requests not coming through Cloudflare® are now blocked.' : 'Monitor mode turned on: requests that would be blocked are logged but allowed.',
 			array(
 				'method' => $settings['method'],
 				'layer'  => $settings['layer'],

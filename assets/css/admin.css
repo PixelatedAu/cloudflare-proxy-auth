@@ -38,7 +38,7 @@
 .pxol-problem .pxol-fix{margin-left:20px;list-style:decimal}
 .pxol-fix-heading{font-weight:600;margin-bottom:0}
 .pxol-inline{display:inline-block;margin:4px 4px 4px 0}
-.pxol-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.pxol-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:1em 0}
 .pxol-action-row .pxol-inline{margin:0}
 .pxol-copy input{vertical-align:middle}
 .pxol-code{display:flex;align-items:center;gap:12px;margin:1em 0;padding:10px 12px;background:#1d2327;border-radius:4px}

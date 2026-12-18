@@ -157,20 +157,20 @@ final class DashboardLinks {
 	 */
 	public static function label( string $key ): string {
 		$labels = array(
-			self::TRANSFORM_RULES => __( 'Open Transform Rules in Cloudflare', 'pixelated-origin-lock' ),
-			self::API_TOKENS      => __( 'Open API Tokens in Cloudflare', 'pixelated-origin-lock' ),
-			self::DNS             => __( 'Open DNS in Cloudflare', 'pixelated-origin-lock' ),
-			self::OVERVIEW        => __( 'Open the domain in Cloudflare', 'pixelated-origin-lock' ),
-			self::SSL_TLS         => __( 'Open SSL/TLS settings in Cloudflare', 'pixelated-origin-lock' ),
-			self::ORIGIN_CERTS    => __( 'Create an Origin Certificate in Cloudflare', 'pixelated-origin-lock' ),
-			self::SSL_TLS_CONFIG  => __( 'Open the SSL/TLS encryption mode in Cloudflare', 'pixelated-origin-lock' ),
-			self::SECURITY_EVENTS => __( 'Open Security Events in Cloudflare', 'pixelated-origin-lock' ),
-			self::SECURITY        => __( 'Open Security in Cloudflare', 'pixelated-origin-lock' ),
-			self::SECURITY_RULES  => __( 'Open Security rules in Cloudflare', 'pixelated-origin-lock' ),
-			self::SECURITY_CONFIG => __( 'Open Security settings in Cloudflare', 'pixelated-origin-lock' ),
-			self::EDGE_CERTS      => __( 'Open Edge Certificates in Cloudflare', 'pixelated-origin-lock' ),
+			self::TRANSFORM_RULES => __( 'Open Transform Rules in Cloudflare®', 'pixelated-origin-lock' ),
+			self::API_TOKENS      => __( 'Open API Tokens in Cloudflare®', 'pixelated-origin-lock' ),
+			self::DNS             => __( 'Open DNS in Cloudflare®', 'pixelated-origin-lock' ),
+			self::OVERVIEW        => __( 'Open the domain in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SSL_TLS         => __( 'Open SSL/TLS settings in Cloudflare®', 'pixelated-origin-lock' ),
+			self::ORIGIN_CERTS    => __( 'Create an Origin Certificate in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SSL_TLS_CONFIG  => __( 'Open the SSL/TLS encryption mode in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SECURITY_EVENTS => __( 'Open Security Events in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SECURITY        => __( 'Open Security in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SECURITY_RULES  => __( 'Open Security rules in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SECURITY_CONFIG => __( 'Open Security settings in Cloudflare®', 'pixelated-origin-lock' ),
+			self::EDGE_CERTS      => __( 'Open Edge Certificates in Cloudflare®', 'pixelated-origin-lock' ),
 		);
-		return $labels[ $key ] ?? __( 'Open in Cloudflare', 'pixelated-origin-lock' );
+		return $labels[ $key ] ?? __( 'Open in Cloudflare®', 'pixelated-origin-lock' );
 	}
 
 	/**

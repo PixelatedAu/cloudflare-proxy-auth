@@ -110,7 +110,7 @@ final class IpRanges {
 			} else {
 				Notices::add( 'ip_list_invalid', $e->context() );
 			}
-			Logger::log( Logger::WARNING, Logger::CH_IP_RANGES, 'Could not refresh Cloudflare IP list: ' . $e->getMessage(), $e->context() );
+			Logger::log( Logger::WARNING, Logger::CH_IP_RANGES, 'Could not refresh Cloudflare® IP list: ' . $e->getMessage(), $e->context() );
 			throw $e;
 		}
 
@@ -146,7 +146,7 @@ final class IpRanges {
 				'removed' => count( $removed ),
 			);
 			Notices::add( 'ip_list_large_change', $context );
-			Logger::log( Logger::WARNING, Logger::CH_IP_RANGES, 'Cloudflare IP list changed drastically; waiting for approval.', array_merge( $context, compact( 'added', 'removed' ) ) );
+			Logger::log( Logger::WARNING, Logger::CH_IP_RANGES, 'Cloudflare® IP list changed drastically; waiting for approval.', array_merge( $context, compact( 'added', 'removed' ) ) );
 			return array(
 				'changed' => false,
 				'added'   => $added,
@@ -169,13 +169,13 @@ final class IpRanges {
 		Notices::remove( 'ip_list_large_change' );
 
 		if ( $changed ) {
-			Logger::log( Logger::NOTICE, Logger::CH_IP_RANGES, 'Cloudflare IP list updated.', compact( 'added', 'removed' ) );
+			Logger::log( Logger::NOTICE, Logger::CH_IP_RANGES, 'Cloudflare® IP list updated.', compact( 'added', 'removed' ) );
 			/**
 			 * Fires when the Cloudflare IP list changes, so .htaccess rules can be regenerated.
 			 */
 			do_action( 'pxol_ip_ranges_changed' );
 		} else {
-			Logger::log( Logger::DEBUG, Logger::CH_IP_RANGES, 'Cloudflare IP list checked; no changes.' );
+			Logger::log( Logger::DEBUG, Logger::CH_IP_RANGES, 'Cloudflare® IP list checked; no changes.' );
 		}
 
 		return array(
@@ -197,7 +197,7 @@ final class IpRanges {
 			return false;
 		}
 		self::apply( $current['pending']['v4'], $current['pending']['v6'], true );
-		Logger::log( Logger::NOTICE, Logger::CH_IP_RANGES, 'Drastically changed Cloudflare IP list accepted by an administrator.' );
+		Logger::log( Logger::NOTICE, Logger::CH_IP_RANGES, 'Drastically changed Cloudflare® IP list accepted by an administrator.' );
 		return true;
 	}
 

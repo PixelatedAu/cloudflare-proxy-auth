@@ -72,16 +72,16 @@ final class Detector {
 
 		// The admin's own request.
 		if ( $result['browser']['via_cloudflare'] ) {
-			$result['evidence'][] = __( 'Your browser\'s request to this page came through Cloudflare.', 'pixelated-origin-lock' );
+			$result['evidence'][] = __( 'Your browser\'s request to this page came through Cloudflare®.', 'pixelated-origin-lock' );
 		}
 
 		// The server's request to itself through the public URL.
 		$probe                = Probe::self_request();
 		$result['self_probe'] = $probe;
 		if ( $probe['ok'] && ! empty( $probe['data']['via_cloudflare'] ) ) {
-			$result['evidence'][] = __( 'The server\'s test request to its own address travelled through Cloudflare.', 'pixelated-origin-lock' );
+			$result['evidence'][] = __( 'The server\'s test request to its own address travelled through Cloudflare®.', 'pixelated-origin-lock' );
 		} elseif ( $probe['response_via_cf'] ) {
-			$result['evidence'][] = __( 'Responses to the server\'s test request carry Cloudflare headers.', 'pixelated-origin-lock' );
+			$result['evidence'][] = __( 'Responses to the server\'s test request carry Cloudflare® headers.', 'pixelated-origin-lock' );
 		} elseif ( ! $probe['ok'] ) {
 			$skipped[] = __( 'a test request from the server to itself', 'pixelated-origin-lock' );
 		}
@@ -95,7 +95,7 @@ final class Detector {
 			if ( $result['dns_cf'] ) {
 				$result['evidence'][] = sprintf(
 					/* translators: %s: domain name */
-					__( '%s resolves to Cloudflare addresses (orange cloud).', 'pixelated-origin-lock' ),
+					__( '%s resolves to Cloudflare® addresses (orange cloud).', 'pixelated-origin-lock' ),
 					$host
 				);
 			}
@@ -115,8 +115,8 @@ final class Detector {
 				$result['rewrite_by']  = ! empty( $observed['rewrite_confirmed'] ) && in_array( $result['server'], array( Environment::LITESPEED, Environment::OPENLITE ), true ) ? 'litespeed' : '';
 				$result['rewrite_via'] = ! empty( $observed['rewrite_confirmed'] )
 					? self::rewrite_source( $result['server'] )
-					: __( 'a proxy or load balancer between Cloudflare and your web server, or a server setting that trusts Cloudflare\'s visitor-IP header', 'pixelated-origin-lock' );
-				Logger::log( Logger::NOTICE, Logger::CH_DETECTION, 'The web server replaces Cloudflare\'s address with the visitor\'s address.', array( 'seen_in' => $source ) );
+					: __( 'a proxy or load balancer between Cloudflare® and your web server, or a server setting that trusts the Cloudflare® visitor-IP header', 'pixelated-origin-lock' );
+				Logger::log( Logger::NOTICE, Logger::CH_DETECTION, 'The web server replaces the Cloudflare® address with the visitor\'s address.', array( 'seen_in' => $source ) );
 			}
 		}
 
@@ -152,7 +152,7 @@ final class Detector {
 		Logger::log(
 			Logger::INFO,
 			Logger::CH_DETECTION,
-			$result['behind_cf'] ? 'Detection finished: the site is behind Cloudflare.' : 'Detection finished: Cloudflare was not detected.',
+			$result['behind_cf'] ? 'Detection finished: the site is behind Cloudflare®.' : 'Detection finished: Cloudflare® was not detected.',
 			array(
 				'server'     => $result['server'],
 				'egress'     => $result['egress'],
@@ -194,7 +194,7 @@ final class Detector {
 		if ( Environment::APACHE === $server ) {
 			return __( 'Apache\'s mod_remoteip or mod_cloudflare (most likely)', 'pixelated-origin-lock' );
 		}
-		return __( 'a server setting that trusts Cloudflare\'s visitor-IP header', 'pixelated-origin-lock' );
+		return __( 'a server setting that trusts the Cloudflare® visitor-IP header', 'pixelated-origin-lock' );
 	}
 
 	/**

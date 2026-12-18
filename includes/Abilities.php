@@ -72,7 +72,7 @@ final class Abilities {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Origin Lock for Cloudflare®', 'pixelated-origin-lock' ),
-				'description' => __( 'Check and manage the protection that blocks visitors who do not come through Cloudflare.', 'pixelated-origin-lock' ),
+				'description' => __( 'Check and manage the protection that blocks visitors who do not come through Cloudflare®.', 'pixelated-origin-lock' ),
 			)
 		);
 	}
@@ -87,7 +87,7 @@ final class Abilities {
 			self::GET_STATUS,
 			array(
 				'label'            => __( 'Get Origin Lock status', 'pixelated-origin-lock' ),
-				'description'      => __( 'Whether the site only accepts traffic that comes through Cloudflare: the protection mode, any problems that need attention, whether blocking is paused, the key, how many requests were blocked in the last 24 hours, and the encryption between Cloudflare and the server (SSL/TLS mode and origin certificate). Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Whether the site only accepts traffic that comes through Cloudflare®: the protection mode, any problems that need attention, whether blocking is paused, the key, how many requests were blocked in the last 24 hours, and the encryption between Cloudflare® and the server (SSL/TLS mode and origin certificate). Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'status' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -102,7 +102,7 @@ final class Abilities {
 			self::RUN_CHECKS,
 			array(
 				'label'            => __( 'Run Origin Lock checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'Checks the certificate this server presents and reads Cloudflare\'s SSL/TLS mode and security settings again (as "Check now" does; get-security-checks then shows the security results), then returns the same status as get-status. Changes nothing but the stored check results.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Checks the certificate this server presents and reads the Cloudflare® SSL/TLS mode and security settings again (as "Check now" does; get-security-checks then shows the security results), then returns the same status as get-status. Changes nothing but the stored check results.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'run_checks' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -117,7 +117,7 @@ final class Abilities {
 			self::GET_LOG,
 			array(
 				'label'            => __( 'Get Origin Lock log entries', 'pixelated-origin-lock' ),
-				'description'      => __( 'Recent entries from the plugin\'s log, newest first: blocked requests (channel "enforcement"), key changes, Cloudflare API calls, .htaccess repairs and errors. Filter by level, channel or text. Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Recent entries from the plugin\'s log, newest first: blocked requests (channel "enforcement"), key changes, Cloudflare® API calls, .htaccess repairs and errors. Filter by level, channel or text. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'log' ),
 				'input_schema'     => array(
 					'type'                 => 'object',
@@ -209,15 +209,15 @@ final class Abilities {
 		self::add(
 			self::GET_ACTIVITY,
 			array(
-				'label'            => __( 'Get Cloudflare activity', 'pixelated-origin-lock' ),
-				'description'      => __( 'What Cloudflare blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from Cloudflare\'s sampled security log, the kinds of blocks, top addresses, rules and countries, and the latest blocks with their Ray IDs. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare with the Analytics Read token permission.', 'pixelated-origin-lock' ),
+				'label'            => __( 'Get Cloudflare® activity', 'pixelated-origin-lock' ),
+				'description'      => __( 'What Cloudflare® blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from the Cloudflare® sampled security log, the kinds of blocks, top addresses, rules and countries, and the latest blocks with their Ray ID™ values. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare® with the Analytics Read token permission.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'activity' ),
 				'output_schema'    => array(
 					'type'       => 'object',
 					'properties' => array(
 						'available'     => array(
 							'type'        => 'boolean',
-							'description' => __( 'Whether the plugin is connected to Cloudflare with an API token.', 'pixelated-origin-lock' ),
+							'description' => __( 'Whether the plugin is connected to Cloudflare® with an API token.', 'pixelated-origin-lock' ),
 						),
 						'domain'        => array( 'type' => 'string' ),
 						'updated'       => array(
@@ -226,7 +226,7 @@ final class Abilities {
 						),
 						'error'         => array(
 							'type'        => 'string',
-							'description' => __( 'Empty when the last read worked; "no_permission" when the token lacks Zone > Analytics > Read; otherwise why Cloudflare could not be asked.', 'pixelated-origin-lock' ),
+							'description' => __( 'Empty when the last read worked; "no_permission" when the token lacks Zone > Analytics > Read; otherwise why Cloudflare® could not be asked.', 'pixelated-origin-lock' ),
 						),
 						'last_24_hours' => $counts,
 						'last_7_days'   => $counts,
@@ -265,8 +265,8 @@ final class Abilities {
 		self::add(
 			self::LOOKUP_RAY,
 			array(
-				'label'            => __( 'Look up a Cloudflare Ray ID', 'pixelated-origin-lock' ),
-				'description'      => __( 'Explains why Cloudflare blocked a request: give the Ray ID shown at the bottom of Cloudflare\'s block page. Returns which Cloudflare feature or rule acted, the request, and what to do if it was a mistake. Searches up to 30 days back; Cloudflare keeps only a sample, so some requests cannot be found. Read-only.', 'pixelated-origin-lock' ),
+				'label'            => __( 'Look up a Cloudflare® Ray ID™', 'pixelated-origin-lock' ),
+				'description'      => __( 'Explains why Cloudflare® blocked a request: give the Ray ID™ shown at the bottom of the Cloudflare® block page. Returns which Cloudflare® feature or rule acted, the request, and what to do if it was a mistake. Searches up to 30 days back; Cloudflare® keeps only a sample, so some requests cannot be found. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'lookup_ray' ),
 				'input_schema'     => array(
 					'type'                 => 'object',
@@ -275,7 +275,7 @@ final class Abilities {
 							'type'        => 'string',
 							'minLength'   => 16,
 							'maxLength'   => 100,
-							'description' => __( 'The Ray ID, for example 8f2a1b3c4d5e6f70 or 8f2a1b3c4d5e6f70-SYD.', 'pixelated-origin-lock' ),
+							'description' => __( 'The Ray ID™, for example 8f2a1b3c4d5e6f70 or 8f2a1b3c4d5e6f70-SYD.', 'pixelated-origin-lock' ),
 						),
 					),
 					'required'             => array( 'ray_id' ),
@@ -310,8 +310,8 @@ final class Abilities {
 		self::add(
 			self::GET_CHECKS,
 			array(
-				'label'            => __( 'Get Cloudflare security checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'How the domain\'s Cloudflare settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and Cloudflare\'s own Security Insights findings. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
+				'label'            => __( 'Get Cloudflare® security checks', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the domain\'s Cloudflare® settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and the findings from Cloudflare® Security Insights. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare® page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'security_checks' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -366,7 +366,7 @@ final class Abilities {
 			self::PAUSE,
 			array(
 				'label'            => __( 'Pause Origin Lock blocking', 'pixelated-origin-lock' ),
-				'description'      => __( 'Stops blocking for a while, for troubleshooting: requests that do not come through Cloudflare are allowed and logged until the time is up, then blocking turns back on by itself. 0 minutes pauses until resumed. Only works while blocking is on. This lowers the site\'s protection, so confirm with the person first.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Stops blocking for a while, for troubleshooting: requests that do not come through Cloudflare® are allowed and logged until the time is up, then blocking turns back on by itself. 0 minutes pauses until resumed. Only works while blocking is on. This lowers the site\'s protection, so confirm with the person first.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'pause' ),
 				'input_schema'     => array(
 					'type'                 => 'object',
@@ -408,7 +408,7 @@ final class Abilities {
 			self::ROTATE_KEY,
 			array(
 				'label'            => __( 'Rotate the Origin Lock key', 'pixelated-origin-lock' ),
-				'description'      => __( 'Creates a new secret key and updates Cloudflare\'s header rule through the API. The old key keeps working for one more hour, so nothing is blocked during the change. Only for sites whose key is managed automatically through the Cloudflare API.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Creates a new secret key and updates the Cloudflare® header rule through the API. The old key keeps working for one more hour, so nothing is blocked during the change. Only for sites whose key is managed automatically through the Cloudflare® API.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'rotate_key' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -851,7 +851,7 @@ final class Abilities {
 			'properties' => array(
 				'protected'            => array(
 					'type'        => 'boolean',
-					'description' => __( 'True when traffic that does not come through Cloudflare is blocked and nothing needs attention.', 'pixelated-origin-lock' ),
+					'description' => __( 'True when traffic that does not come through Cloudflare® is blocked and nothing needs attention.', 'pixelated-origin-lock' ),
 				),
 				'message'              => array( 'type' => 'string' ),
 				'problems'             => array(
@@ -865,7 +865,7 @@ final class Abilities {
 				'method'               => array(
 					'type'        => 'string',
 					'enum'        => array( 'key', 'ip', 'both' ),
-					'description' => __( 'How Cloudflare traffic is recognised: the secret header (key), Cloudflare IP addresses (ip), or both checks together (both).', 'pixelated-origin-lock' ),
+					'description' => __( 'How Cloudflare® traffic is recognised: the secret header (key), Cloudflare® IP addresses (ip), or both checks together (both).', 'pixelated-origin-lock' ),
 				),
 				'blocking_in'          => array( 'type' => 'string' ),
 				'paused'               => array( 'type' => 'boolean' ),

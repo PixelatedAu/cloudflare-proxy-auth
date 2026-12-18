@@ -121,19 +121,19 @@ final class TransformRule {
 		$ruleset = $this->api->get_entrypoint( $zone_id );
 		if ( null === $ruleset ) {
 			$this->api->create_entrypoint( $zone_id, array( $rule ) );
-			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Created the Cloudflare request-header ruleset with the origin header rule.', array( 'hosts' => $hosts ) );
+			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Created the Cloudflare® request-header ruleset with the origin header rule.', array( 'hosts' => $hosts ) );
 			return;
 		}
 
 		$existing = self::find_rule( $ruleset );
 		if ( $existing ) {
 			$this->api->update_rule( $zone_id, (string) $ruleset['id'], (string) $existing['id'], $rule );
-			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Updated the origin header rule in Cloudflare.', array( 'hosts' => $hosts ) );
+			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Updated the origin header rule in Cloudflare®.', array( 'hosts' => $hosts ) );
 			return;
 		}
 
 		$this->api->add_rule( $zone_id, (string) $ruleset['id'], $rule );
-		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Added the origin header rule to Cloudflare.', array( 'hosts' => $hosts ) );
+		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Added the origin header rule to Cloudflare®.', array( 'hosts' => $hosts ) );
 	}
 
 	/**
@@ -178,7 +178,7 @@ final class TransformRule {
 		$rule    = $ruleset ? self::find_rule( $ruleset ) : null;
 		if ( $rule ) {
 			$this->api->delete_rule( $zone_id, (string) $ruleset['id'], (string) $rule['id'] );
-			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Removed the origin header rule from Cloudflare.' );
+			Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Removed the origin header rule from Cloudflare®.' );
 		}
 	}
 

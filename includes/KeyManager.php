@@ -133,7 +133,7 @@ final class KeyManager {
 		$state            = self::state();
 		$state['pending'] = self::generate();
 		self::save( $state );
-		Logger::log( Logger::INFO, Logger::CH_KEYS, '' === $state['current'] ? 'Created a new key.' : 'Created a new key. The old key stays valid until Cloudflare starts sending the new one.' );
+		Logger::log( Logger::INFO, Logger::CH_KEYS, '' === $state['current'] ? 'Created a new key.' : 'Created a new key. The old key stays valid until Cloudflare® starts sending the new one.' );
 		return $state['pending'];
 	}
 
@@ -207,7 +207,7 @@ final class KeyManager {
 			Logger::log( Logger::ERROR, Logger::CH_KEYS, 'Key rotation failed; the old key stays active.', array_merge( array( 'code' => $e->error_code() ), $e->context() ) );
 			throw new OriginLockException( 'cf_rule_sync_failed', $e->context(), $e );
 		}
-		self::promote_pending( 'Cloudflare confirmed the update' );
+		self::promote_pending( 'Cloudflare® confirmed the update' );
 	}
 
 	/**

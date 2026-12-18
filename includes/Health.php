@@ -43,14 +43,14 @@ final class Health {
 			return self::result( false, true, $message, $problems );
 		}
 		if ( Settings::MODE_MONITOR === $settings['mode'] ) {
-			return self::result( false, true, __( 'Monitor mode: requests that do not come through Cloudflare are logged, but not blocked yet.', 'pixelated-origin-lock' ), $problems );
+			return self::result( false, true, __( 'Monitor mode: requests that do not come through Cloudflare® are logged, but not blocked yet.', 'pixelated-origin-lock' ), $problems );
 		}
 		if ( Pause::active() ) {
 			/* translators: %s: e.g. "until 3:00 pm" */
 			return self::result( false, true, sprintf( __( 'Blocking is paused %s.', 'pixelated-origin-lock' ), Pause::until_label() ), $problems );
 		}
 		if ( Settings::uses_key( (string) $settings['method'] ) && ! KeyManager::has_key() ) {
-			$problems[] = __( 'There is no key, so Cloudflare traffic cannot be recognised.', 'pixelated-origin-lock' );
+			$problems[] = __( 'There is no key, so Cloudflare® traffic cannot be recognised.', 'pixelated-origin-lock' );
 		}
 		if ( Settings::LAYER_HTACCESS === $settings['layer'] && ! Htaccess::status()['has_block'] ) {
 			$problems[] = __( 'The blocking rules are missing from .htaccess.', 'pixelated-origin-lock' );
@@ -58,7 +58,7 @@ final class Health {
 		if ( $problems ) {
 			return self::result( false, false, __( 'Protection is on, but something needs attention.', 'pixelated-origin-lock' ), $problems );
 		}
-		return self::result( true, false, __( 'Requests that do not come through Cloudflare are blocked.', 'pixelated-origin-lock' ), array() );
+		return self::result( true, false, __( 'Requests that do not come through Cloudflare® are blocked.', 'pixelated-origin-lock' ), array() );
 	}
 
 	/**

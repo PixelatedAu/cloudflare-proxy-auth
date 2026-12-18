@@ -113,7 +113,6 @@ class WizardTest extends TestCase {
 
 		$plugin_page = Admin::PAGE_WIZARD; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates the wizard screen.
 		$this->assertSame( Admin::PAGE_SETTINGS, Admin::wizard_menu_item( null ) );
-		$this->assertSame( Admin::PAGE_DASHBOARD, Admin::wizard_parent( 'admin.php' ) );
 		$plugin_page = Admin::PAGE_LOGS; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Another screen.
 		$this->assertSame( 'x', Admin::wizard_menu_item( 'x' ) );
 		$plugin_page = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset.
