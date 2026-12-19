@@ -28,7 +28,7 @@ final class TokenPermissions {
 	/**
 	 * Every permission, required ones first.
 	 *
-	 * @return array<int, array{key: string, name: string, search: string, required: bool, purpose: string, status: string}>
+	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string}>
 	 */
 	public static function all(): array {
 		$connected = Connector::connected();
@@ -46,31 +46,49 @@ final class TokenPermissions {
 		}
 		krsort( $settings );
 
+		// Each permission as Cloudflare's token form shows it: the section, the row and the box to tick.
 		$list = array(
-			array( 'zone', 'Zone > Zone > Read', 'Zone', true, __( 'Finds this domain in your Cloudflare® account.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
-			array( 'zone_transform_rules', 'Zone > Transform Rules > Edit', 'Transform Rules', true, __( 'Puts the secret key in the Cloudflare® rule that adds it to every request, and replaces it when the key changes.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
-			array( 'zone_settings', 'Zone > Zone Settings > Read', 'Zone Settings', false, __( 'Reads the SSL/TLS mode and the HTTPS settings for the connection card and the security checks.', 'pixelated-origin-lock' ), $settings ? self::status( (string) reset( $settings ) ) : self::UNKNOWN ),
-			array( 'analytics', 'Zone > Analytics > Read', 'Analytics', false, __( 'Shows what Cloudflare® blocked (Cloudflare® activity) and looks up Ray ID™ values.', 'pixelated-origin-lock' ), $activity ? self::status( (string) ( $activity['error'] ?? '' ) ) : self::UNKNOWN ),
-			array( 'zone_waf', 'Zone > Zone WAF > Read', 'Zone WAF', false, __( 'Checks whether a custom security rule protects the WordPress login page.', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['rules_error'] ?? '' ) ) : self::UNKNOWN ),
-			array( 'zone_security_center_insights', 'Zone > Security Center Insights > Read', 'Security Center Insights', false, __( 'Reads the security findings Cloudflare® has for the domain (Security Insights).', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['insights_error'] ?? '' ) ) : self::UNKNOWN ),
+			array( 'zone', 'DNS & Zones', 'Zone', 'Read', true, __( 'Finds this domain in your Cloudflare® account.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
+			array( 'zone_transform_rules', 'Rules & Configuration', 'Transform Rules', 'Edit', true, __( 'Puts the secret key in the Cloudflare® rule that adds it to every request, and replaces it when the key changes.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
+			array( 'zone_settings', 'DNS & Zones', 'Zone Settings', 'Read', false, __( 'Reads the SSL/TLS mode and the HTTPS settings for the connection card and the security checks.', 'pixelated-origin-lock' ), $settings ? self::status( (string) reset( $settings ) ) : self::UNKNOWN ),
+			array( 'analytics', 'Analytics & Logs', 'Analytics', 'Read', false, __( 'Shows what Cloudflare® blocked (Cloudflare® activity) and looks up Ray ID™ values.', 'pixelated-origin-lock' ), $activity ? self::status( (string) ( $activity['error'] ?? '' ) ) : self::UNKNOWN ),
+			array( 'zone_waf', 'App Security', 'Zone WAF', 'Read', false, __( 'Checks whether a custom security rule protects the WordPress login page.', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['rules_error'] ?? '' ) ) : self::UNKNOWN ),
+			array( 'zone_security_center_insights', 'App Security', 'Zone Security Center Insights', 'Read', false, __( 'Reads the security findings Cloudflare® has for the domain (Security Insights).', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['insights_error'] ?? '' ) ) : self::UNKNOWN ),
 		);
 		return array_map(
 			static fn( $p ) => array(
 				'key'      => $p[0],
-				'name'     => $p[1],
-				'search'   => $p[2],
-				'required' => $p[3],
-				'purpose'  => $p[4],
-				'status'   => $p[5],
+				'name'     => $p[1] . ' > ' . $p[2] . ' > ' . $p[3],
+				'group'    => $p[1],
+				'row'      => $p[2],
+				'level'    => $p[3],
+				'required' => $p[4],
+				'purpose'  => $p[5],
+				'status'   => $p[6],
 			),
 			$list
 		);
 	}
 
 	/**
+	 * A permission's name as the token form shows it, such as
+	 * "Analytics & Logs > Analytics > Read".
+	 *
+	 * @param string $key Permission key.
+	 */
+	public static function name( string $key ): string {
+		foreach ( self::all() as $permission ) {
+			if ( $key === $permission['key'] ) {
+				return $permission['name'];
+			}
+		}
+		return $key;
+	}
+
+	/**
 	 * Permissions the token is known to lack.
 	 *
-	 * @return array<int, array{key: string, name: string, search: string, required: bool, purpose: string, status: string}>
+	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string}>
 	 */
 	public static function missing(): array {
 		return array_values( array_filter( self::all(), static fn( $p ) => self::MISSING === $p['status'] ) );

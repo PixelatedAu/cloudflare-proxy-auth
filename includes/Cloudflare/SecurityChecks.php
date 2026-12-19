@@ -317,9 +317,9 @@ final class SecurityChecks {
 
 		// What could not be checked.
 		$missing = array(
-			'settings' => array( __( 'HTTPS settings', 'pixelated-origin-lock' ), 'Zone Settings' ),
-			'rules'    => array( __( 'Login protection rules', 'pixelated-origin-lock' ), 'Zone WAF' ),
-			'insights' => array( __( 'The Cloudflare® security findings (Security Insights)', 'pixelated-origin-lock' ), 'Security Center Insights' ),
+			'settings' => array( __( 'HTTPS settings', 'pixelated-origin-lock' ), 'zone_settings' ),
+			'rules'    => array( __( 'Login protection rules', 'pixelated-origin-lock' ), 'zone_waf' ),
+			'insights' => array( __( 'The Cloudflare® security findings (Security Insights)', 'pixelated-origin-lock' ), 'zone_security_center_insights' ),
 		);
 		foreach ( $missing as $area => $text ) {
 			$error = (string) ( $data[ $area . '_error' ] ?? '' );
@@ -332,8 +332,8 @@ final class SecurityChecks {
 				/* translators: %s: what was not checked */
 				sprintf( __( 'Not checked: %s', 'pixelated-origin-lock' ), $text[0] ),
 				'no_permission' === $error
-					/* translators: %s: Cloudflare permission name, e.g. "Zone WAF" */
-					? sprintf( __( 'The API token does not have the Zone > %s > Read permission. Blocking is not affected.', 'pixelated-origin-lock' ), $text[1] )
+					/* translators: %s: Cloudflare permission name, e.g. "App Security > Zone WAF > Read" */
+					? sprintf( __( 'The API token does not have the %s permission. Blocking is not affected.', 'pixelated-origin-lock' ), TokenPermissions::name( $text[1] ) )
 					: __( 'Cloudflare® could not be asked. The plugin tries again tomorrow, or choose "Check now".', 'pixelated-origin-lock' ),
 				'',
 				'no_permission' === $error ? 'permissions' : ''

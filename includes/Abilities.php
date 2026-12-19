@@ -226,7 +226,7 @@ final class Abilities {
 						),
 						'error'         => array(
 							'type'        => 'string',
-							'description' => __( 'Empty when the last read worked; "no_permission" when the token lacks Zone > Analytics > Read; otherwise why Cloudflare® could not be asked.', 'pixelated-origin-lock' ),
+							'description' => __( 'Empty when the last read worked; "no_permission" when the token lacks Analytics & Logs > Analytics > Read; otherwise why Cloudflare® could not be asked.', 'pixelated-origin-lock' ),
 						),
 						'last_24_hours' => $counts,
 						'last_7_days'   => $counts,

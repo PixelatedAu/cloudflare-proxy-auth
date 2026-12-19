@@ -442,7 +442,9 @@ final class View {
 		echo '<p>' . esc_html__( 'Blocking needs only the first two permissions. The others are optional and only let the plugin read: they turn on the security checks, the SSL/TLS mode check and Cloudflare® activity.', 'pixelated-origin-lock' ) . '</p>';
 		echo '<table class="widefat striped pxol-table pxol-permissions"><thead><tr><th>' . esc_html__( 'Permission', 'pixelated-origin-lock' ) . '</th><th>' . esc_html__( 'Used for', 'pixelated-origin-lock' ) . '</th><th>' . esc_html__( 'Status', 'pixelated-origin-lock' ) . '</th></tr></thead><tbody>';
 		foreach ( $all as $permission ) {
-			echo '<tr><td class="pxol-nowrap"><strong>' . esc_html( $permission['name'] ) . '</strong><br><span class="description">' . esc_html( $permission['required'] ? __( 'Required', 'pixelated-origin-lock' ) : __( 'Optional', 'pixelated-origin-lock' ) ) . '</span></td>';
+			$need = $permission['required'] ? __( 'Required', 'pixelated-origin-lock' ) : __( 'Optional', 'pixelated-origin-lock' );
+			/* translators: 1: section of the Cloudflare token form, e.g. "Analytics & Logs", 2: Required or Optional */
+			echo '<tr><td><strong>' . esc_html( $permission['row'] . ': ' . $permission['level'] ) . '</strong><br><span class="description">' . esc_html( sprintf( __( 'Under %1$s. %2$s', 'pixelated-origin-lock' ), $permission['group'], $need ) ) . '</span></td>';
 			echo '<td>' . esc_html( $permission['purpose'] ) . '</td>';
 			echo '<td class="pxol-nowrap"><span class="pxol-badge ' . esc_attr( $badges[ $permission['status'] ] ) . '">' . esc_html( TokenPermissions::status_label( $permission['status'] ) ) . '</span></td></tr>';
 		}
@@ -458,8 +460,8 @@ final class View {
 			sprintf( __( 'Find the token for this site (normally named "Origin Lock - %s"), open the "..." menu next to it and choose "Edit".', 'pixelated-origin-lock' ), $site ),
 		);
 		foreach ( $adds as $permission ) {
-			/* translators: 1: text to search for, e.g. "Analytics", 2: the permission row, e.g. "Zone > Analytics" */
-			$steps[] = sprintf( __( 'Under Permissions, type "%1$s" in the "Search for permission groups..." field, and tick "Read" in the %2$s row.', 'pixelated-origin-lock' ), $permission['search'], preg_replace( '/ > Read$/', '', $permission['name'] ) );
+			/* translators: 1: permission row, e.g. "Analytics", 2: section, e.g. "Analytics & Logs", 3: box to tick, "Read" or "Edit" */
+			$steps[] = sprintf( __( 'Under Permissions, type "%1$s" in the "Search for permission groups..." field, and tick "%3$s" in the "%1$s" row (under %2$s).', 'pixelated-origin-lock' ), $permission['row'], $permission['group'], $permission['level'] );
 		}
 		$steps[] = __( 'Choose "Continue to summary", then "Update token". The token itself stays the same, so there is nothing to change here.', 'pixelated-origin-lock' );
 		$steps[] = __( 'Come back here and choose "Check permissions".', 'pixelated-origin-lock' );
@@ -930,7 +932,7 @@ final class View {
 		self::form_open( 'pxol_hint', array(), 'pxol-hint-form', 'pxol-hint-' . Hints::SSL_PERMISSION );
 		echo '<input type="hidden" name="pxol_hint" value="' . esc_attr( Hints::SSL_PERMISSION ) . '"><input type="hidden" name="pxol_check_time" value="' . esc_attr( (string) $check_time ) . '">';
 		echo '<button type="submit" name="pxol_how" value="close" class="notice-dismiss"><span class="screen-reader-text">' . esc_html__( 'Close until the next check', 'pixelated-origin-lock' ) . '</span></button>';
-		echo '<p><strong>' . esc_html__( 'The API token cannot read the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'Blocking is not affected, but the plugin cannot tell whether Cloudflare® verifies this server\'s certificate. Add the optional Zone > Zone Settings > Read permission to the token.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p><strong>' . esc_html__( 'The API token cannot read the SSL/TLS mode.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'Blocking is not affected, but the plugin cannot tell whether Cloudflare® verifies this server\'s certificate. Add the optional DNS & Zones > Zone Settings > Read permission to the token.', 'pixelated-origin-lock' ) . '</p>';
 		echo '<p>' . TokenPermissions::link( __( 'How to add the permission', 'pixelated-origin-lock' ) ) . '</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		// A form cannot sit inside another, so the buttons follow the hint's
 		// form; "Ignore" still submits it through the form attribute.
@@ -1218,9 +1220,9 @@ final class View {
 			echo '<ol class="pxol-steps">';
 			self::step_items(
 				array(
-					__( 'The button opens the Cloudflare® token form with the name and permissions already filled in (log in first if asked). The read permissions after the first two (Zone Settings, Analytics, Zone WAF and Security Center Insights) are optional: they let the plugin check the Cloudflare® security settings and show what Cloudflare® blocked.', 'pixelated-origin-lock' ),
-					__( 'Under Zone Resources, choose "Include", "Specific zone" and this site\'s domain.', 'pixelated-origin-lock' ),
-					__( 'Optional, but safer: under Client IP Address Filtering, allow only your server\'s outgoing address.', 'pixelated-origin-lock' ),
+					__( 'The button opens the Cloudflare® token form with the name and permissions already filled in (log in first if asked). The read permissions after the first two (Zone Settings, Analytics, Zone WAF and Zone Security Center Insights) are optional: they let the plugin check the Cloudflare® security settings and show what Cloudflare® blocked.', 'pixelated-origin-lock' ),
+					__( 'Under Policies, set the first line to "Include", "Specific zone" and this site\'s domain. If the site also answers on another domain, add it with "Add more".', 'pixelated-origin-lock' ),
+					__( 'Optional, but safer: under Client IP address filtering, allow only your server\'s outgoing address.', 'pixelated-origin-lock' ),
 					__( 'Press "Continue to summary", then "Create Token", and copy the token. Cloudflare® shows it only once.', 'pixelated-origin-lock' ),
 					__( 'Paste it below and press "Verify and connect".', 'pixelated-origin-lock' ),
 				)
@@ -1230,8 +1232,8 @@ final class View {
 			self::step_items(
 				array(
 					array( __( 'Open API Tokens in Cloudflare®, choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
-					__( 'Permissions: add "Zone / Zone / Read" and "Zone / Transform Rules / Edit", plus, optionally, "Read" for Zone Settings, Analytics, Zone WAF and Security Center Insights, so the plugin can check the Cloudflare® security settings and show what Cloudflare® blocked.', 'pixelated-origin-lock' ),
-					__( 'Zone Resources: "Include / Specific zone / your domain". Do not give it access to all zones.', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, tick "Read" for Zone (DNS & Zones) and "Edit" for Transform Rules (Rules & Configuration). Optionally, also tick "Read" for Zone Settings (DNS & Zones), Analytics (Analytics & Logs), Zone WAF and Zone Security Center Insights (App Security), so the plugin can check the Cloudflare® security settings and show what Cloudflare® blocked. The "Search for permission groups..." field finds each one.', 'pixelated-origin-lock' ),
+					__( 'Under Policies: "Include", "Specific zone", your domain. Do not give it access to all zones.', 'pixelated-origin-lock' ),
 				)
 			);
 			echo '</ol><p class="description">' . esc_html__( 'Safer still: instead of saving the token here, add define( \'PXOL_CLOUDFLARE_API_TOKEN\', \'your-token\' ); to wp-config.php.', 'pixelated-origin-lock' ) . '</p></details>';
