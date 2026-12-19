@@ -66,20 +66,13 @@ final class Configurator {
 
 		if ( Settings::MODE_ENFORCE === $mode && Settings::LAYER_HTACCESS === $settings['layer'] ) {
 			self::write_htaccess_with_self_test();
-			if ( $uses_ip ) {
-				$conflicts = Htaccess::conflicts( (string) file_get_contents( Htaccess::path() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
-				if ( $conflicts ) {
-					Notices::add( 'htaccess_conflicting_require', array( 'line' => $conflicts[0] ) );
-				} else {
-					Notices::remove( 'htaccess_conflicting_require' );
-				}
-			}
 		} else {
 			Htaccess::remove_block();
 		}
 
 		Pause::clear();
 		Settings::update( array( 'mode' => $mode ) );
+		self::check_conflicts();
 		Notices::remove( 'htaccess_rules_not_applied' );
 		Logger::log(
 			Logger::NOTICE,
@@ -102,6 +95,7 @@ final class Configurator {
 			Htaccess::remove_block();
 		} finally {
 			Settings::update( array( 'mode' => Settings::MODE_OFF ) );
+			Notices::remove( 'htaccess_conflicting_require' );
 			Logger::log( Logger::NOTICE, Logger::CH_SETUP, 'Protection turned off.' );
 		}
 	}
@@ -117,6 +111,7 @@ final class Configurator {
 		}
 		try {
 			Htaccess::write_block( self::block( $settings ) );
+			self::check_conflicts();
 		} catch ( OriginLockException $e ) {
 			Notices::add( $e->error_code(), $e->context() );
 			Logger::log( Logger::ERROR, Logger::CH_HTACCESS, 'Could not update .htaccess: ' . $e->getMessage(), $e->context() );
@@ -133,16 +128,47 @@ final class Configurator {
 	}
 
 	/**
+	 * The method the .htaccess block enforces. With both checks on a server
+	 * that replaces the Cloudflare address before .htaccess runs, the block
+	 * checks the key and WordPress checks both.
+	 *
+	 * @param array<string, mixed> $settings Settings.
+	 */
+	public static function block_method( array $settings ): string {
+		$method = (string) $settings['method'];
+		if ( Settings::METHOD_BOTH === $method && Detector::ip_check_in_wordpress_only() ) {
+			return Settings::METHOD_KEY;
+		}
+		return $method;
+	}
+
+	/**
+	 * Warn about another access rule in .htaccess (such as "Require all
+	 * granted") only while the plugin's own block holds "Require ip" rules
+	 * it could cancel. Rewrite rules (the key check) and WordPress's own IP
+	 * check are not affected, so otherwise any earlier warning is removed.
+	 */
+	public static function check_conflicts(): void {
+		$settings  = Settings::all();
+		$applies   = Settings::MODE_ENFORCE === $settings['mode']
+			&& Settings::LAYER_HTACCESS === $settings['layer']
+			&& Settings::uses_ip( self::block_method( $settings ) );
+		$path      = Htaccess::path();
+		$conflicts = $applies && file_exists( $path ) ? Htaccess::conflicts( (string) file_get_contents( $path ) ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		if ( $conflicts ) {
+			Notices::add( 'htaccess_conflicting_require', array( 'line' => $conflicts[0] ) );
+		} else {
+			Notices::remove( 'htaccess_conflicting_require' );
+		}
+	}
+
+	/**
 	 * The .htaccess block for the given settings.
 	 *
 	 * @param array<string, mixed> $settings Settings.
 	 */
 	public static function block( array $settings ): string {
-		$method = (string) $settings['method'];
-		if ( Settings::METHOD_BOTH === $method && Detector::ip_check_in_wordpress_only() ) {
-			// .htaccess only sees the visitor's address here: it checks the key, WordPress checks both.
-			$method = Settings::METHOD_KEY;
-		}
+		$method = self::block_method( $settings );
 		$ranges = Settings::uses_ip( $method ) ? IpRanges::current() : array(
 			'v4' => array(),
 			'v6' => array(),

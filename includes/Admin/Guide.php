@@ -52,7 +52,8 @@ final class Guide {
 				),
 				'cons'  => array(
 					__( 'Weaker: anyone can sign up to Cloudflare®, point their own domain at your server\'s IP address and get through, skipping your firewall rules.', 'pixelated-origin-lock' ),
-					__( 'Does not work if your server replaces the Cloudflare® address with the visitor\'s (LiteSpeed "Use Client IP in Header", mod_remoteip) or sits behind a load balancer.', 'pixelated-origin-lock' ),
+					__( 'Does not work if your server replaces the Cloudflare® address with the visitor\'s without keeping the original (for example mod_remoteip), or sits behind a load balancer.', 'pixelated-origin-lock' ),
+					__( 'With LiteSpeed "Use Client IP in Header", the check runs in WordPress only, so it needs the WordPress (PHP) layer.', 'pixelated-origin-lock' ),
 					__( 'Cloudflare® occasionally changes its IP list; the plugin refreshes it weekly, but a stale list can block traffic from new Cloudflare® addresses.', 'pixelated-origin-lock' ),
 				),
 			),
@@ -66,7 +67,8 @@ final class Guide {
 				),
 				'cons'  => array(
 					__( 'Has the setup of both: a rule in Cloudflare® for the header, and an up-to-date list of the Cloudflare® IP addresses.', 'pixelated-origin-lock' ),
-					__( 'Not available where the server replaces the Cloudflare® address with the visitor\'s (LiteSpeed "Use Client IP in Header", mod_remoteip) or sits behind a load balancer.', 'pixelated-origin-lock' ),
+					__( 'Not available where the server replaces the Cloudflare® address with the visitor\'s without keeping the original (for example mod_remoteip), or sits behind a load balancer.', 'pixelated-origin-lock' ),
+					__( 'With LiteSpeed "Use Client IP in Header", .htaccess checks the secret header and WordPress checks the IP address as well.', 'pixelated-origin-lock' ),
 				),
 			),
 			'layer_htaccess' => array(

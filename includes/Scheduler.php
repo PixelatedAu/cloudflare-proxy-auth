@@ -171,6 +171,7 @@ final class Scheduler {
 		$contents = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 		$expected = Configurator::block( $settings );
 		if ( Htaccess::contains_rules( $contents, $expected ) ) {
+			Configurator::check_conflicts();
 			return;
 		}
 		$what = Htaccess::has_block( $contents ) ? 'changed' : 'missing';
