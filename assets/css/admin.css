@@ -64,6 +64,14 @@
 .pxol-level-debug{background:#f0f0f1;color:#787c82}
 .pxol-filters{margin:12px 0}
 .pxol-ips label{display:inline-block;margin:4px 0}
+.pxol-import-group{border:1px solid #c3c4c7;border-radius:4px;margin:0 0 8px;background:#fff}
+.pxol-import-group>summary{padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pxol-import-group>summary label{font-weight:600}
+.pxol-import-group[open]>summary{border-bottom:1px solid #dcdcde}
+.pxol-import-body{padding:4px 12px 12px}
+.pxol-import-table{margin-top:8px}
+.pxol-import-table th[scope=row]{width:30%}
+.pxol-export-copy>summary{cursor:pointer;margin:0 0 8px}
 @media (max-width:782px){.pxol-proscons{grid-template-columns:1fr}}
 .pxol-next-note{margin:-4px 0 14px;padding:8px 12px;background:#f6f7f7;border-left:4px solid #c3c4c7;color:#3c434a}
 .pxol-next-note .dashicons{color:#2271b1;margin-right:2px}

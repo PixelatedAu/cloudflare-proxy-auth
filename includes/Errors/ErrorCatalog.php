@@ -556,6 +556,31 @@ final class ErrorCatalog {
 					__( 'Add yourself, or one of your roles, to the allowed list.', 'pixelated-origin-lock' ),
 				),
 			),
+			'import_invalid'               => array(
+				'severity'    => 'error',
+				'title'       => __( 'That is not a valid Origin Lock export', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Nothing was imported. {detail} Origin Lock only accepts files exactly as it exports them: any other setting, such as whether protection is on, the key or the API token, makes the whole file invalid, so a file cannot be changed to turn protection on or replace security settings.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'On the other site, go to Origin Lock > Settings > Import/Export and download the export file again.', 'pixelated-origin-lock' ),
+					__( 'Upload that file, or paste its whole contents, without changing it.', 'pixelated-origin-lock' ),
+				),
+			),
+			'import_expired'               => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The import is no longer waiting', 'pixelated-origin-lock' ),
+				'explanation' => __( 'An imported file waits 30 minutes to be reviewed, and this one is gone. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Upload or paste the export file again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'import_nothing_chosen'        => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Nothing was chosen to import', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Each group of settings is only imported when its box is ticked. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Tick the groups to import, or use "Select all", then import again.', 'pixelated-origin-lock' ),
+				),
+			),
 			'mu_remove_failed'             => array(
 				'severity'    => 'error',
 				'title'       => __( 'The old must-use loader could not be removed', 'pixelated-origin-lock' ),

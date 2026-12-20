@@ -41,6 +41,7 @@ $pxol_tabs = array(
 	'logging'      => __( 'Logging', 'pixelated-origin-lock' ),
 	'deactivation' => __( 'Deactivation', 'pixelated-origin-lock' ),
 	'htaccess'     => __( '.htaccess', 'pixelated-origin-lock' ),
+	'transfer'     => __( 'Import/Export', 'pixelated-origin-lock' ),
 );
 $pxol_tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'method'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Navigation only.
 $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
@@ -209,4 +210,8 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<?php endif; ?>
 </div>
 	<?php View::htaccess_debug_card(); ?>
+<?php endif; ?>
+
+<?php if ( 'transfer' === $pxol_tab ) : ?>
+	<?php TransferView::render(); ?>
 <?php endif; ?>

@@ -575,4 +575,15 @@
 		} );
 		drawLatest( false );
 	}
+
+	// Import review: "Select all" ticks every group that can be imported.
+	var selectAll = document.querySelector( '.pxol-select-all' );
+	if ( selectAll ) {
+		selectAll.hidden = false;
+		selectAll.addEventListener( 'click', function () {
+			document.querySelectorAll( '.pxol-import-form input[name="pxol_import_groups[]"]:not(:disabled)' ).forEach( function ( box ) {
+				box.checked = true;
+			} );
+		} );
+	}
 }() );
