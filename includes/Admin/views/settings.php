@@ -153,7 +153,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 			</tr>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Blocked requests', 'pixelated-origin-lock' ); ?></th>
-				<td><label><input type="checkbox" name="pxol[log_blocked]" value="1" <?php checked( $pxol_settings['log_blocked'] ); ?>> <?php echo esc_html( sprintf( /* translators: %d: number per minute */ __( 'Log blocked requests (up to %d a minute, so an attack cannot fill the database)', 'pixelated-origin-lock' ), Logger::BLOCKED_PER_MINUTE ) ); ?></label></td>
+				<td><label><input type="checkbox" name="pxol[log_blocked]" value="1" <?php checked( $pxol_settings['log_blocked'] ); ?>> <?php echo esc_html( sprintf( /* translators: %d: number per minute */ __( 'Log blocked requests (repeats within a minute are combined, and at most %d new entries a minute, so an attack cannot fill the database; the charts count every blocked request either way)', 'pixelated-origin-lock' ), Logger::BLOCKED_PER_MINUTE ) ); ?></label></td>
 			</tr>
 		</tbody></table>
 		<?php submit_button( __( 'Save logging settings', 'pixelated-origin-lock' ) ); ?>

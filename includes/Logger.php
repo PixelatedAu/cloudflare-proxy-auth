@@ -32,9 +32,11 @@ final class Logger {
 	public const CH_SYSTEM      = 'system';
 
 	/**
-	 * Blocked requests logged individually per minute before rate limiting kicks in.
+	 * Blocked requests a minute that may start a new log entry. Beyond it,
+	 * only repeats of entries already written that minute are added (to their
+	 * count); the counts table still counts every one.
 	 */
-	public const BLOCKED_PER_MINUTE = 30;
+	public const BLOCKED_PER_MINUTE = 120;
 
 	/**
 	 * Severity order, lowest first.
@@ -87,16 +89,7 @@ final class Logger {
 		}
 		global $wpdb;
 
-		$row = array(
-			'created_at'  => gmdate( 'Y-m-d H:i:s' ),
-			'level'       => $level,
-			'channel'     => substr( $channel, 0, 32 ),
-			'message'     => $message,
-			'context'     => self::encode_context( $context ),
-			'user_id'     => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
-			'ip'          => substr( (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ), 0, 45 ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Stored as-is for diagnosis; escaped on output.
-			'request_uri' => substr( (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), 0, 255 ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Stored as-is for diagnosis; escaped on output.
-		);
+		$row = self::row( $level, $channel, $message, $context );
 
 		$suppress = $wpdb->suppress_errors( true );
 		$ok       = $wpdb->insert( self::table(), $row ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom log table.
@@ -108,6 +101,28 @@ final class Logger {
 			return 0;
 		}
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * A log row's columns.
+	 *
+	 * @param string               $level   Level.
+	 * @param string               $channel Channel.
+	 * @param string               $message Message.
+	 * @param array<string, mixed> $context Context.
+	 * @return array<string, string|int>
+	 */
+	private static function row( string $level, string $channel, string $message, array $context ): array {
+		return array(
+			'created_at'  => gmdate( 'Y-m-d H:i:s' ),
+			'level'       => $level,
+			'channel'     => substr( $channel, 0, 32 ),
+			'message'     => $message,
+			'context'     => self::encode_context( $context ),
+			'user_id'     => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
+			'ip'          => substr( (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ), 0, 45 ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Stored as-is for diagnosis; escaped on output.
+			'request_uri' => substr( (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), 0, 255 ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Stored as-is for diagnosis; escaped on output.
+		);
 	}
 
 	/**
@@ -147,25 +162,130 @@ final class Logger {
 	}
 
 	/**
-	 * Log a blocked request, rate-limited so an attack cannot flood the table.
+	 * The blocked-request counts table: one row a minute.
+	 */
+	public static function counts_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'pxol_counts';
+	}
+
+	/**
+	 * Count a blocked request and log it, cheaply enough for a flood.
+	 *
+	 * Every request adds 1 to this minute's row in the counts table (one
+	 * query that also returns the new total), so the charts stay exact. The
+	 * same request again within the minute (same message, method and path)
+	 * adds 1 to its log entry instead of writing a new one. Past
+	 * BLOCKED_PER_MINUTE requests in a minute, only such repeats are added.
 	 *
 	 * @param string               $message Message.
 	 * @param array<string, mixed> $context Context.
+	 * @param bool                 $write   Whether to write the log entry (the "Log blocked requests" setting); it is counted either way.
 	 */
-	public static function blocked( string $message, array $context ): void {
-		$bucket = 'pxol_blk_' . gmdate( 'YmdHi' );
-		$count  = (int) get_transient( $bucket );
-		set_transient( $bucket, $count + 1, 2 * MINUTE_IN_SECONDS );
+	public static function blocked( string $message, array $context, bool $write = true ): void {
+		global $wpdb;
+		$minute = intdiv( time(), MINUTE_IN_SECONDS );
+		$counts = self::counts_table();
 
-		if ( $count < self::BLOCKED_PER_MINUTE ) {
+		$suppress = $wpdb->suppress_errors( true );
+		// LAST_INSERT_ID(expr) hands back the new total; a new row (total 1) reports 0.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; one atomic query per blocked request.
+		$ok = $wpdb->query( $wpdb->prepare( "INSERT INTO {$counts} (minute, blocked) VALUES (%d, 1) ON DUPLICATE KEY UPDATE blocked = LAST_INSERT_ID(blocked + 1)", $minute ) );
+		$wpdb->suppress_errors( $suppress );
+		if ( false === $ok ) {
+			// The counts table is missing (an upgrade not yet run): fall back to the per-minute transient.
+			self::blocked_fallback( $message, $context, $write );
+			return;
+		}
+		$count = max( 1, (int) $wpdb->insert_id );
+
+		if ( ! $write || ! self::meets_threshold( self::NOTICE ) ) {
+			return;
+		}
+		$fold  = md5( $minute . "\n" . $message . "\n" . ( $context['method'] ?? '' ) . "\n" . substr( (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), 0, 255 ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Hashed only.
+		$table = self::table();
+
+		$suppress = $wpdb->suppress_errors( true );
+		if ( $count <= self::BLOCKED_PER_MINUTE ) {
+			$row = self::row( self::NOTICE, self::CH_ENFORCEMENT, $message, $context );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+			$ok = $wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (created_at, level, channel, message, context, user_id, ip, request_uri, fold) VALUES (%s, %s, %s, %s, %s, %d, %s, %s, %s) ON DUPLICATE KEY UPDATE repeats = repeats + 1", $row['created_at'], $row['level'], $row['channel'], $row['message'], $row['context'], $row['user_id'], $row['ip'], $row['request_uri'], $fold ) );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+			$ok = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET repeats = repeats + 1 WHERE fold = %s", $fold ) );
+		}
+		$wpdb->suppress_errors( $suppress );
+		if ( false === $ok ) {
 			self::log( self::NOTICE, self::CH_ENFORCEMENT, $message, $context );
-		} elseif ( self::BLOCKED_PER_MINUTE === $count ) {
+		}
+
+		if ( self::BLOCKED_PER_MINUTE + 1 === $count ) {
 			self::log(
 				self::WARNING,
 				self::CH_ENFORCEMENT,
-				sprintf( 'More than %d requests were blocked this minute. Further blocks this minute are counted but not logged one by one.', self::BLOCKED_PER_MINUTE )
+				sprintf( 'More than %d requests were blocked this minute. Every one is counted in the charts; for the rest of the minute, only repeats of entries already listed are added to the log.', self::BLOCKED_PER_MINUTE )
 			);
 		}
+	}
+
+	/**
+	 * Before the counts table exists: at most BLOCKED_PER_MINUTE entries a minute.
+	 *
+	 * @param string               $message Message.
+	 * @param array<string, mixed> $context Context.
+	 * @param bool                 $write   Whether to write the entry.
+	 */
+	private static function blocked_fallback( string $message, array $context, bool $write ): void {
+		$bucket = 'pxol_blk_' . gmdate( 'YmdHi' );
+		$count  = (int) get_transient( $bucket );
+		set_transient( $bucket, $count + 1, 2 * MINUTE_IN_SECONDS );
+		if ( $write && $count < self::BLOCKED_PER_MINUTE ) {
+			self::log( self::NOTICE, self::CH_ENFORCEMENT, $message, $context );
+		}
+	}
+
+	/**
+	 * An entry's message as shown, with how often it repeated within its minute.
+	 *
+	 * @param object $row Log row.
+	 */
+	public static function shown_message( object $row ): string {
+		$repeats = (int) ( $row->repeats ?? 1 );
+		if ( $repeats < 2 ) {
+			return (string) $row->message;
+		}
+		/* translators: 1: log message, 2: number of times */
+		return sprintf( __( '%1$s (%2$s times that minute)', 'pixelated-origin-lock' ), (string) $row->message, number_format_i18n( $repeats ) );
+	}
+
+	/**
+	 * Blocked requests (counted, logged or not) since a time.
+	 *
+	 * @param int $since Unix time.
+	 */
+	public static function blocked_since( int $since ): int {
+		global $wpdb;
+		$counts = self::counts_table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(blocked) FROM {$counts} WHERE minute >= %d", intdiv( $since, MINUTE_IN_SECONDS ) ) );
+	}
+
+	/**
+	 * Blocked requests per hour since a time, for charts.
+	 *
+	 * @param int $since Unix time.
+	 * @return array<int, int> Hour start (Unix time) => requests.
+	 */
+	public static function blocked_hourly( int $since ): array {
+		global $wpdb;
+		$counts = self::counts_table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT FLOOR(minute / 60) AS hour, SUM(blocked) AS requests FROM {$counts} WHERE minute >= %d GROUP BY hour", intdiv( $since, MINUTE_IN_SECONDS ) ) );
+		$hours = array();
+		foreach ( (array) $rows as $row ) {
+			$hours[ (int) $row->hour * HOUR_IN_SECONDS ] = (int) $row->requests;
+		}
+		return $hours;
 	}
 
 	/**
@@ -197,6 +317,9 @@ final class Logger {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name is not user input.
 		$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff ) );
+		$counts  = self::counts_table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name is not user input.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$counts} WHERE minute < %d", intdiv( time() - max( 1, $days ) * DAY_IN_SECONDS, MINUTE_IN_SECONDS ) ) );
 		return (int) $deleted;
 	}
 
@@ -207,37 +330,6 @@ final class Logger {
 		global $wpdb;
 		$table = self::table();
 		$wpdb->query( "TRUNCATE TABLE {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
-	}
-
-	/**
-	 * Number of entries in a channel since a time.
-	 *
-	 * @param string $channel Channel.
-	 * @param int    $since   Unix time.
-	 */
-	public static function count_since( string $channel, int $since ): int {
-		global $wpdb;
-		$table = self::table();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE channel = %s AND created_at >= %s", $channel, gmdate( 'Y-m-d H:i:s', $since ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
-	}
-
-	/**
-	 * Entries in a channel per hour since a time, for charts.
-	 *
-	 * @param string $channel Channel.
-	 * @param int    $since   Unix time.
-	 * @return array<int, int> Hour start (Unix time) => entries.
-	 */
-	public static function hourly_counts( string $channel, int $since ): array {
-		global $wpdb;
-		$table = self::table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT DATE_FORMAT(created_at, '%%Y-%%m-%%d %%H:00:00') AS hour, COUNT(*) AS entries FROM {$table} WHERE channel = %s AND created_at >= %s GROUP BY hour", $channel, gmdate( 'Y-m-d H:i:s', $since ) ) );
-		$hours = array();
-		foreach ( (array) $rows as $row ) {
-			$hours[ (int) strtotime( $row->hour . ' UTC' ) ] = (int) $row->entries;
-		}
-		return $hours;
 	}
 
 	/**

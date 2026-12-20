@@ -130,7 +130,7 @@ final class DashboardWidget {
 	 */
 	private static function block_rows(): array {
 		$rows = array();
-		$rows[ __( 'Bypassed Cloudflare® (24 hours)*', 'pixelated-origin-lock' ) ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
+		$rows[ __( 'Bypassed Cloudflare® (24 hours)*', 'pixelated-origin-lock' ) ] = number_format_i18n( Logger::blocked_since( time() - DAY_IN_SECONDS ) );
 		$activity = \Pixelated\OriginLock\Cloudflare\Activity::last();
 		if ( $activity && is_array( $activity['day'] ?? null ) ) {
 			$rows[ __( 'Blocked by Cloudflare® (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );

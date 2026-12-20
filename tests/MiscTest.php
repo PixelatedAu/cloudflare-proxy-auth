@@ -105,13 +105,73 @@ class MiscTest extends TestCase {
 	}
 
 	/**
-	 * Blocked-request logging is rate limited.
+	 * Blocked requests: every one counted, new log entries capped a minute.
 	 */
 	public function test_blocked_rate_limit() {
+		$uri = $_SERVER['REQUEST_URI'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Saved to restore after the test.
 		for ( $i = 0; $i < Logger::BLOCKED_PER_MINUTE + 10; $i++ ) {
+			$_SERVER['REQUEST_URI'] = '/probe-' . $i;
 			Logger::blocked( 'blocked', array() );
 		}
-		$this->assertSame( Logger::BLOCKED_PER_MINUTE, Logger::query( array( 'search' => 'blocked' ) )['total'] - 1 );
+		$this->assertSame( Logger::BLOCKED_PER_MINUTE, Logger::query( array( 'search' => 'blocked' ) )['total'] - 1, 'The cap, plus one warning' );
+		$this->assertSame( Logger::BLOCKED_PER_MINUTE + 10, Logger::blocked_since( time() - HOUR_IN_SECONDS ), 'Every request counted' );
+
+		// Past the cap, a repeat of an entry already listed is still added to it.
+		$_SERVER['REQUEST_URI'] = '/probe-0';
+		Logger::blocked( 'blocked', array() );
+		$rows = Logger::query( array( 'search' => '/probe-0' ) )['items'];
+		$this->assertSame( 2, (int) $rows[0]->repeats );
+		$_SERVER['REQUEST_URI'] = $uri;
+	}
+
+	/**
+	 * The same blocked request within a minute is one entry with a count.
+	 */
+	public function test_blocked_repeats_fold() {
+		$uri                    = $_SERVER['REQUEST_URI'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Saved to restore after the test.
+		$_SERVER['REQUEST_URI'] = '/wp-login.php';
+		for ( $i = 0; $i < 5; $i++ ) {
+			Logger::blocked( 'Blocked a request from 192.0.2.1 (no key).', array( 'method' => 'POST' ) );
+		}
+		Logger::blocked( 'Blocked a request from 192.0.2.1 (no key).', array( 'method' => 'GET' ) );
+		$_SERVER['REQUEST_URI'] = $uri;
+
+		$items = Logger::query( array( 'channel' => Logger::CH_ENFORCEMENT ) )['items'];
+		$this->assertCount( 2, $items, 'POST and GET are different requests' );
+		$post = 'GET' === json_decode( $items[0]->context, true )['method'] ? $items[1] : $items[0];
+		$this->assertSame( 5, (int) $post->repeats );
+		$this->assertSame( 'Blocked a request from 192.0.2.1 (no key). (5 times that minute)', Logger::shown_message( $post ) );
+		$this->assertSame( 6, Logger::blocked_since( time() - HOUR_IN_SECONDS ) );
+		$hours = Logger::blocked_hourly( time() - HOUR_IN_SECONDS );
+		$this->assertSame( array( intdiv( time(), HOUR_IN_SECONDS ) * HOUR_IN_SECONDS => 6 ), $hours );
+	}
+
+	/**
+	 * With logging of blocked requests off, they are still counted for the charts.
+	 */
+	public function test_blocked_counted_when_not_logged() {
+		Logger::blocked( 'blocked', array(), false );
+		$this->assertSame( 0, Logger::query( array( 'channel' => Logger::CH_ENFORCEMENT ) )['total'] );
+		$this->assertSame( 1, Logger::blocked_since( time() - HOUR_IN_SECONDS ) );
+	}
+
+	/**
+	 * Upgrading from the first schema counts the blocked requests already logged.
+	 */
+	public function test_upgrade_backfills_counts() {
+		global $wpdb;
+		$counts = Logger::counts_table();
+		$wpdb->query( "DELETE FROM {$counts}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Test.
+		Logger::log( Logger::NOTICE, Logger::CH_ENFORCEMENT, 'Blocked a request.' );
+		Logger::log( Logger::NOTICE, Logger::CH_ENFORCEMENT, 'Blocked another request.' );
+		Logger::log( Logger::WARNING, Logger::CH_ENFORCEMENT, 'More than 30 requests were blocked this minute.' );
+		Logger::log( Logger::NOTICE, Logger::CH_SYSTEM, 'Something else.' );
+		$this->assertSame( 0, Logger::blocked_since( time() - HOUR_IN_SECONDS ) );
+
+		\Pixelated\OriginLock\Support\Store::set( 'pxol_db_version', 1, true );
+		\Pixelated\OriginLock\Schema::maybe_upgrade();
+		$this->assertSame( 2, Logger::blocked_since( time() - HOUR_IN_SECONDS ) );
+		$this->assertSame( \Pixelated\OriginLock\Schema::VERSION, (int) \Pixelated\OriginLock\Support\Store::get( 'pxol_db_version' ) );
 	}
 
 	/**

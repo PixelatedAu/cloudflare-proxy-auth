@@ -94,6 +94,17 @@ class BlocksChartTest extends TestCase {
 		Settings::update( array( 'mode' => Settings::MODE_MONITOR ) );
 		$this->assertStringContainsString( 'bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', BlocksChart::footnote() );
 
+		Settings::update(
+			array(
+				'mode'  => Settings::MODE_ENFORCE,
+				'layer' => Settings::LAYER_HTACCESS,
+			)
+		);
+		$this->assertStringContainsString( 'Requests the web server refuses through .htaccess never reach WordPress', BlocksChart::footnote() );
+		Settings::update( array( 'log_blocked' => false ) );
+		$this->assertStringNotContainsString( 'Each one is listed', BlocksChart::footnote(), 'Not logged: nothing to point to' );
+		Settings::update( array( 'log_blocked' => true ) );
+
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertStringNotContainsString( 'Logs', BlocksChart::footnote(), 'People who cannot open the log are not sent there' );
 	}

@@ -39,7 +39,7 @@ final class ActivityCharts {
 
 		$retention = max( 1, (int) Settings::get( 'log_retention_days' ) );
 		$kept_from = $now - $retention * DAY_IN_SECONDS;
-		$origin    = Logger::hourly_counts( Logger::CH_ENFORCEMENT, $first );
+		$origin    = Logger::blocked_hourly( $first );
 
 		$columns = array();
 		$values  = array(

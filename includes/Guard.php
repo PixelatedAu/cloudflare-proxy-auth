@@ -134,16 +134,12 @@ final class Guard {
 
 		$paused = Settings::MODE_ENFORCE === $settings['mode'] && Pause::active();
 		if ( Settings::MODE_MONITOR === $settings['mode'] || $paused ) {
-			if ( $settings['log_blocked'] ) {
-				Logger::blocked( sprintf( 'Would have blocked a request from %s (%s). %s: it was allowed.', $decision['remote'], self::reason_label( $decision['reason'] ), $paused ? 'Blocking is paused' : 'Monitor mode' ), $context );
-			}
+			Logger::blocked( sprintf( 'Would have blocked a request from %s (%s). %s: it was allowed.', $decision['remote'], self::reason_label( $decision['reason'] ), $paused ? 'Blocking is paused' : 'Monitor mode' ), $context, (bool) $settings['log_blocked'] );
 			Probe::maybe_respond( $server, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Probe uses its own one-time token.
 			return;
 		}
 
-		if ( $settings['log_blocked'] ) {
-			Logger::blocked( sprintf( 'Blocked a request from %s (%s).', $decision['remote'], self::reason_label( $decision['reason'] ) ), $context );
-		}
+		Logger::blocked( sprintf( 'Blocked a request from %s (%s).', $decision['remote'], self::reason_label( $decision['reason'] ) ), $context, (bool) $settings['log_blocked'] );
 		if ( Settings::LAYER_HTACCESS === $settings['layer'] ) {
 			self::report_htaccess_bypass( $decision['remote'] );
 		}

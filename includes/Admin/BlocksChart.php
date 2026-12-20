@@ -43,7 +43,7 @@ final class BlocksChart {
 		$since            = time() - min( self::DAYS + 1, $retention ) * DAY_IN_SECONDS;
 		$series['origin'] = array(
 			'label' => self::origin_label(),
-			'days'  => Activity::by_day( Logger::hourly_counts( Logger::CH_ENFORCEMENT, $since ), time() - $retention * DAY_IN_SECONDS, self::DAYS ),
+			'days'  => Activity::by_day( Logger::blocked_hourly( $since ), time() - $retention * DAY_IN_SECONDS, self::DAYS ),
 		);
 		return $series;
 	}
@@ -58,9 +58,10 @@ final class BlocksChart {
 	/**
 	 * What the "Bypassed Cloudflare®*" series counts, printed under its chart.
 	 *
-	 * Worded for whether blocking is on right now (enforce mode, not paused).
-	 * Only people who manage the plugin are pointed to the log: others
-	 * cannot open it.
+	 * Worded for whether blocking is on right now (enforce mode, not paused);
+	 * with the .htaccess layer, says what is not counted. Only people who
+	 * manage the plugin are pointed to the log (others cannot open it), and
+	 * only while blocked requests are logged.
 	 */
 	public static function footnote(): string {
 		$blocking = Settings::MODE_ENFORCE === Settings::get( 'mode' ) && ! Pause::active();
@@ -68,7 +69,10 @@ final class BlocksChart {
 			? __( '* Direct requests to this web server, bypassing the Cloudflare® firewall. Origin Lock blocked them unless Origin Lock protection was off, in monitor mode or paused.', 'pixelated-origin-lock' )
 			: __( '* Direct requests to this web server, bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', 'pixelated-origin-lock' );
 		$html     = esc_html( $text );
-		if ( Access::current_user_can() ) {
+		if ( $blocking && Settings::LAYER_HTACCESS === Settings::get( 'layer' ) ) {
+			$html .= ' ' . esc_html__( 'Requests the web server refuses through .htaccess never reach WordPress, so they are not counted here.', 'pixelated-origin-lock' );
+		}
+		if ( Access::current_user_can() && Settings::get( 'log_blocked' ) ) {
 			$link  = '<a href="' . esc_url( Admin::url( Admin::PAGE_LOGS, array( 'channel' => Logger::CH_ENFORCEMENT ) ) ) . '">' . esc_html__( 'Origin Lock > Logs (channel "Blocking")', 'pixelated-origin-lock' ) . '</a>';
 			$html .= ' ' . sprintf(
 				/* translators: %s: link to the log, "Origin Lock > Logs (channel "Blocking")" */
