@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.9
+Stable tag: 0.9.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -72,7 +72,7 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 
 == Changelog ==
 
-= 0.8.9 =
+= 0.9.0 =
 * **New:** Settings > Import/Export copies Origin Lock settings from one site to another, which helps when you look after several sites on the same hosting. Download the export file (or copy it as text), then upload or paste it on the other site. Before anything changes, you see each group of settings (Method, Key and Cloudflare® IPs, Access, Email alerts, Logging, Deactivation) with what the site has now and what the file has, and tick the groups to import ("Select all" ticks them all).
 * **New:** security settings are never exported or imported: the Cloudflare® API token, the secret key, the Cloudflare® domain and account, server addresses and whether protection is on. An import never turns protection on or off, and a file holding anything Origin Lock does not export (a protection mode, a key or a token, for example) is rejected as a whole.
 * **New:** Access settings are matched by role and by email address, using only administrator-level roles and administrators on the new site. If the imported list would leave you out, you are added to it so you keep access.

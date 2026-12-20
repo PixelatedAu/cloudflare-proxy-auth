@@ -19,7 +19,7 @@ use Pixelated\OriginLock\Settings;
 use Pixelated\OriginLock\Transfer;
 
 /**
- * Import/export and related 0.8.9 changes.
+ * Import/export and related 0.9.0 changes.
  */
 class TransferTest extends TestCase {
 
