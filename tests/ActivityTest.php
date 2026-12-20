@@ -88,7 +88,7 @@ class ActivityTest extends TestCase {
 		$this->mock_http(
 			fn() => self::graphql(
 				array(
-					'day'    => array(
+					'day'         => array(
 						array(
 							'count'      => 900,
 							'dimensions' => array( 'securityAction' => '' ),
@@ -106,16 +106,28 @@ class ActivityTest extends TestCase {
 							'dimensions' => array( 'securityAction' => 'challenge_solved' ),
 						),
 					),
-					'week'   => array(
+					'week'        => array(
 						array(
 							'count'      => 200,
 							'dimensions' => array( 'securityAction' => 'block' ),
 						),
 					),
-					'events' => array( self::row( '/wp-config.php.bak' ) ),
-					'hours'  => array(
+					'events'      => array( self::row( '/wp-config.php.bak' ) ),
+					'hours'       => array(
 						array(
 							'count'      => 7,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
+					'managed'     => array(
+						array(
+							'count'      => 4,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
+					'jschallenge' => array(
+						array(
+							'count'      => 2,
 							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
 						),
 					),
@@ -125,6 +137,10 @@ class ActivityTest extends TestCase {
 
 		$snapshot = Activity::refresh();
 		$this->assertSame( array( 7 ), array_values( $snapshot['hours'] ) );
+		$this->assertSame( array( 6 ), array_values( $snapshot['challenge_hours'] ), 'Challenge kinds added up per hour' );
+		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['challenge_since'] );
+		$this->assertSame( 6, array_sum( array_filter( (array) Activity::daily_challenges() ) ) );
+		$this->assertStringContainsString( 'securityAction: \\"managed_challenge\\"', end( $this->requests )['args']['body'] );
 		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['since'] );
 		$this->assertStringContainsString( 'securityAction: \\"block\\"', end( $this->requests )['args']['body'] );
 
@@ -631,5 +647,196 @@ class ActivityTest extends TestCase {
 		$bad = wp_get_ability( Abilities::LOOKUP_RAY )->execute( array( 'ray_id' => 'zzzzzzzzzzzzzzzzzz' ) );
 		$this->assertWPError( $bad );
 		$this->assertSame( 'pxol_ray_id_invalid', $bad->get_error_code() );
+	}
+
+	/**
+	 * Administrators who do not manage the plugin see Cloudflare activity
+	 * read-only, as the only menu item, with who manages the plugin; the
+	 * dashboard widget shows them the blocks and the chart.
+	 */
+	public function test_other_administrators_read_only() {
+		$this->connect();
+		Store::set(
+			'pxol_activity',
+			array(
+				'zone_id' => self::ZONE,
+				'zone'    => 'example.org',
+				'time'    => time(),
+				'fetched' => time(),
+				'error'   => '',
+				'detail'  => '',
+				'day'     => array(
+					'blocked'    => 19,
+					'challenged' => 0,
+					'total'      => 4000,
+				),
+				'week'    => array(
+					'blocked'    => 235,
+					'challenged' => 2,
+					'total'      => 40123,
+				),
+				'events'  => array( Activity::event( self::row( '/wp-config.php' ) ) ),
+			)
+		);
+		$manager = self::factory()->user->create(
+			array(
+				'role'       => 'administrator',
+				'first_name' => 'Jane',
+				'last_name'  => 'Citizen',
+			)
+		);
+		$other   = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor  = self::factory()->user->create( array( 'role' => 'editor' ) );
+
+		wp_set_current_user( $other );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Not restricted: every administrator manages it' );
+
+		Settings::update( array( 'access_users' => array( $manager ) ) );
+		$this->assertTrue( \Pixelated\OriginLock\Access::viewer() );
+		wp_set_current_user( $editor );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Not an administrator' );
+		wp_set_current_user( $manager );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Manages it' );
+
+		// The page.
+		wp_set_current_user( $other );
+		ob_start();
+		\Pixelated\OriginLock\Admin\Admin::render_activity();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Origin Lock is managed by Jane Citizen.', $html );
+		$this->assertStringContainsString( '235', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'class="pxol-ray-link"', $html );
+		$this->assertStringNotContainsString( 'pxol_refresh_activity', $html );
+		$this->assertStringNotContainsString( 'Security Events in Cloudflare', $html );
+
+		wp_set_current_user( $manager );
+		ob_start();
+		\Pixelated\OriginLock\Admin\Admin::render_activity();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'is managed by', $html );
+		$this->assertStringContainsString( 'pxol_refresh_activity', $html );
+		$this->assertStringContainsString( 'Security Events in Cloudflare', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+
+		// The menu: one item, the activity page.
+		global $menu, $submenu;
+		$menu    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		wp_set_current_user( $other );
+		\Pixelated\OriginLock\Admin\Admin::menu();
+		$items = array_values( array_filter( $menu, static fn( $item ) => false !== strpos( (string) $item[2], 'pxol' ) ) );
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'pxol-activity', $items[0][2] );
+		$this->assertSame( 'Origin Lock', $items[0][0] );
+		$this->assertEmpty( $submenu['pxol-activity'] ?? array() );
+
+		$menu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		wp_set_current_user( $editor );
+		\Pixelated\OriginLock\Admin\Admin::menu();
+		$this->assertEmpty( array_filter( $menu, static fn( $item ) => false !== strpos( (string) $item[2], 'pxol' ) ), 'Editors get no menu' );
+
+		// The dashboard widget.
+		wp_set_current_user( $other );
+		ob_start();
+		\Pixelated\OriginLock\Admin\DashboardWidget::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Blocked by Cloudflare® (24 hours)', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'Origin Lock is managed by Jane Citizen.', $html );
+		$this->assertStringContainsString( 'page=pxol-activity', $html );
+		$this->assertStringNotContainsString( 'Open Origin Lock', $html );
+
+		wp_set_current_user( $editor );
+		ob_start();
+		\Pixelated\OriginLock\Admin\DashboardWidget::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'is managed by', $html );
+		$this->assertStringNotContainsString( 'Blocked requests, last 14 days', $html );
+	}
+
+	/**
+	 * The activity page's charts: blocks by hour, blocked and challenged by
+	 * day, the split of all requests, and the features that stopped them.
+	 */
+	public function test_activity_charts() {
+		$now   = 1766200000; // A fixed time, so the hours line up.
+		$hour  = $now - $now % HOUR_IN_SECONDS;
+		$snap  = array(
+			'hours' => array(
+				$hour                         => 5,
+				$hour - 10 * HOUR_IN_SECONDS  => 40,
+				$hour - 200 * HOUR_IN_SECONDS => 99,
+			),
+			'since' => $hour - 100 * HOUR_IN_SECONDS,
+		);
+		$chart = \Pixelated\OriginLock\Admin\ActivityCharts::hourly( $snap, $now );
+		$this->assertCount( 168, $chart['columns'] );
+		$this->assertSame( array( 'cloudflare', 'origin' ), array_keys( $chart['series'] ) );
+		$cf = $chart['series']['cloudflare']['values'];
+		$this->assertSame( 5, $cf[ $hour ] );
+		$this->assertSame( 40, $cf[ $hour - 10 * HOUR_IN_SECONDS ] );
+		$this->assertNull( $cf[ $hour - 167 * HOUR_IN_SECONDS ], 'Before the history: unknown' );
+		$this->assertSame( 0, $cf[ $hour - 50 * HOUR_IN_SECONDS ] );
+		$this->assertTrue( $chart['dense'] );
+
+		ob_start();
+		\Pixelated\OriginLock\Admin\ColumnChart::render( $chart + array( 'labelled_by' => 'x' ) );
+		$html = (string) ob_get_clean();
+		$this->assertSame( 168, preg_match_all( '/class="pxol-chart-col[ "]/', $html ) );
+		$this->assertStringContainsString( 'pxol-chart is-dense', $html );
+		$this->assertStringContainsString( '<div class="screen-reader-text"><table>', $html );
+
+		$parts = \Pixelated\OriginLock\Admin\ActivityCharts::traffic_parts(
+			array(
+				'blocked'    => 10,
+				'challenged' => 5,
+				'total'      => 1000,
+			)
+		);
+		$this->assertSame( array( 10, 5, 985 ), array_column( $parts, 'value' ) );
+		ob_start();
+		\Pixelated\OriginLock\Admin\ColumnChart::pie( $parts, 'y' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( '985 (99%)', $html );
+		$this->assertStringContainsString( '10 (1.0%)', $html );
+		$this->assertStringContainsString( 'conic-gradient(#257de0 0% 1%,#8b5cf6 1% 1.5%,#c3c4c7 1.5% 100%)', $html );
+
+		$this->assertStringContainsString( '>25%<', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 4 ) );
+		$this->assertStringContainsString( '&lt;1%', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 400 ) );
+
+		$this->assertSame(
+			array(
+				array(
+					'count'      => 7,
+					'dimensions' => array( 'datetimeHour' => 'a' ),
+				),
+			),
+			Activity::sum_hours(
+				array(
+					array(
+						array(
+							'count'      => 3,
+							'dimensions' => array( 'datetimeHour' => 'a' ),
+						),
+					),
+					array(
+						array(
+							'count'      => 4,
+							'dimensions' => array( 'datetimeHour' => 'a' ),
+						),
+					),
+				)
+			)
+		);
+
+		$events  = array(
+			array( 'source' => 'ratelimit' ) + Activity::event( self::row( '/a' ) ),
+			array( 'source' => 'ratelimit' ) + Activity::event( self::row( '/b' ) ),
+			array( 'source' => 'firewallcustom' ) + Activity::event( self::row( '/c' ) ),
+		);
+		$sources = Activity::summary( $events )['sources'];
+		$this->assertSame( 'A rate limiting rule', $sources[0]['key'] );
+		$this->assertSame( 'One of your custom security rules', $sources[1]['key'] );
 	}
 }

@@ -94,7 +94,7 @@ final class DashboardLinks {
 	/**
 	 * "Create token" link with the name and permissions filled in. Cloudflare's
 	 * token page reads permissionGroupKeys (a JSON list of permission keys and
-	 * read/edit) and name from the URL. Zone Resources are deliberately left
+	 * read/edit) and name from the URL. The zone (Policies) is deliberately left
 	 * for the person to set to this one domain.
 	 *
 	 * The key for Zone > Transform Rules is zone_transform_rules; plain

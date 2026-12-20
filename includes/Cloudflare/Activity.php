@@ -42,6 +42,9 @@ final class Activity {
 		day: httpRequestsAdaptiveGroups(filter: { datetime_geq: $day, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
 		week: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 50) { count dimensions { securityAction } }
 		hours: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "block" }, limit: 200) { count dimensions { datetimeHour } }
+		managed: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "managed_challenge" }, limit: 200) { count dimensions { datetimeHour } }
+		challenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "challenge" }, limit: 200) { count dimensions { datetimeHour } }
+		jschallenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "jschallenge" }, limit: 200) { count dimensions { datetimeHour } }
 		events: firewallEventsAdaptive(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 500, orderBy: [datetime_DESC]) {
 			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval
 		}
@@ -138,17 +141,20 @@ final class Activity {
 		$now      = time();
 		$previous = self::last();
 		$snapshot = array(
-			'zone_id' => $zone_id,
-			'zone'    => (string) Settings::get( 'cf_zone_name' ),
-			'time'    => $now,
-			'fetched' => (int) ( $previous['fetched'] ?? 0 ),
-			'error'   => '',
-			'detail'  => '',
-			'day'     => $previous['day'] ?? null,
-			'week'    => $previous['week'] ?? null,
-			'events'  => $previous['events'] ?? null,
-			'hours'   => $previous['hours'] ?? array(),
-			'since'   => (int) ( $previous['since'] ?? 0 ),
+			'zone_id'         => $zone_id,
+			'zone'            => (string) Settings::get( 'cf_zone_name' ),
+			'time'            => $now,
+			'fetched'         => (int) ( $previous['fetched'] ?? 0 ),
+			'error'           => '',
+			'detail'          => '',
+			'day'             => $previous['day'] ?? null,
+			'week'            => $previous['week'] ?? null,
+			'events'          => $previous['events'] ?? null,
+			'hours'           => $previous['hours'] ?? array(),
+			'since'           => (int) ( $previous['since'] ?? 0 ),
+			// Challenged requests per hour, kept like the blocked ones; counted since an update, so with their own start.
+			'challenge_hours' => $previous['challenge_hours'] ?? array(),
+			'challenge_since' => (int) ( $previous['challenge_since'] ?? 0 ),
 		);
 
 		try {
@@ -166,12 +172,14 @@ final class Activity {
 			$snapshot = array_merge(
 				$snapshot,
 				array(
-					'fetched' => $now,
-					'day'     => self::counts( (array) ( $zone['day'] ?? array() ) ),
-					'week'    => self::counts( (array) ( $zone['week'] ?? array() ) ),
-					'events'  => array_map( array( self::class, 'event' ), array_slice( (array) ( $zone['events'] ?? array() ), 0, self::EVENT_LIMIT ) ),
-					'hours'   => self::merge_hours( (array) $snapshot['hours'], (array) ( $zone['hours'] ?? array() ), $now ),
-					'since'   => $snapshot['since'] ? min( $snapshot['since'], $now - WEEK_IN_SECONDS ) : $now - WEEK_IN_SECONDS,
+					'fetched'         => $now,
+					'day'             => self::counts( (array) ( $zone['day'] ?? array() ) ),
+					'week'            => self::counts( (array) ( $zone['week'] ?? array() ) ),
+					'events'          => array_map( array( self::class, 'event' ), array_slice( (array) ( $zone['events'] ?? array() ), 0, self::EVENT_LIMIT ) ),
+					'hours'           => self::merge_hours( (array) $snapshot['hours'], (array) ( $zone['hours'] ?? array() ), $now ),
+					'since'           => $snapshot['since'] ? min( $snapshot['since'], $now - WEEK_IN_SECONDS ) : $now - WEEK_IN_SECONDS,
+					'challenge_hours' => self::merge_hours( (array) $snapshot['challenge_hours'], self::sum_hours( array( $zone['managed'] ?? array(), $zone['challenge'] ?? array(), $zone['jschallenge'] ?? array() ) ), $now ),
+					'challenge_since' => $snapshot['challenge_since'] ? min( $snapshot['challenge_since'], $now - WEEK_IN_SECONDS ) : $now - WEEK_IN_SECONDS,
 				)
 			);
 		} catch ( OriginLockException $e ) {
@@ -209,6 +217,47 @@ final class Activity {
 		$hours  = array_filter( $hours, static fn( $hour ) => $hour >= $cutoff, ARRAY_FILTER_USE_KEY );
 		ksort( $hours );
 		return $hours;
+	}
+
+	/**
+	 * Several lists of hourly rows added together, hour by hour, as rows.
+	 *
+	 * @param array<int, mixed> $lists httpRequestsAdaptiveGroups row lists.
+	 * @return array<int, array{count: int, dimensions: array{datetimeHour: string}}>
+	 */
+	public static function sum_hours( array $lists ): array {
+		$sums = array();
+		foreach ( $lists as $rows ) {
+			foreach ( (array) $rows as $row ) {
+				$hour = is_array( $row ) ? (string) ( $row['dimensions']['datetimeHour'] ?? '' ) : '';
+				if ( '' !== $hour ) {
+					$sums[ $hour ] = ( $sums[ $hour ] ?? 0 ) + (int) ( $row['count'] ?? 0 );
+				}
+			}
+		}
+		$rows = array();
+		foreach ( $sums as $hour => $count ) {
+			$rows[] = array(
+				'count'      => $count,
+				'dimensions' => array( 'datetimeHour' => $hour ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Requests Cloudflare challenged on each of the last days, like
+	 * daily_blocks(). Unknown (null) before the plugin started counting them.
+	 *
+	 * @param int $days Number of days, ending today.
+	 * @return array<string, int|null>|null Date (Y-m-d) => count, oldest first; null without a snapshot.
+	 */
+	public static function daily_challenges( int $days = self::HISTORY_DAYS ): ?array {
+		$last = self::last();
+		if ( ! $last || empty( $last['since'] ) ) {
+			return null;
+		}
+		return self::by_day( (array) ( $last['challenge_hours'] ?? array() ), (int) ( $last['challenge_since'] ?? 0 ) ? (int) $last['challenge_since'] : PHP_INT_MAX, $days );
 	}
 
 	/**
@@ -329,7 +378,7 @@ final class Activity {
 	 * requests as Cloudflare's sample stands for.
 	 *
 	 * @param array<int, array<string, mixed>> $events Stored events.
-	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, sources: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
 	 */
 	public static function summary( array $events ): array {
 		$stopped = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
@@ -337,6 +386,7 @@ final class Activity {
 		$paths   = array();
 		$rules   = array();
 		$places  = array();
+		$sources = array();
 		$weight  = 0;
 		foreach ( $stopped as $event ) {
 			$w               = (int) $event['weight'];
@@ -347,6 +397,7 @@ final class Activity {
 			self::tally( $paths, (string) $event['path'], $w );
 			self::tally( $rules, $rule, $w );
 			self::tally( $places, (string) $event['country'], $w );
+			self::tally( $sources, BlockExplainer::source_name( (string) $event['source'] ), $w );
 		}
 		return array(
 			'weight'    => $weight,
@@ -355,6 +406,7 @@ final class Activity {
 			'paths'     => self::top( $paths ),
 			'rules'     => self::top( $rules ),
 			'countries' => self::top( $places ),
+			'sources'   => self::top( $sources ),
 			'latest'    => array_slice( $stopped, 0, 25 ),
 			'repeats'   => array_slice( self::repeats( $stopped ), 0, 25 ),
 		);

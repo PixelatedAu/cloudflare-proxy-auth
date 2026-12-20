@@ -142,7 +142,7 @@ $pxol_modes     = array(
 				esc_html( wp_date( 'M j, H:i', strtotime( $pxol_item->created_at . ' UTC' ) ) ),
 				esc_attr( $pxol_item->level ),
 				esc_html( $pxol_item->level ),
-				esc_html( $pxol_item->message )
+				esc_html( \Pixelated\OriginLock\Logger::shown_message( $pxol_item ) )
 			);
 		}
 		echo '</tbody></table>';

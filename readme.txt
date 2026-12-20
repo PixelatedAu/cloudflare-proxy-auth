@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.5
+Stable tag: 0.8.6
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,7 +34,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
 * **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
+* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Zone Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
 
 Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -71,6 +71,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.8.6 =
+* **New:** when Origin Lock is managed by chosen people (Settings > Access), the other administrators can see what was blocked without changing anything. Their dashboard widget shows the blocked requests and the 14-day chart, and says who manages Origin Lock. Their Origin Lock menu opens Cloudflare® activity, read-only: no "Refresh now" and no links into Cloudflare®, with who manages Origin Lock at the top.
+* **New:** Cloudflare® activity has charts: how all requests in the last 7 days split into blocked, challenged and let through; blocked requests per day for 14 days (Cloudflare® and Origin Lock); blocked and challenged per day; and blocked requests per hour for 7 days, where bursts of automated attacks stand out. The tables of what was blocked show each share as a bar, and a new table shows which Cloudflare® features stopped the requests. Challenged requests per day fill in over the days after updating.
+* **Changed:** Origin Lock's own count in the charts and the dashboard widget is now called "Bypassed Cloudflare®*" (it was "Blocked by Origin Lock" or "Origin Lock would have blocked"). A footnote explains it: direct requests to this web server, bypassing the Cloudflare® firewall, and whether Origin Lock blocked them. People who manage Origin Lock get a link to those requests in Origin Lock > Logs. With the .htaccess layer, it says that requests the web server refuses never reach WordPress, so they are not counted.
+* **Changed:** every blocked request is now counted, so the charts stay exact during an attack (before, they counted log entries, which stopped at 30 a minute) and even when logging of blocked requests is off. The log combines the same request repeated within a minute into one entry ("100 times that minute") and allows up to 120 new entries a minute. This costs fewer database queries per blocked request than before. Existing log entries are counted when updating, so the charts keep their history.
+* **Changed:** the token instructions match the current Cloudflare® token form. Permissions are named by the form's sections and rows, such as "Analytics & Logs > Analytics > Read", "Rules & Configuration > Transform Rules > Edit" and "App Security > Zone Security Center Insights > Read", and the domain is chosen under "Policies" (it was "Zone Resources"). Settings > Key and Cloudflare® shows each permission with the section it is under.
 
 = 0.8.5 =
 * **Fix:** the warning "Another rule in .htaccess may cancel the IP restriction" no longer appears when the IP check runs in WordPress (both checks on LiteSpeed with "Use Client IP in Header"). There, .htaccess checks only the secret header, which that rule cannot cancel. A warning already showing clears by itself within an hour.

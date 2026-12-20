@@ -82,7 +82,7 @@ $pxol_pages  = (int) ceil( $pxol_result['total'] / $pxol_filter['per_page'] );
 			<td><span class="pxol-level pxol-level-<?php echo esc_attr( $pxol_item->level ); ?>"><?php echo esc_html( $pxol_item->level ); ?></span></td>
 			<td><?php echo esc_html( $pxol_channels[ $pxol_item->channel ] ?? $pxol_item->channel ); ?></td>
 			<td>
-				<?php echo esc_html( $pxol_item->message ); ?>
+				<?php echo esc_html( Logger::shown_message( $pxol_item ) ); ?>
 				<?php if ( '' !== (string) $pxol_item->context ) : ?>
 					<details><summary><?php esc_html_e( 'Details', 'pixelated-origin-lock' ); ?></summary><pre class="pxol-pre"><?php echo esc_html( (string) wp_json_encode( json_decode( (string) $pxol_item->context ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ); ?></pre></details>
 				<?php endif; ?>

@@ -107,9 +107,10 @@ class TokenPermissionsTest extends TestCase {
 		View::token_permissions_card();
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'id="' . TokenPermissions::ANCHOR . '"', $html );
-		$this->assertStringContainsString( 'Zone &gt; Security Center Insights &gt; Read', $html );
+		$this->assertStringContainsString( 'Zone Security Center Insights: Read</strong><br><span class="description">Under App Security. Optional', $html );
 		$this->assertStringContainsString( 'How to add the missing permissions', $html );
 		$this->assertStringContainsString( 'type &quot;Analytics&quot; in the &quot;Search for permission groups...&quot; field', $html );
+		$this->assertStringContainsString( 'tick &quot;Read&quot; in the &quot;Analytics&quot; row (under Analytics &amp; Logs)', $html );
 		$this->assertStringNotContainsString( 'type &quot;Zone WAF&quot;', $html, 'Only the missing permission' );
 		$this->assertStringContainsString( 'pxol_check_permissions', $html );
 	}

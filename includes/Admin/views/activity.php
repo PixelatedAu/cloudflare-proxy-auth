@@ -9,6 +9,7 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
@@ -16,20 +17,38 @@ use Pixelated\OriginLock\Errors\ErrorCatalog;
 
 defined( 'ABSPATH' ) || exit;
 
-$pxol_ago = static fn( int $time ) => sprintf(
+$pxol_ago   = static fn( int $time ) => sprintf(
 	/* translators: %s: time since, e.g. "5 mins" */
 	__( '%s ago', 'pixelated-origin-lock' ),
 	human_time_diff( $time )
 );
-$pxol_pct = static function ( int $part, int $whole ): string {
-	if ( $whole < 1 || $part < 1 ) {
-		return '0%';
-	}
-	$share = 100 * $part / $whole;
-	return $share < 1 ? '<1%' : number_format_i18n( $share ) . '%';
+$pxol_share = static fn( int $part, int $whole ): string => ColumnChart::share_bar( $part, $whole );
+// Administrators who do not manage the plugin: read-only, no links into Cloudflare.
+$pxol_manager = Access::current_user_can();
+$pxol_chart   = static function ( bool $wide = true ): void {
+	echo '<div class="pxol-card pxol-chart-card' . ( $wide ? ' pxol-wide' : '' ) . '"><h2 id="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+	BlocksChart::render( null, 'pxol-chart-title' );
+	echo '</div>';
 };
 ?>
 <h1><?php esc_html_e( 'Cloudflare® activity', 'pixelated-origin-lock' ); ?></h1>
+
+<?php if ( ! $pxol_manager ) : ?>
+	<div class="notice notice-info inline pxol-managed-by"><p>
+		<?php
+		/* translators: %s: who manages the plugin, e.g. "Jane Citizen and Editor (role)" */
+		echo esc_html( sprintf( __( 'Origin Lock is managed by %s. You can see what was blocked here; ask them about changes to the protection or the Cloudflare® settings.', 'pixelated-origin-lock' ), Access::managers_label() ) );
+		?>
+	</p></div>
+<?php endif; ?>
+
+<?php if ( ! Activity::available() && ! $pxol_manager ) : ?>
+	<div class="pxol-card"><p><?php esc_html_e( 'Cloudflare® activity is not available, because Origin Lock is not connected to Cloudflare®.', 'pixelated-origin-lock' ); ?></p></div>
+	<?php $pxol_chart(); ?>
+	<?php
+	return;
+endif;
+?>
 
 <?php if ( ! Activity::available() ) : ?>
 	<div class="pxol-card">
@@ -59,6 +78,11 @@ $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET
 
 <?php
 if ( 'no_permission' === $pxol_error ) {
+	if ( ! $pxol_manager ) {
+		echo '<div class="pxol-card"><p>' . esc_html__( 'Cloudflare® activity is not available, because the Cloudflare® connection is not allowed to read it.', 'pixelated-origin-lock' ) . '</p></div>';
+		$pxol_chart();
+		return;
+	}
 	View::error_entry( ErrorCatalog::get( 'cf_analytics_permission', array( 'detail' => (string) $pxol_snapshot['detail'] ) ) );
 	echo '<p>';
 	View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) );
@@ -78,7 +102,7 @@ if ( '' !== $pxol_error ) {
 ?>
 
 <?php if ( $pxol_day && $pxol_week ) : ?>
-<div class="pxol-stats">
+<div class="pxol-stats pxol-thirds">
 	<div class="pxol-card pxol-stat">
 		<span><?php esc_html_e( 'Blocked, last 24 hours', 'pixelated-origin-lock' ); ?></span>
 		<strong><?php echo esc_html( number_format_i18n( (int) $pxol_day['blocked'] ) ); ?></strong>
@@ -95,6 +119,25 @@ if ( '' !== $pxol_error ) {
 	</div>
 </div>
 <?php endif; ?>
+
+<div class="pxol-thirds pxol-chart-row">
+	<?php if ( $pxol_week && (int) $pxol_week['total'] > 0 ) : ?>
+	<div class="pxol-card">
+		<h2 id="pxol-traffic-title"><?php esc_html_e( 'All requests, last 7 days', 'pixelated-origin-lock' ); ?></h2>
+		<?php ColumnChart::pie( ActivityCharts::traffic_parts( $pxol_week ), 'pxol-traffic-title' ); ?>
+	</div>
+	<?php endif; ?>
+	<?php $pxol_chart( false ); ?>
+	<?php
+	$pxol_daily = ActivityCharts::daily_actions();
+	if ( $pxol_daily ) {
+		echo '<div class="pxol-card pxol-chart-card"><h2 id="pxol-daily-title">' . esc_html__( 'Blocked and challenged by Cloudflare®, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+		ColumnChart::render( $pxol_daily + array( 'labelled_by' => 'pxol-daily-title' ) );
+		echo '<p class="description">' . esc_html__( 'A challenge asks the visitor\'s browser to prove it is not a bot; people usually pass without noticing.', 'pixelated-origin-lock' ) . '</p>';
+		echo '</div>';
+	}
+	?>
+</div>
 
 <div class="pxol-card pxol-wide" id="pxol-ray">
 	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
@@ -126,6 +169,15 @@ if ( '' !== $pxol_error ) {
 </dialog>
 
 <?php
+echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-hourly-title">' . esc_html__( 'Blocked requests by hour, last 7 days', 'pixelated-origin-lock' ) . '</h2>';
+echo '<p class="description">' . esc_html__( 'Bursts show automated attacks; hover over an hour for its numbers.', 'pixelated-origin-lock' ) . '</p>';
+if ( ColumnChart::render( ActivityCharts::hourly( $pxol_snapshot ) + array( 'labelled_by' => 'pxol-hourly-title' ) ) ) {
+	echo BlocksChart::footnote(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in footnote().
+}
+echo '</div>';
+?>
+
+<?php
 if ( null === $pxol_events ) {
 	return;
 }
@@ -153,7 +205,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 				?>
 				<tr>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['label'] ); ?></td>
-					<td><?php echo esc_html( $pxol_pct( $pxol_weight, $pxol_total ) ); ?></td>
+					<td><?php echo $pxol_share( $pxol_weight, $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['meaning'] ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -163,6 +215,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 		<div class="pxol-grid pxol-top-lists">
 			<?php
 			$pxol_lists = array(
+				'sources'   => array( __( 'Which Cloudflare® features stopped them', 'pixelated-origin-lock' ), __( 'Feature', 'pixelated-origin-lock' ) ),
 				'paths'     => array( __( 'Top addresses', 'pixelated-origin-lock' ), __( 'Address', 'pixelated-origin-lock' ) ),
 				'rules'     => array( __( 'Top rules', 'pixelated-origin-lock' ), __( 'Rule or feature', 'pixelated-origin-lock' ) ),
 				'countries' => array( __( 'Top countries', 'pixelated-origin-lock' ), __( 'Country', 'pixelated-origin-lock' ) ),
@@ -187,7 +240,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 								}
 								?>
 								</td>
-								<td><?php echo esc_html( $pxol_pct( $pxol_row['weight'], $pxol_total ) ); ?></td>
+								<td><?php echo $pxol_share( $pxol_row['weight'], $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 							</tr>
 						<?php endforeach; ?>
 						</tbody>
@@ -253,8 +306,10 @@ $pxol_kinds   = BlockExplainer::kinds();
 		echo esc_html( $pxol_note . ' ' . sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) ) );
 		?>
 	</p>
+	<?php if ( $pxol_manager ) : ?>
 	<div class="pxol-action-row">
 		<?php View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) ); ?>
 		<?php echo DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Security Events in Cloudflare®', 'pixelated-origin-lock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html(). ?>
 	</div>
+	<?php endif; ?>
 </div>

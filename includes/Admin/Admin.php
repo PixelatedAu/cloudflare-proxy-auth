@@ -69,6 +69,21 @@ final class Admin {
 	 * Admin menu.
 	 */
 	public static function menu(): void {
+		if ( ! Access::current_user_can() ) {
+			if ( Access::viewer() ) {
+				// Other administrators: Cloudflare activity, read-only, as the only item.
+				add_menu_page(
+					__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ),
+					__( 'Origin Lock', 'pixelated-origin-lock' ),
+					'manage_options',
+					self::PAGE_ACTIVITY,
+					array( self::class, 'render_activity' ),
+					self::menu_icon(),
+					81
+				);
+			}
+			return;
+		}
 		add_menu_page(
 			__( 'Origin Lock', 'pixelated-origin-lock' ),
 			__( 'Origin Lock', 'pixelated-origin-lock' ),
@@ -213,6 +228,7 @@ final class Admin {
 		}
 		$base = plugin_dir_url( PLUGIN_FILE );
 		wp_enqueue_style( 'pxol-admin', $base . 'assets/css/admin.css', array(), VERSION );
+		wp_add_inline_style( 'pxol-admin', BlocksChart::styles() );
 		wp_enqueue_script( 'pxol-admin', $base . 'assets/js/admin.js', array(), VERSION, true );
 		wp_localize_script(
 			'pxol-admin',
@@ -328,7 +344,7 @@ final class Admin {
 	 * @param string $view View name.
 	 */
 	private static function render( string $view ): void {
-		if ( ! Access::current_user_can() ) {
+		if ( ! Access::current_user_can() && ! ( 'activity' === $view && Access::viewer() ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage Origin Lock.', 'pixelated-origin-lock' ), 403 );
 		}
 		echo '<div class="wrap pxol-wrap">';

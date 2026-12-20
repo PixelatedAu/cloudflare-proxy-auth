@@ -199,7 +199,7 @@ final class ErrorCatalog {
 				'title'       => __( 'Cloudflare® refused the token from this server\'s IP address', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The API token has an IP address restriction, and this server\'s outgoing address ({ip}) is not on the allowed list.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Edit the token in Cloudflare® (My Profile, then API Tokens) and add {ip} under "Client IP Address Filtering".', 'pixelated-origin-lock' ),
+					__( 'Edit the token in Cloudflare® (My Profile, then API Tokens) and add {ip} under "Client IP address filtering".', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_permission_denied'         => array(
@@ -209,8 +209,8 @@ final class ErrorCatalog {
 				'explanation' => __( 'Cloudflare® accepted the token but refused this action ({action}). The token is missing a permission or is not allowed to manage this domain.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Edit the token in Cloudflare® (My Profile, then API Tokens).', 'pixelated-origin-lock' ),
-					__( 'Under Permissions, make sure it has: Zone > Transform Rules > Edit, and Zone > Zone > Read.', 'pixelated-origin-lock' ),
-					__( 'Under Zone Resources, make sure it includes the domain {zone}.', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, make sure it has: Rules & Configuration > Transform Rules > Edit, and DNS & Zones > Zone > Read.', 'pixelated-origin-lock' ),
+					__( 'Under Policies, make sure the policy includes the domain {zone} ("Include", "Specific zone").', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_zone_not_found'            => array(
@@ -218,7 +218,7 @@ final class ErrorCatalog {
 				'title'       => __( 'This domain was not found in your Cloudflare® account', 'pixelated-origin-lock' ),
 				'explanation' => __( 'The token works, but none of the domains it can see match {host} (looked up: {tried}). Domains the token can see: {visible}.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'If this site\'s domain is not in that list, edit the token in Cloudflare® and add it under Zone Resources (Include > Specific zone > your domain).', 'pixelated-origin-lock' ),
+					__( 'If this site\'s domain is not in that list, edit the token in Cloudflare® and add it to the policy under Policies ("Add more", then "Include", "Specific zone" and your domain).', 'pixelated-origin-lock' ),
 					__( 'Check that the domain is added to this Cloudflare® account and its nameservers point to Cloudflare®.', 'pixelated-origin-lock' ),
 				),
 			),
@@ -226,11 +226,11 @@ final class ErrorCatalog {
 				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
 				'severity'    => 'error',
 				'title'       => __( 'The token works, but cannot see any domains', 'pixelated-origin-lock' ),
-				'explanation' => __( 'Cloudflare® accepted the token, but it returned no domains at all (looked up: {tried}). This almost always means the token is missing the "Zone > Zone > Read" permission, or its Zone Resources do not include this domain.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare® accepted the token, but it returned no domains at all (looked up: {tried}). This almost always means the token is missing the "DNS & Zones > Zone > Read" permission, or its policy does not include this domain.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'Edit the token in Cloudflare® (API Tokens > the token > Edit).', 'pixelated-origin-lock' ),
-					__( 'Under Permissions, make sure it has Zone > Zone > Read and Zone > Transform Rules > Edit (Zone > Zone Settings > Read is optional).', 'pixelated-origin-lock' ),
-					__( 'Under Zone Resources, choose Include > Specific zone > this domain, then save. The token value does not change, so try again here.', 'pixelated-origin-lock' ),
+					__( 'Under Permissions, make sure it has DNS & Zones > Zone > Read and Rules & Configuration > Transform Rules > Edit (DNS & Zones > Zone Settings > Read is optional).', 'pixelated-origin-lock' ),
+					__( 'Under Policies, choose "Include", "Specific zone" and this domain, then save. The token value does not change, so try again here.', 'pixelated-origin-lock' ),
 				),
 			),
 			'cf_rate_limited'              => array(
@@ -253,9 +253,9 @@ final class ErrorCatalog {
 				'link'        => 'permissions',
 				'severity'    => 'warning',
 				'title'       => __( 'The API token cannot read the Cloudflare® analytics', 'pixelated-origin-lock' ),
-				'explanation' => __( 'Blocking is not affected. To show what Cloudflare® blocked and to look up Ray ID™ values, the token needs the optional Zone > Analytics > Read permission, which only lets it read.', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Blocking is not affected. To show what Cloudflare® blocked and to look up Ray ID™ values, the token needs the optional Analytics & Logs > Analytics > Read permission, which only lets it read.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Add the Zone > Analytics > Read permission to the token. The link below shows how, step by step.', 'pixelated-origin-lock' ),
+					__( 'Add the Analytics & Logs > Analytics > Read permission to the token. The link below shows how, step by step.', 'pixelated-origin-lock' ),
 				),
 			),
 			'ray_id_invalid'               => array(

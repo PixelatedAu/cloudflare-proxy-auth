@@ -183,7 +183,7 @@ class SecurityChecksTest extends TestCase {
 		$this->assertSame( SecurityChecks::OPTIONAL, $statuses['wp-login-rule'] );
 		$this->assertSame( 0, self::looks() );
 		$insights = array_values( array_filter( $checks, static fn( $c ) => 'not-checked-insights' === $c['id'] ) )[0];
-		$this->assertStringContainsString( 'Zone > Security Center Insights > Read', $insights['meaning'] );
+		$this->assertStringContainsString( 'App Security > Zone Security Center Insights > Read', $insights['meaning'] );
 	}
 
 	/**

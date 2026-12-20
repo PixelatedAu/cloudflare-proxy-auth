@@ -208,6 +208,16 @@ final class Access {
 	}
 
 	/**
+	 * Whether the current user is an administrator who may not manage the
+	 * plugin (access is restricted to others). They can see what was
+	 * blocked (the dashboard widget and Cloudflare activity, read-only) and
+	 * who manages the plugin, but change nothing.
+	 */
+	public static function viewer(): bool {
+		return ! self::current_user_can() && current_user_can( 'manage_options' );
+	}
+
+	/**
 	 * Whether the current user may manage the plugin.
 	 */
 	public static function current_user_can(): bool {

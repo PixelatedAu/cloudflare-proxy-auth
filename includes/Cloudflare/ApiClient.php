@@ -274,7 +274,7 @@ final class ApiClient {
 		if ( $rules['ok'] || 404 === $rules['status'] ) {
 			$add( $l_rules, 'pass', __( 'The token can read this domain\'s Transform Rules. (Permission to change them is confirmed when the rule is created.)', 'pixelated-origin-lock' ) );
 		} elseif ( 403 === $rules['status'] ) {
-			$add( $l_rules, 'fail', __( 'The token is not allowed to use Transform Rules on this domain. Add the permission Zone > Transform Rules > Edit to the token.', 'pixelated-origin-lock' ), $rules['detail'] );
+			$add( $l_rules, 'fail', __( 'The token is not allowed to use Transform Rules on this domain. Add the permission Rules & Configuration > Transform Rules > Edit to the token.', 'pixelated-origin-lock' ), $rules['detail'] );
 		} else {
 			/* translators: %d: HTTP status */
 			$add( $l_rules, 'fail', sprintf( __( 'Cloudflare® answered with HTTP %d.', 'pixelated-origin-lock' ), $rules['status'] ), $rules['detail'] );
@@ -286,7 +286,7 @@ final class ApiClient {
 			/* translators: %s: SSL/TLS mode */
 			$add( $l_ssl, 'pass', sprintf( __( 'Yes. The Cloudflare® SSL/TLS mode for this domain is %s.', 'pixelated-origin-lock' ), SslMode::label( $ssl['value'] ) ) );
 		} elseif ( 'no_permission' === $ssl['error'] ) {
-			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: Token permissions (Settings > Key and Cloudflare®) shows how to add Zone > Zone Settings > Read, so the plugin can check that Cloudflare® verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
+			$add( $l_ssl, 'warn', __( 'Not allowed. This is optional: Token permissions (Settings > Key and Cloudflare®) shows how to add DNS & Zones > Zone Settings > Read, so the plugin can check that Cloudflare® verifies this server\'s certificate ("Full (strict)").', 'pixelated-origin-lock' ), $ssl['detail'] );
 		} else {
 			$add( $l_ssl, 'warn', __( 'Cloudflare® did not return the SSL/TLS mode. This is optional and does not affect blocking.', 'pixelated-origin-lock' ), $ssl['detail'] );
 		}
