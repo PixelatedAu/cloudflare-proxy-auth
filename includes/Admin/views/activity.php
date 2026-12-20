@@ -251,86 +251,12 @@ $pxol_kinds   = BlockExplainer::kinds();
 		</div>
 
 		<?php
-		// "Latest", 25 rows a page (?latest=N, read-only, so no nonce).
-		$pxol_rows   = $pxol_summary['repeats'];
-		$pxol_pages  = max( 1, (int) ceil( count( $pxol_rows ) / Activity::LATEST_PER_PAGE ) );
-		$pxol_page   = min( $pxol_pages, max( 1, absint( wp_unslash( $_GET['latest'] ?? 1 ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Page number for display; absint().
-		$pxol_rows   = array_slice( $pxol_rows, ( $pxol_page - 1 ) * Activity::LATEST_PER_PAGE, Activity::LATEST_PER_PAGE );
-		$pxol_paging = static function () use ( $pxol_page, $pxol_pages, $pxol_summary ): void {
-			if ( $pxol_pages < 2 ) {
-				return;
-			}
-			$first = ( $pxol_page - 1 ) * Activity::LATEST_PER_PAGE + 1;
-			echo '<div class="tablenav pxol-latest-nav"><div class="tablenav-pages">';
-			echo '<span class="displaying-num">' . esc_html(
-				sprintf(
-					/* translators: 1: first row, 2: last row, 3: number of rows */
-					__( '%1$s–%2$s of %3$s', 'pixelated-origin-lock' ),
-					number_format_i18n( $first ),
-					number_format_i18n( min( $first + Activity::LATEST_PER_PAGE - 1, count( $pxol_summary['repeats'] ) ) ),
-					number_format_i18n( count( $pxol_summary['repeats'] ) )
-				)
-			) . '</span> ';
-			echo wp_kses_post(
-				(string) paginate_links(
-					array(
-						'base'      => Admin::url( Admin::PAGE_ACTIVITY, array( 'latest' => '%#%' ) ) . '#pxol-latest',
-						'format'    => '',
-						'current'   => $pxol_page,
-						'total'     => $pxol_pages,
-						'prev_text' => __( '‹ Newer', 'pixelated-origin-lock' ),
-						'next_text' => __( 'Older ›', 'pixelated-origin-lock' ),
-					)
-				)
-			);
-			echo '</div></div>';
-		};
-	?>
-		<h3 id="pxol-latest"><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
-		<p class="description"><?php esc_html_e( 'Choose a Ray ID™ to see what blocked it. Use the arrows in the window to step through the others. Repeats of the same request, blocked the same way within a few minutes, share a row.', 'pixelated-origin-lock' ); ?></p>
-		<table class="widefat striped pxol-latest">
-			<thead><tr>
-				<th><?php esc_html_e( 'When', 'pixelated-origin-lock' ); ?></th>
-				<th><?php esc_html_e( 'Request', 'pixelated-origin-lock' ); ?></th>
-				<th><?php esc_html_e( 'What and why', 'pixelated-origin-lock' ); ?></th>
-				<th><?php esc_html_e( 'Ray ID™', 'pixelated-origin-lock' ); ?></th>
-			</tr></thead>
-			<tbody>
-			<?php foreach ( $pxol_rows as $pxol_event ) : ?>
-				<?php $pxol_count = (int) $pxol_event['count']; ?>
-				<tr>
-					<td class="pxol-nowrap">
-						<?php echo esc_html( $pxol_ago( (int) $pxol_event['time'] ) ); ?>
-						<?php if ( $pxol_count > 1 ) : ?>
-							<br><span class="pxol-badge pxol-badge-off pxol-repeat">
-							<?php
-							echo esc_html(
-								(int) $pxol_event['time'] - (int) $pxol_event['first'] < MINUTE_IN_SECONDS
-									/* translators: %s: number of requests */
-									? sprintf( _n( '%s time in a row', '%s times in a row', $pxol_count, 'pixelated-origin-lock' ), number_format_i18n( $pxol_count ) )
-									/* translators: 1: number of requests, 2: time span, e.g. "3 mins" */
-									: sprintf( _n( '%1$s time in %2$s', '%1$s times in %2$s', $pxol_count, 'pixelated-origin-lock' ), number_format_i18n( $pxol_count ), human_time_diff( (int) $pxol_event['first'], (int) $pxol_event['time'] ) )
-							);
-							?>
-							</span>
-						<?php endif; ?>
-					</td>
-					<td><code><?php echo esc_html( trim( $pxol_event['method'] . ' ' . $pxol_event['path'] ) ); ?></code></td>
-					<td>
-						<?php echo esc_html( BlockExplainer::action_text( (string) $pxol_event['action'] ) . ': ' . ( '' !== $pxol_event['rule'] ? $pxol_event['rule'] : BlockExplainer::source_name( (string) $pxol_event['source'] ) ) ); ?>
-					</td>
-					<td class="pxol-nowrap">
-						<a class="pxol-ray-link" data-pxol-ray="<?php echo esc_attr( $pxol_event['ray'] ); ?>" data-pxol-rays="<?php echo esc_attr( implode( ' ', $pxol_event['rays'] ) ); ?>" href="<?php echo esc_url( Admin::url( Admin::PAGE_ACTIVITY, array( 'ray' => $pxol_event['ray'] ) ) . '#pxol-ray' ); ?>"><code><?php echo esc_html( $pxol_event['ray'] ); ?></code></a>
-						<?php if ( $pxol_count > 1 ) : ?>
-							<?php /* translators: %d: number of other Ray IDs */ ?>
-							<br><span class="pxol-small"><?php echo esc_html( sprintf( _n( 'and %d more', 'and %d more', $pxol_count - 1, 'pixelated-origin-lock' ), $pxol_count - 1 ) ); ?></span>
-						<?php endif; ?>
-					</td>
-				</tr>
-			<?php endforeach; ?>
-			</tbody>
-		</table>
-		<?php $pxol_paging(); ?>
+		LatestTable::render(
+			$pxol_summary['repeats'],
+			absint( wp_unslash( $_GET['latest'] ?? 1 ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Page number for display; absint().
+			$pxol_ago
+		);
+		?>
 	<?php endif; ?>
 
 	<p class="description">

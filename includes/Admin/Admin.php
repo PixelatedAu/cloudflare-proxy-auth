@@ -245,6 +245,12 @@ final class Admin {
 				/* translators: 1: position, 2: number of blocks, e.g. "3 of 25" */
 				'rayPosition'   => __( '%1$s of %2$s', 'pixelated-origin-lock' ),
 				'rayFailed'     => __( 'Cloudflare® could not be asked just now. Check your connection and try again.', 'pixelated-origin-lock' ),
+				/* translators: 1: first row, 2: last row, 3: number of rows */
+				'latestCount'   => __( '%1$s–%2$s of %3$s', 'pixelated-origin-lock' ),
+				/* translators: %s: number of rows that match the filters */
+				'latestNone'    => __( 'None of %s match these filters.', 'pixelated-origin-lock' ),
+				'first'         => __( 'First', 'pixelated-origin-lock' ),
+				'last'          => __( 'Last', 'pixelated-origin-lock' ),
 			)
 		);
 	}

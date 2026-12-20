@@ -302,6 +302,11 @@
 			rayList = [];
 			rayIndex = 0;
 			document.querySelectorAll( '.pxol-ray-link' ).forEach( function ( el ) {
+				// Only rows that match the Latest filters, in their shown order.
+				var row = el.closest( 'tr[data-time]' );
+				if ( row && ! row.classList.contains( 'is-match' ) ) {
+					return;
+				}
 				if ( el === link ) {
 					rayIndex = rayList.length;
 				}
@@ -339,19 +344,43 @@
 	}
 
 	// Scrolling tables (Admin\ScrollTable): show the expand buttons, size the
-	// box to its header row, and expand to the window's height (full screen on
-	// small screens, where Escape closes it).
-	var small = window.matchMedia( '(max-width: 782px)' );
+	// box to its header row, and expand a table to fill the window. Expanding
+	// moves the section into a modal <dialog> (the rest of the page is inert,
+	// Escape closes it) and puts it back where it was on closing.
+	var tableDialog = null;
 	var setExpanded = function ( button, expanded ) {
 		var section = document.getElementById( button.getAttribute( 'aria-controls' ) );
-		var label = button.getAttribute( expanded ? 'data-pxol-collapse' : 'data-pxol-expand' );
-		section.classList.toggle( 'is-expanded', expanded );
 		button.setAttribute( 'aria-expanded', expanded ? 'true' : 'false' );
-		button.querySelector( '.screen-reader-text' ).textContent = label;
+		button.querySelector( '.screen-reader-text' ).textContent = button.getAttribute( expanded ? 'data-pxol-collapse' : 'data-pxol-expand' );
 		button.querySelector( '.dashicons' ).className = 'dashicons ' + ( expanded ? 'dashicons-editor-contract' : 'dashicons-editor-expand' );
-		document.body.classList.toggle( 'pxol-table-full', expanded && small.matches );
-		if ( expanded && ! small.matches ) {
-			section.scrollIntoView( { block: 'start', behavior: 'smooth' } );
+		section.classList.toggle( 'is-expanded', expanded );
+		document.body.classList.toggle( 'pxol-table-full', expanded );
+		if ( expanded ) {
+			var placeholder = document.createElement( 'div' );
+			placeholder.className = 'pxol-scroll-placeholder';
+			section.parentNode.insertBefore( placeholder, section );
+			tableDialog = document.createElement( 'dialog' );
+			tableDialog.className = 'pxol-table-dialog';
+			tableDialog.setAttribute( 'aria-labelledby', section.querySelector( '.pxol-scroll-head [id]' ).id );
+			tableDialog.appendChild( section );
+			document.body.appendChild( tableDialog );
+			tableDialog.addEventListener( 'close', function () {
+				if ( 'true' === button.getAttribute( 'aria-expanded' ) ) {
+					setExpanded( button, false );
+				}
+			} );
+			tableDialog.showModal();
+			button.focus();
+		} else if ( tableDialog ) {
+			var dialog = tableDialog;
+			var back = document.querySelector( '.pxol-scroll-placeholder' );
+			tableDialog = null;
+			back.parentNode.replaceChild( section, back );
+			if ( dialog.open ) {
+				dialog.close();
+			}
+			dialog.remove();
+			button.focus();
 		}
 	};
 	document.querySelectorAll( '.pxol-scroll' ).forEach( function ( box ) {
@@ -361,18 +390,189 @@
 		}
 	} );
 	document.querySelectorAll( '.pxol-expand' ).forEach( function ( button ) {
+		if ( ! window.HTMLDialogElement ) {
+			return;
+		}
 		button.hidden = false;
 		button.addEventListener( 'click', function () {
 			setExpanded( button, 'true' !== button.getAttribute( 'aria-expanded' ) );
 		} );
 	} );
-	document.addEventListener( 'keydown', function ( event ) {
-		if ( 'Escape' !== event.key || ! small.matches ) {
-			return;
-		}
-		document.querySelectorAll( '.pxol-expand[aria-expanded="true"]' ).forEach( function ( button ) {
-			setExpanded( button, false );
-			button.focus();
+
+	// "Latest" on Cloudflare activity (Admin\LatestTable): sort, filter and
+	// page the rows in place. Every row is in the page; without JavaScript the
+	// page links reload with ?latest=N instead.
+	var latest = document.querySelector( '.pxol-latest' );
+	if ( latest ) {
+		var latestBody = latest.tBodies[ 0 ];
+		var latestRows = Array.prototype.slice.call( latestBody.querySelectorAll( 'tr[data-time]' ) );
+		var latestNone = latestBody.querySelector( '.pxol-latest-none' );
+		var latestTools = document.querySelector( '.pxol-latest-tools' );
+		var latestPager = document.querySelector( '.pxol-pager' );
+		var latestCount = document.querySelector( '.pxol-latest-count' );
+		var latestBox = document.querySelector( '.pxol-latest-box' );
+		var perPage = parseInt( latest.getAttribute( 'data-pxol-per-page' ), 10 ) || 25;
+		var sortKey = 'time';
+		var sortDir = -1;
+		var latestPage = 1;
+		var format = function ( text, values ) {
+			values.forEach( function ( value, i ) {
+				text = text.replace( '%' + ( i + 1 ) + '$s', value ).replace( '%s', value );
+			} );
+			return text;
+		};
+		// The same page numbers as LatestTable::pages(): 1 2 … 7 8 9 … 15 16.
+		var pageList = function ( current, total ) {
+			var show = [ 1, 2, current - 1, current, current + 1, total - 1, total ].filter( function ( n, i, all ) {
+				return n >= 1 && n <= total && all.indexOf( n ) === i;
+			} ).sort( function ( a, b ) {
+				return a - b;
+			} );
+			var out = [];
+			show.forEach( function ( n, i ) {
+				if ( i > 0 && n > show[ i - 1 ] + 1 ) {
+					out.push( null );
+				}
+				out.push( n );
+			} );
+			return out;
+		};
+		var matches = function ( row ) {
+			var since = latestTools.querySelector( '[data-pxol-filter="time"]' ).value;
+			var request = latestTools.querySelector( '[data-pxol-filter="request"]' ).value.trim().toLowerCase();
+			var what = latestTools.querySelector( '[data-pxol-filter="what"]' ).value;
+			if ( since && parseInt( row.getAttribute( 'data-time' ), 10 ) < Date.now() / 1000 - parseInt( since, 10 ) ) {
+				return false;
+			}
+			if ( request && -1 === row.getAttribute( 'data-request' ).toLowerCase().indexOf( request ) ) {
+				return false;
+			}
+			return ! what || row.getAttribute( 'data-what' ) === what;
+		};
+		var pageButton = function ( label, page, current ) {
+			var button = document.createElement( 'button' );
+			button.type = 'button';
+			button.className = 'button' + ( current ? ' button-primary' : '' );
+			button.textContent = label;
+			button.setAttribute( 'data-pxol-page', page );
+			if ( current ) {
+				button.setAttribute( 'aria-current', 'page' );
+			}
+			return button;
+		};
+		var drawLatest = function ( focusPage ) {
+			var list = latestRows.filter( matches );
+			list.sort( function ( a, b ) {
+				var x = a.getAttribute( 'data-' + sortKey );
+				var y = b.getAttribute( 'data-' + sortKey );
+				if ( 'time' === sortKey ) {
+					return sortDir * ( parseInt( x, 10 ) - parseInt( y, 10 ) );
+				}
+				return sortDir * x.localeCompare( y, undefined, { numeric: true, sensitivity: 'base' } ) || parseInt( b.getAttribute( 'data-time' ), 10 ) - parseInt( a.getAttribute( 'data-time' ), 10 );
+			} );
+			var pages = Math.max( 1, Math.ceil( list.length / perPage ) );
+			latestPage = Math.min( Math.max( 1, latestPage ), pages );
+			latestRows.forEach( function ( row ) {
+				row.hidden = true;
+				row.classList.remove( 'is-match' );
+			} );
+			list.forEach( function ( row, i ) {
+				latestBody.insertBefore( row, latestNone );
+				row.classList.add( 'is-match' );
+				if ( Math.floor( i / perPage ) + 1 === latestPage ) {
+					row.hidden = false;
+					row.classList.toggle( 'alternate', 0 === i % 2 );
+				}
+			} );
+			latestNone.hidden = list.length > 0;
+			latestCount.textContent = list.length
+				? format( strings.latestCount || '%1$s–%2$s of %3$s', [ ( latestPage - 1 ) * perPage + 1, Math.min( latestPage * perPage, list.length ), list.length ] )
+				: format( strings.latestNone || '%s', [ latestRows.length ] );
+			latestPager.innerHTML = '';
+			latestPager.hidden = pages < 2;
+			var first = pageButton( strings.first || 'First', 1, false );
+			first.disabled = 1 === latestPage;
+			latestPager.appendChild( first );
+			pageList( latestPage, pages ).forEach( function ( n ) {
+				if ( null === n ) {
+					var gap = document.createElement( 'span' );
+					gap.className = 'pxol-page-gap';
+					gap.setAttribute( 'aria-hidden', 'true' );
+					gap.textContent = '…';
+					latestPager.appendChild( gap );
+				} else {
+					latestPager.appendChild( pageButton( String( n ), n, n === latestPage ) );
+				}
+			} );
+			var last = pageButton( strings.last || 'Last', pages, false );
+			last.disabled = pages === latestPage;
+			latestPager.appendChild( last );
+			latest.querySelectorAll( 'th[data-pxol-sort]' ).forEach( function ( th ) {
+				var on = th.getAttribute( 'data-pxol-sort' ) === sortKey;
+				th.setAttribute( 'aria-sort', on ? ( sortDir > 0 ? 'ascending' : 'descending' ) : 'none' );
+				th.querySelector( '.dashicons' ).className = 'dashicons ' + ( on ? ( sortDir > 0 ? 'dashicons-arrow-up' : 'dashicons-arrow-down' ) : 'dashicons-sort' );
+			} );
+			if ( focusPage ) {
+				var again = latestPager.querySelector( '[aria-current="page"]' );
+				if ( again ) {
+					again.focus();
+				}
+			}
+		};
+
+		// Start on the page the server showed.
+		latestRows.some( function ( row, i ) {
+			if ( ! row.hidden ) {
+				latestPage = Math.floor( i / perPage ) + 1;
+				return true;
+			}
+			return false;
 		} );
-	} );
+		latestTools.hidden = false;
+		latest.querySelectorAll( 'th[data-pxol-sort]' ).forEach( function ( th ) {
+			var button = document.createElement( 'button' );
+			button.type = 'button';
+			button.className = 'pxol-sort';
+			button.textContent = th.textContent;
+			var icon = document.createElement( 'span' );
+			icon.className = 'dashicons dashicons-sort';
+			icon.setAttribute( 'aria-hidden', 'true' );
+			button.appendChild( icon );
+			th.textContent = '';
+			th.appendChild( button );
+			button.addEventListener( 'click', function () {
+				var key = th.getAttribute( 'data-pxol-sort' );
+				sortDir = key === sortKey ? -sortDir : ( 'time' === key ? -1 : 1 );
+				sortKey = key;
+				latestPage = 1;
+				drawLatest( false );
+			} );
+		} );
+		latestTools.addEventListener( 'input', function () {
+			latestPage = 1;
+			drawLatest( false );
+		} );
+		latestTools.querySelector( '.pxol-latest-clear' ).addEventListener( 'click', function () {
+			latestTools.querySelectorAll( 'select, input' ).forEach( function ( field ) {
+				field.value = '';
+			} );
+			latestPage = 1;
+			drawLatest( false );
+		} );
+		latestPager.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest( '[data-pxol-page]' );
+			if ( ! button || button.disabled ) {
+				return;
+			}
+			latestPage = parseInt( button.getAttribute( 'data-pxol-page' ), 10 );
+			drawLatest( true );
+			latestBox.scrollTop = 0;
+			if ( window.history.replaceState ) {
+				var url = new URL( window.location.href );
+				url.searchParams.set( 'latest', latestPage );
+				window.history.replaceState( null, '', url );
+			}
+		} );
+		drawLatest( false );
+	}
 }() );
