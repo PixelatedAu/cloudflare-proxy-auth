@@ -50,6 +50,23 @@ final class Access {
 	}
 
 	/**
+	 * Roles that can see Origin Lock without any access setting: those with
+	 * WordPress's manage_options capability (Administrator, and any custom
+	 * role given it). Only these are offered on Settings > Access.
+	 *
+	 * @return array<string, string> Role => name.
+	 */
+	public static function admin_roles(): array {
+		$out = array();
+		foreach ( wp_roles()->role_objects as $role => $object ) {
+			if ( $object->has_cap( 'manage_options' ) ) {
+				$out[ $role ] = wp_roles()->role_names[ $role ] ?? $role;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Whether access is limited to chosen users or roles (that still match
 	 * someone), rather than every administrator.
 	 */

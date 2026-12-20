@@ -43,6 +43,7 @@ final class Abilities {
 	public const GET_ACTIVITY   = 'pixelated-origin-lock/get-cloudflare-activity';
 	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
 	public const GET_CHECKS     = 'pixelated-origin-lock/get-security-checks';
+	public const EXPORT         = 'pixelated-origin-lock/export-settings';
 
 	/**
 	 * Hook in, only where WordPress has the Abilities API.
@@ -470,6 +471,31 @@ final class Abilities {
 				'annotations'      => array(
 					'readonly'    => false,
 					'destructive' => true,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::EXPORT,
+			array(
+				'label'            => __( 'Export Origin Lock settings', 'pixelated-origin-lock' ),
+				'description'      => __( 'The settings export file, as Settings > Import/Export downloads it, to copy the setup to another site: method, blocking location, header name, key rotation, Cloudflare® IP updates, Access (roles and email addresses), email alerts, logging and what happens on deactivation. Never holds the API token, keys, the Cloudflare® domain or account, server addresses, or whether protection is on. Import it from the other site\'s Settings > Import/Export, where each group is reviewed. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( Transfer::class, 'export' ),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'plugin'   => array( 'type' => 'string' ),
+						'format'   => array( 'type' => 'integer' ),
+						'version'  => array( 'type' => 'string' ),
+						'exported' => array( 'type' => 'string' ),
+						'site'     => array( 'type' => 'string' ),
+						'settings' => array( 'type' => 'object' ),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
 					'idempotent'  => true,
 				),
 			)

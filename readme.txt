@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.8
+Stable tag: 0.9.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,14 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.9.0 =
+* **New:** Settings > Import/Export copies Origin Lock settings from one site to another, which helps when you look after several sites on the same hosting. Download the export file (or copy it as text), then upload or paste it on the other site. Before anything changes, you see each group of settings (Method, Key and Cloudflare® IPs, Access, Email alerts, Logging, Deactivation) with what the site has now and what the file has, and tick the groups to import ("Select all" ticks them all).
+* **New:** security settings are never exported or imported: the Cloudflare® API token, the secret key, the Cloudflare® domain and account, server addresses and whether protection is on. An import never turns protection on or off, and a file holding anything Origin Lock does not export (a protection mode, a key or a token, for example) is rejected as a whole.
+* **New:** Access settings are matched by role and by email address, using only administrator-level roles and administrators on the new site. If the imported list would leave you out, you are added to it so you keep access.
+* **Changed:** on Origin Lock > Cloudflare® activity, the expand button now opens a table across the whole window, not just taller. "Latest" can be sorted by When, Request or What and why, and filtered by time, request and what happened; its pages (First 1 2 … 15 16 Last) change without reloading. On a phone, "Latest" is at most as tall as the screen and Ray ID™ values are shortened (a6…a2) so the table fits.
+* **Changed:** Settings > Access only lists administrator-level roles (those with the "manage_options" capability, custom roles included), plus any role already chosen. With nothing chosen, everyone with that capability can manage Origin Lock.
+* New ability: export-settings (read-only), the same file as the download.
 
 = 0.8.8 =
 * **Changed:** on Origin Lock > Cloudflare® activity, the tables under "What was blocked in the last 7 days" scroll on their own instead of making the page longer: the header row stays put while the rows scroll. A button on the right of each heading expands a table to the height of the window (full screen on a phone; press it again, or Escape on a phone, to go back). "Latest" now lists every blocked request Cloudflare® returned, 25 to a page.

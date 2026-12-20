@@ -27,6 +27,7 @@ use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Scheduler;
 use Pixelated\OriginLock\Settings;
+use Pixelated\OriginLock\Transfer;
 
 /**
  * Handles every admin form via admin-post.php. Each handler runs inside a
@@ -65,6 +66,10 @@ final class Actions {
 		'pxol_refresh_activity'  => 'refresh_activity',
 		'pxol_check_visibility'  => 'check_visibility',
 		'pxol_check_permissions' => 'check_permissions',
+		'pxol_export'            => 'export',
+		'pxol_import_review'     => 'import_review',
+		'pxol_import_apply'      => 'import_apply',
+		'pxol_import_cancel'     => 'import_cancel',
 	);
 
 	/**
@@ -195,8 +200,21 @@ final class Actions {
 	 * @throws \Throwable When re-applying protection fails (after rolling back).
 	 */
 	private static function save_settings(): void {
-		$changes = self::posted_settings();
-		$before  = Settings::all();
+		self::save_changes( self::posted_settings() );
+		Notices::flash( 'success', __( 'Settings saved.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Save changed settings with every safeguard: no self-lockout, a method
+	 * this server supports, a valid rotation interval, no header rename that
+	 * would block visitors, and protection re-applied (or rolled back).
+	 *
+	 * @param array<string, mixed> $changes Changes, by setting name.
+	 * @throws OriginLockException When the change is unsafe.
+	 * @throws \Throwable When re-applying protection fails (after rolling back).
+	 */
+	private static function save_changes( array $changes ): void {
+		$before = Settings::all();
 
 		self::assert_no_self_lockout( $changes, $before );
 		if ( array_key_exists( 'method', $changes ) ) {
@@ -248,7 +266,91 @@ final class Actions {
 				throw $e;
 			}
 		}
-		Notices::flash( 'success', __( 'Settings saved.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Download this site's settings as an export file.
+	 */
+	private static function export(): void {
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$name = 'origin-lock-settings-' . sanitize_file_name( $host ) . '-' . gmdate( 'Y-m-d' ) . '.json';
+		Logger::log( Logger::INFO, Logger::CH_SETUP, 'Settings exported.' );
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo Transfer::export_json(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON file download.
+		exit;
+	}
+
+	/**
+	 * Check an uploaded or pasted export file and keep it for review.
+	 *
+	 * @throws OriginLockException When the file is not a valid export.
+	 */
+	private static function import_review(): string {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$json = '';
+		if ( isset( $_FILES['pxol_import_file']['tmp_name'], $_FILES['pxol_import_file']['error'], $_FILES['pxol_import_file']['size'] ) && UPLOAD_ERR_OK === (int) $_FILES['pxol_import_file']['error'] ) {
+			$tmp = sanitize_text_field( wp_unslash( $_FILES['pxol_import_file']['tmp_name'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked with is_uploaded_file().
+			if ( (int) $_FILES['pxol_import_file']['size'] > Transfer::MAX_BYTES ) {
+				throw new OriginLockException( 'import_invalid', array( 'detail' => __( 'The file is too large to be an Origin Lock export.', 'pixelated-origin-lock' ) ) );
+			}
+			if ( is_uploaded_file( $tmp ) ) {
+				$json = (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Uploaded file, read once.
+			}
+		}
+		if ( '' === trim( $json ) && isset( $_POST['pxol_import_text'] ) ) {
+			$json = wp_unslash( $_POST['pxol_import_text'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, checked strictly by Transfer::parse().
+			$json = is_string( $json ) ? $json : '';
+		}
+		// phpcs:enable
+		$groups = Transfer::parse( $json );
+		$data   = json_decode( trim( $json ), true );
+		$meta   = array();
+		foreach ( array( 'site', 'version', 'exported' ) as $key ) {
+			$meta[ $key ] = isset( $data[ $key ] ) ? sanitize_text_field( (string) $data[ $key ] ) : '';
+		}
+		Transfer::hold( $groups, $meta );
+		return Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'transfer' ) ) . '#pxol-import-review';
+	}
+
+	/**
+	 * Apply the chosen groups of the file waiting for review.
+	 *
+	 * @throws OriginLockException When nothing was chosen, the file expired or a change is unsafe.
+	 */
+	private static function import_apply(): void {
+		$held = Transfer::held();
+		if ( ! $held ) {
+			throw new OriginLockException( 'import_expired' );
+		}
+		$chosen = isset( $_POST['pxol_import_groups'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['pxol_import_groups'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in dispatch().
+		$review = Transfer::review( $held['groups'] );
+		$labels = array();
+		$change = array();
+		foreach ( $review as $group => $entry ) {
+			if ( in_array( $group, $chosen, true ) && $entry['available'] ) {
+				$change  += $entry['changes'];
+				$labels[] = $entry['label'];
+			}
+		}
+		if ( ! $change ) {
+			throw new OriginLockException( 'import_nothing_chosen' );
+		}
+		self::save_changes( $change );
+		Transfer::release();
+		Logger::log( Logger::INFO, Logger::CH_SETUP, 'Settings imported.', array( 'groups' => array_keys( array_intersect_key( $review, array_flip( $chosen ) ) ) ) );
+		/* translators: %s: list of settings groups, such as "Method, Logging" */
+		Notices::flash( 'success', sprintf( __( 'Imported: %s. Protection was not turned on or off: an import never changes it.', 'pixelated-origin-lock' ), implode( ', ', $labels ) ) );
+	}
+
+	/**
+	 * Forget the file waiting for review.
+	 */
+	private static function import_cancel(): void {
+		Transfer::release();
+		Notices::flash( 'info', __( 'The import was cancelled. Nothing was changed.', 'pixelated-origin-lock' ) );
 	}
 
 	/**

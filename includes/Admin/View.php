@@ -735,7 +735,15 @@ final class View {
 		$settings = Settings::all();
 		echo '<p>' . esc_html__( 'Leave both lists empty to allow all administrators. If you choose roles or users, only they can see and change Origin Lock, and they receive its email alerts. You cannot remove yourself.', 'pixelated-origin-lock' ) . '</p>';
 		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">' . esc_html__( 'Roles', 'pixelated-origin-lock' ) . '</th><td>';
-		foreach ( wp_roles()->get_names() as $role => $name ) {
+		// Administrator-level roles, and any role already chosen (kept so it can be unticked).
+		$names = wp_roles()->get_names();
+		$roles = Access::admin_roles();
+		foreach ( $settings['access_roles'] as $role ) {
+			if ( isset( $names[ $role ] ) ) {
+				$roles[ $role ] = $names[ $role ];
+			}
+		}
+		foreach ( $roles as $role => $name ) {
 			echo '<label><input type="checkbox" name="pxol[access_roles][]" value="' . esc_attr( $role ) . '" ' . checked( in_array( $role, $settings['access_roles'], true ), true, false ) . '> ' . esc_html( translate_user_role( $name ) ) . '</label><br>';
 		}
 		echo '</td></tr><tr><th scope="row">' . esc_html__( 'Users', 'pixelated-origin-lock' ) . '</th><td>';
@@ -759,7 +767,7 @@ final class View {
 				esc_html( $user->user_login )
 			);
 		}
-		echo '<p class="description">' . esc_html__( 'Administrators are listed here. To include people with other roles, tick their role above.', 'pixelated-origin-lock' ) . '</p></td></tr></tbody></table>';
+		echo '<p class="description">' . esc_html__( 'Only administrator-level roles and people are listed (those with the "manage_options" capability, including custom roles given it): without a choice here, they are the ones who can manage Origin Lock.', 'pixelated-origin-lock' ) . '</p></td></tr></tbody></table>';
 	}
 
 	/**
