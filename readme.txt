@@ -74,6 +74,7 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 
 = 0.8.7 =
 * **Fix:** on Origin Lock > Cloudflare® activity, the percentages in the "Share" columns no longer spill into the next column in some browsers.
+* Changed: the "Which Cloudflare® features stopped them", "Top addresses", "Top countries" and "Top rules" tables sit two to a row.
 
 = 0.8.6 =
 * **New:** when Origin Lock is managed by chosen people (Settings > Access), the other administrators can see what was blocked without changing anything. Their dashboard widget shows the blocked requests and the 14-day chart, and says who manages Origin Lock. Their Origin Lock menu opens Cloudflare® activity, read-only: no "Refresh now" and no links into Cloudflare®, with who manages Origin Lock at the top.

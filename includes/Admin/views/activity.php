@@ -217,8 +217,8 @@ $pxol_kinds   = BlockExplainer::kinds();
 			$pxol_lists = array(
 				'sources'   => array( __( 'Which Cloudflare® features stopped them', 'pixelated-origin-lock' ), __( 'Feature', 'pixelated-origin-lock' ) ),
 				'paths'     => array( __( 'Top addresses', 'pixelated-origin-lock' ), __( 'Address', 'pixelated-origin-lock' ) ),
-				'rules'     => array( __( 'Top rules', 'pixelated-origin-lock' ), __( 'Rule or feature', 'pixelated-origin-lock' ) ),
 				'countries' => array( __( 'Top countries', 'pixelated-origin-lock' ), __( 'Country', 'pixelated-origin-lock' ) ),
+				'rules'     => array( __( 'Top rules', 'pixelated-origin-lock' ), __( 'Rule or feature', 'pixelated-origin-lock' ) ),
 			);
 			foreach ( $pxol_lists as $pxol_list => $pxol_heads ) :
 				?>
