@@ -506,6 +506,11 @@ final class View {
 			echo '</tbody></table>';
 		}
 		echo '<p>' . esc_html( $verdict['advice'] ) . '</p>';
+		if ( ! \Pixelated\OriginLock\Access::current_user_can() ) {
+			// Administrators who do not manage the plugin get no links into Cloudflare.
+			echo '</div>';
+			return;
+		}
 		if ( $lookup['found'] ) {
 			echo '<p><a class="pxol-cf-link" href="' . esc_url( DashboardLinks::event_url( $lookup['ray'] ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open this event in Cloudflare®', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a></p>';
 		} else {

@@ -69,9 +69,10 @@ final class BlocksChart {
 	/**
 	 * Print the chart, or nothing when there is nothing to show.
 	 *
-	 * @param array<string, array{label: string, days: array<string, int|null>}>|null $series Series; read when null.
+	 * @param array<string, array{label: string, days: array<string, int|null>}>|null $series      Series; read when null.
+	 * @param string                                                                  $labelled_by Id of a heading that names the chart (no caption of its own then).
 	 */
-	public static function render( ?array $series = null ): void {
+	public static function render( ?array $series = null, string $labelled_by = '' ): void {
 		$series = $series ?? self::series();
 		$dates  = array_keys( (array) reset( $series )['days'] );
 		$totals = array();
@@ -89,8 +90,12 @@ final class BlocksChart {
 			'origin'     => 'pxol-s2',
 		);
 
-		echo '<figure class="pxol-chart">';
-		echo '<figcaption class="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</figcaption>';
+		if ( '' !== $labelled_by ) {
+			echo '<figure class="pxol-chart" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
+		} else {
+			echo '<figure class="pxol-chart">';
+			echo '<figcaption class="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</figcaption>';
+		}
 
 		// Legend with each series' total: names never depend on colour alone.
 		echo '<ul class="pxol-chart-legend">';

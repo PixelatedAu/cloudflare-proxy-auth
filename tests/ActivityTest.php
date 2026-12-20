@@ -632,4 +632,110 @@ class ActivityTest extends TestCase {
 		$this->assertWPError( $bad );
 		$this->assertSame( 'pxol_ray_id_invalid', $bad->get_error_code() );
 	}
+
+	/**
+	 * Administrators who do not manage the plugin see Cloudflare activity
+	 * read-only, as the only menu item, with who manages the plugin; the
+	 * dashboard widget shows them the blocks and the chart.
+	 */
+	public function test_other_administrators_read_only() {
+		$this->connect();
+		Store::set(
+			'pxol_activity',
+			array(
+				'zone_id' => self::ZONE,
+				'zone'    => 'example.org',
+				'time'    => time(),
+				'fetched' => time(),
+				'error'   => '',
+				'detail'  => '',
+				'day'     => array(
+					'blocked'    => 19,
+					'challenged' => 0,
+					'total'      => 4000,
+				),
+				'week'    => array(
+					'blocked'    => 235,
+					'challenged' => 2,
+					'total'      => 40123,
+				),
+				'events'  => array( Activity::event( self::row( '/wp-config.php' ) ) ),
+			)
+		);
+		$manager = self::factory()->user->create(
+			array(
+				'role'       => 'administrator',
+				'first_name' => 'Jane',
+				'last_name'  => 'Citizen',
+			)
+		);
+		$other   = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor  = self::factory()->user->create( array( 'role' => 'editor' ) );
+
+		wp_set_current_user( $other );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Not restricted: every administrator manages it' );
+
+		Settings::update( array( 'access_users' => array( $manager ) ) );
+		$this->assertTrue( \Pixelated\OriginLock\Access::viewer() );
+		wp_set_current_user( $editor );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Not an administrator' );
+		wp_set_current_user( $manager );
+		$this->assertFalse( \Pixelated\OriginLock\Access::viewer(), 'Manages it' );
+
+		// The page.
+		wp_set_current_user( $other );
+		ob_start();
+		\Pixelated\OriginLock\Admin\Admin::render_activity();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Origin Lock is managed by Jane Citizen.', $html );
+		$this->assertStringContainsString( '235', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'class="pxol-ray-link"', $html );
+		$this->assertStringNotContainsString( 'pxol_refresh_activity', $html );
+		$this->assertStringNotContainsString( 'Security Events in Cloudflare', $html );
+
+		wp_set_current_user( $manager );
+		ob_start();
+		\Pixelated\OriginLock\Admin\Admin::render_activity();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'is managed by', $html );
+		$this->assertStringContainsString( 'pxol_refresh_activity', $html );
+		$this->assertStringContainsString( 'Security Events in Cloudflare', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+
+		// The menu: one item, the activity page.
+		global $menu, $submenu;
+		$menu    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		wp_set_current_user( $other );
+		\Pixelated\OriginLock\Admin\Admin::menu();
+		$items = array_values( array_filter( $menu, static fn( $item ) => false !== strpos( (string) $item[2], 'pxol' ) ) );
+		$this->assertCount( 1, $items );
+		$this->assertSame( 'pxol-activity', $items[0][2] );
+		$this->assertSame( 'Origin Lock', $items[0][0] );
+		$this->assertEmpty( $submenu['pxol-activity'] ?? array() );
+
+		$menu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test.
+		wp_set_current_user( $editor );
+		\Pixelated\OriginLock\Admin\Admin::menu();
+		$this->assertEmpty( array_filter( $menu, static fn( $item ) => false !== strpos( (string) $item[2], 'pxol' ) ), 'Editors get no menu' );
+
+		// The dashboard widget.
+		wp_set_current_user( $other );
+		ob_start();
+		\Pixelated\OriginLock\Admin\DashboardWidget::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Blocked by Cloudflare® (24 hours)', $html );
+		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'Origin Lock is managed by Jane Citizen.', $html );
+		$this->assertStringContainsString( 'page=pxol-activity', $html );
+		$this->assertStringNotContainsString( 'Open Origin Lock', $html );
+
+		wp_set_current_user( $editor );
+		ob_start();
+		\Pixelated\OriginLock\Admin\DashboardWidget::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( 'is managed by', $html );
+		$this->assertStringNotContainsString( 'Blocked requests, last 14 days', $html );
+	}
 }

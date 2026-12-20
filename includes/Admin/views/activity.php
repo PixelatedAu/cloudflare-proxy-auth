@@ -9,6 +9,7 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
@@ -28,8 +29,32 @@ $pxol_pct = static function ( int $part, int $whole ): string {
 	$share = 100 * $part / $whole;
 	return $share < 1 ? '<1%' : number_format_i18n( $share ) . '%';
 };
+// Administrators who do not manage the plugin: read-only, no links into Cloudflare.
+$pxol_manager = Access::current_user_can();
+$pxol_chart   = static function (): void {
+	echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+	BlocksChart::render( null, 'pxol-chart-title' );
+	echo '</div>';
+};
 ?>
 <h1><?php esc_html_e( 'Cloudflare® activity', 'pixelated-origin-lock' ); ?></h1>
+
+<?php if ( ! $pxol_manager ) : ?>
+	<div class="notice notice-info inline pxol-managed-by"><p>
+		<?php
+		/* translators: %s: who manages the plugin, e.g. "Jane Citizen and Editor (role)" */
+		echo esc_html( sprintf( __( 'Origin Lock is managed by %s. You can see what was blocked here; ask them about changes to the protection or the Cloudflare® settings.', 'pixelated-origin-lock' ), Access::managers_label() ) );
+		?>
+	</p></div>
+<?php endif; ?>
+
+<?php if ( ! Activity::available() && ! $pxol_manager ) : ?>
+	<div class="pxol-card"><p><?php esc_html_e( 'Cloudflare® activity is not available, because Origin Lock is not connected to Cloudflare®.', 'pixelated-origin-lock' ); ?></p></div>
+	<?php $pxol_chart(); ?>
+	<?php
+	return;
+endif;
+?>
 
 <?php if ( ! Activity::available() ) : ?>
 	<div class="pxol-card">
@@ -59,6 +84,11 @@ $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET
 
 <?php
 if ( 'no_permission' === $pxol_error ) {
+	if ( ! $pxol_manager ) {
+		echo '<div class="pxol-card"><p>' . esc_html__( 'Cloudflare® activity is not available, because the Cloudflare® connection is not allowed to read it.', 'pixelated-origin-lock' ) . '</p></div>';
+		$pxol_chart();
+		return;
+	}
 	View::error_entry( ErrorCatalog::get( 'cf_analytics_permission', array( 'detail' => (string) $pxol_snapshot['detail'] ) ) );
 	echo '<p>';
 	View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) );
@@ -95,6 +125,8 @@ if ( '' !== $pxol_error ) {
 	</div>
 </div>
 <?php endif; ?>
+
+<?php $pxol_chart(); ?>
 
 <div class="pxol-card pxol-wide" id="pxol-ray">
 	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
@@ -253,8 +285,10 @@ $pxol_kinds   = BlockExplainer::kinds();
 		echo esc_html( $pxol_note . ' ' . sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) ) );
 		?>
 	</p>
+	<?php if ( $pxol_manager ) : ?>
 	<div class="pxol-action-row">
 		<?php View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) ); ?>
 		<?php echo DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Security Events in Cloudflare®', 'pixelated-origin-lock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html(). ?>
 	</div>
+	<?php endif; ?>
 </div>

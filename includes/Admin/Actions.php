@@ -559,7 +559,7 @@ final class Actions {
 	 * answers with what was found, as HTML. Read-only.
 	 */
 	public static function lookup_ray_ajax(): void {
-		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_lookup_ray', '_pxol_nonce', false ) ) {
+		if ( ! ( Access::current_user_can() || Access::viewer() ) || ! check_ajax_referer( 'pxol_lookup_ray', '_pxol_nonce', false ) ) {
 			wp_send_json_error( null, 403 );
 		}
 		$ray = isset( $_POST['ray'] ) ? sanitize_text_field( wp_unslash( $_POST['ray'] ) ) : '';

@@ -55,7 +55,13 @@ final class DashboardWidget {
 		echo '<div class="pxol-widget">';
 		self::headline( $health['ok'] );
 		echo '<p>' . esc_html( $health['message'] ) . '</p>';
-		Access::current_user_can() ? self::verbose( $health ) : self::basic( $health );
+		if ( Access::current_user_can() ) {
+			self::verbose( $health );
+		} elseif ( Access::viewer() ) {
+			self::for_viewer( $health );
+		} else {
+			self::basic( $health );
+		}
 		echo '</div>';
 	}
 
@@ -76,18 +82,61 @@ final class DashboardWidget {
 	/**
 	 * For people who cannot manage the plugin.
 	 *
-	 * @param array<string, mixed> $health Health::check().
+	 * @param array<string, mixed> $health   Health::check().
+	 * @param string               $managers Who manages the plugin, named for other administrators; '' for "the site administrator".
 	 */
-	private static function basic( array $health ): void {
+	private static function basic( array $health, string $managers = '' ): void {
 		if ( $health['ok'] ) {
 			return;
 		}
 		if ( $health['deliberate'] ) {
-			echo '<p class="description">' . esc_html__( 'This was set by the site administrator.', 'pixelated-origin-lock' ) . '</p>';
+			/* translators: %s: who manages the plugin, e.g. "Jane Citizen" */
+			echo '<p class="description">' . esc_html( '' !== $managers ? sprintf( __( 'This was set by %s.', 'pixelated-origin-lock' ), $managers ) : __( 'This was set by the site administrator.', 'pixelated-origin-lock' ) ) . '</p>';
 			return;
 		}
 		$told = Notifier::protection_problem( (string) $health['message'], (array) $health['problems'] );
-		echo '<p class="description">' . esc_html( $told ? __( 'The site administrator has been notified.', 'pixelated-origin-lock' ) : __( 'Please let the site administrator know.', 'pixelated-origin-lock' ) ) . '</p>';
+		if ( '' !== $managers ) {
+			/* translators: %s: who manages the plugin, e.g. "Jane Citizen" */
+			$text = $told ? sprintf( __( 'An email about it has been sent to %s.', 'pixelated-origin-lock' ), $managers ) : sprintf( __( 'Please let %s know.', 'pixelated-origin-lock' ), $managers );
+		} else {
+			$text = $told ? __( 'The site administrator has been notified.', 'pixelated-origin-lock' ) : __( 'Please let the site administrator know.', 'pixelated-origin-lock' );
+		}
+		echo '<p class="description">' . esc_html( $text ) . '</p>';
+	}
+
+	/**
+	 * For administrators who do not manage the plugin: what was blocked,
+	 * who manages it, and the read-only Cloudflare activity page.
+	 *
+	 * @param array<string, mixed> $health Health::check().
+	 */
+	private static function for_viewer( array $health ): void {
+		self::basic( $health, Access::managers_label() );
+		echo '<table class="widefat striped"><tbody>';
+		foreach ( self::block_rows() as $name => $value ) {
+			echo '<tr><th>' . esc_html( $name ) . '</th><td>' . esc_html( (string) $value ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
+		BlocksChart::render();
+		/* translators: %s: who manages the plugin, e.g. "Jane Citizen and Editor (role)" */
+		echo '<p class="description pxol-managed-by">' . esc_html( sprintf( __( 'Origin Lock is managed by %s.', 'pixelated-origin-lock' ), Access::managers_label() ) ) . '</p>';
+		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a></p>';
+	}
+
+	/**
+	 * Blocked in the last 24 hours: by Origin Lock, and by Cloudflare when known.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function block_rows(): array {
+		$rows           = array();
+		$label          = Settings::MODE_ENFORCE === Settings::get( 'mode' ) ? __( 'Blocked in the last 24 hours', 'pixelated-origin-lock' ) : __( 'Would have been blocked (24 hours)', 'pixelated-origin-lock' );
+		$rows[ $label ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
+		$activity       = \Pixelated\OriginLock\Cloudflare\Activity::last();
+		if ( $activity && is_array( $activity['day'] ?? null ) ) {
+			$rows[ __( 'Blocked by Cloudflare® (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
+		}
+		return $rows;
 	}
 
 	/**
@@ -127,12 +176,8 @@ final class DashboardWidget {
 				$rows[ __( 'Key', 'pixelated-origin-lock' ) ] = __( 'Managed by hand', 'pixelated-origin-lock' );
 			}
 		}
-		$label          = Settings::MODE_ENFORCE === $settings['mode'] ? __( 'Blocked in the last 24 hours', 'pixelated-origin-lock' ) : __( 'Would have been blocked (24 hours)', 'pixelated-origin-lock' );
-		$rows[ $label ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
-		$activity       = \Pixelated\OriginLock\Cloudflare\Activity::last();
-		if ( $activity && is_array( $activity['day'] ?? null ) ) {
-			$rows[ __( 'Blocked by Cloudflare® (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
-		}
+		$rows     = array_merge( $rows, self::block_rows() );
+		$activity = \Pixelated\OriginLock\Cloudflare\Activity::last();
 
 		$certificate = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
 		if ( $certificate ) {

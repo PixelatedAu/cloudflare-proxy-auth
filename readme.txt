@@ -73,6 +73,8 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 == Changelog ==
 
 = 0.8.6 =
+* **New:** when Origin Lock is managed by chosen people (Settings > Access), the other administrators can see what was blocked without changing anything. Their dashboard widget shows the blocked requests and the 14-day chart, and says who manages Origin Lock. Their Origin Lock menu opens Cloudflare® activity, read-only: no "Refresh now" and no links into Cloudflare®, with who manages Origin Lock at the top.
+* New: Cloudflare® activity shows the 14-day chart of blocked requests.
 * **Changed:** the token instructions match the current Cloudflare® token form. Permissions are named by the form's sections and rows, such as "Analytics & Logs > Analytics > Read", "Rules & Configuration > Transform Rules > Edit" and "App Security > Zone Security Center Insights > Read", and the domain is chosen under "Policies" (it was "Zone Resources"). Settings > Key and Cloudflare® shows each permission with the section it is under.
 
 = 0.8.5 =
