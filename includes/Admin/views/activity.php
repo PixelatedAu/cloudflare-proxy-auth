@@ -17,18 +17,12 @@ use Pixelated\OriginLock\Errors\ErrorCatalog;
 
 defined( 'ABSPATH' ) || exit;
 
-$pxol_ago = static fn( int $time ) => sprintf(
+$pxol_ago   = static fn( int $time ) => sprintf(
 	/* translators: %s: time since, e.g. "5 mins" */
 	__( '%s ago', 'pixelated-origin-lock' ),
 	human_time_diff( $time )
 );
-$pxol_pct = static function ( int $part, int $whole ): string {
-	if ( $whole < 1 || $part < 1 ) {
-		return '0%';
-	}
-	$share = 100 * $part / $whole;
-	return $share < 1 ? '<1%' : number_format_i18n( $share ) . '%';
-};
+$pxol_share = static fn( int $part, int $whole ): string => ColumnChart::share_bar( $part, $whole );
 // Administrators who do not manage the plugin: read-only, no links into Cloudflare.
 $pxol_manager = Access::current_user_can();
 $pxol_chart   = static function (): void {
@@ -126,7 +120,12 @@ if ( '' !== $pxol_error ) {
 </div>
 <?php endif; ?>
 
-<?php $pxol_chart(); ?>
+<?php if ( $pxol_week && (int) $pxol_week['total'] > 0 ) : ?>
+<div class="pxol-card pxol-wide">
+	<h2 id="pxol-traffic-title"><?php esc_html_e( 'All requests, last 7 days', 'pixelated-origin-lock' ); ?></h2>
+	<?php ColumnChart::proportion( ActivityCharts::traffic_parts( $pxol_week ), 'pxol-traffic-title' ); ?>
+</div>
+<?php endif; ?>
 
 <div class="pxol-card pxol-wide" id="pxol-ray">
 	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
@@ -158,6 +157,21 @@ if ( '' !== $pxol_error ) {
 </dialog>
 
 <?php
+$pxol_chart();
+$pxol_daily = ActivityCharts::daily_actions();
+if ( $pxol_daily ) {
+	echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-daily-title">' . esc_html__( 'Blocked and challenged by Cloudflare®, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+	echo '<p class="description">' . esc_html__( 'A challenge asks the visitor\'s browser to prove it is not a bot; people usually pass without noticing.', 'pixelated-origin-lock' ) . '</p>';
+	ColumnChart::render( $pxol_daily + array( 'labelled_by' => 'pxol-daily-title' ) );
+	echo '</div>';
+}
+echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-hourly-title">' . esc_html__( 'Blocked requests by hour, last 7 days', 'pixelated-origin-lock' ) . '</h2>';
+echo '<p class="description">' . esc_html__( 'Bursts show automated attacks; hover over an hour for its numbers.', 'pixelated-origin-lock' ) . '</p>';
+ColumnChart::render( ActivityCharts::hourly( $pxol_snapshot ) + array( 'labelled_by' => 'pxol-hourly-title' ) );
+echo '</div>';
+?>
+
+<?php
 if ( null === $pxol_events ) {
 	return;
 }
@@ -185,7 +199,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 				?>
 				<tr>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['label'] ); ?></td>
-					<td><?php echo esc_html( $pxol_pct( $pxol_weight, $pxol_total ) ); ?></td>
+					<td><?php echo $pxol_share( $pxol_weight, $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['meaning'] ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -195,6 +209,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 		<div class="pxol-grid pxol-top-lists">
 			<?php
 			$pxol_lists = array(
+				'sources'   => array( __( 'Which Cloudflare® features stopped them', 'pixelated-origin-lock' ), __( 'Feature', 'pixelated-origin-lock' ) ),
 				'paths'     => array( __( 'Top addresses', 'pixelated-origin-lock' ), __( 'Address', 'pixelated-origin-lock' ) ),
 				'rules'     => array( __( 'Top rules', 'pixelated-origin-lock' ), __( 'Rule or feature', 'pixelated-origin-lock' ) ),
 				'countries' => array( __( 'Top countries', 'pixelated-origin-lock' ), __( 'Country', 'pixelated-origin-lock' ) ),
@@ -219,7 +234,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 								}
 								?>
 								</td>
-								<td><?php echo esc_html( $pxol_pct( $pxol_row['weight'], $pxol_total ) ); ?></td>
+								<td><?php echo $pxol_share( $pxol_row['weight'], $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 							</tr>
 						<?php endforeach; ?>
 						</tbody>

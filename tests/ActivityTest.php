@@ -88,7 +88,7 @@ class ActivityTest extends TestCase {
 		$this->mock_http(
 			fn() => self::graphql(
 				array(
-					'day'    => array(
+					'day'         => array(
 						array(
 							'count'      => 900,
 							'dimensions' => array( 'securityAction' => '' ),
@@ -106,16 +106,28 @@ class ActivityTest extends TestCase {
 							'dimensions' => array( 'securityAction' => 'challenge_solved' ),
 						),
 					),
-					'week'   => array(
+					'week'        => array(
 						array(
 							'count'      => 200,
 							'dimensions' => array( 'securityAction' => 'block' ),
 						),
 					),
-					'events' => array( self::row( '/wp-config.php.bak' ) ),
-					'hours'  => array(
+					'events'      => array( self::row( '/wp-config.php.bak' ) ),
+					'hours'       => array(
 						array(
 							'count'      => 7,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
+					'managed'     => array(
+						array(
+							'count'      => 4,
+							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
+						),
+					),
+					'jschallenge' => array(
+						array(
+							'count'      => 2,
 							'dimensions' => array( 'datetimeHour' => gmdate( 'Y-m-d\\TH:00:00\\Z', time() - HOUR_IN_SECONDS ) ),
 						),
 					),
@@ -125,6 +137,10 @@ class ActivityTest extends TestCase {
 
 		$snapshot = Activity::refresh();
 		$this->assertSame( array( 7 ), array_values( $snapshot['hours'] ) );
+		$this->assertSame( array( 6 ), array_values( $snapshot['challenge_hours'] ), 'Challenge kinds added up per hour' );
+		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['challenge_since'] );
+		$this->assertSame( 6, array_sum( array_filter( (array) Activity::daily_challenges() ) ) );
+		$this->assertStringContainsString( 'securityAction: \\"managed_challenge\\"', end( $this->requests )['args']['body'] );
 		$this->assertSame( time() - WEEK_IN_SECONDS, $snapshot['since'] );
 		$this->assertStringContainsString( 'securityAction: \\"block\\"', end( $this->requests )['args']['body'] );
 
@@ -737,5 +753,89 @@ class ActivityTest extends TestCase {
 		$html = (string) ob_get_clean();
 		$this->assertStringNotContainsString( 'is managed by', $html );
 		$this->assertStringNotContainsString( 'Blocked requests, last 14 days', $html );
+	}
+
+	/**
+	 * The activity page's charts: blocks by hour, blocked and challenged by
+	 * day, the split of all requests, and the features that stopped them.
+	 */
+	public function test_activity_charts() {
+		$now   = 1766200000; // A fixed time, so the hours line up.
+		$hour  = $now - $now % HOUR_IN_SECONDS;
+		$snap  = array(
+			'hours' => array(
+				$hour                         => 5,
+				$hour - 10 * HOUR_IN_SECONDS  => 40,
+				$hour - 200 * HOUR_IN_SECONDS => 99,
+			),
+			'since' => $hour - 100 * HOUR_IN_SECONDS,
+		);
+		$chart = \Pixelated\OriginLock\Admin\ActivityCharts::hourly( $snap, $now );
+		$this->assertCount( 168, $chart['columns'] );
+		$this->assertSame( array( 'cloudflare', 'origin' ), array_keys( $chart['series'] ) );
+		$cf = $chart['series']['cloudflare']['values'];
+		$this->assertSame( 5, $cf[ $hour ] );
+		$this->assertSame( 40, $cf[ $hour - 10 * HOUR_IN_SECONDS ] );
+		$this->assertNull( $cf[ $hour - 167 * HOUR_IN_SECONDS ], 'Before the history: unknown' );
+		$this->assertSame( 0, $cf[ $hour - 50 * HOUR_IN_SECONDS ] );
+		$this->assertTrue( $chart['dense'] );
+
+		ob_start();
+		\Pixelated\OriginLock\Admin\ColumnChart::render( $chart + array( 'labelled_by' => 'x' ) );
+		$html = (string) ob_get_clean();
+		$this->assertSame( 168, preg_match_all( '/class="pxol-chart-col[ "]/', $html ) );
+		$this->assertStringContainsString( 'pxol-chart is-dense', $html );
+		$this->assertStringContainsString( '<div class="screen-reader-text"><table>', $html );
+
+		$parts = \Pixelated\OriginLock\Admin\ActivityCharts::traffic_parts(
+			array(
+				'blocked'    => 10,
+				'challenged' => 5,
+				'total'      => 1000,
+			)
+		);
+		$this->assertSame( array( 10, 5, 985 ), array_column( $parts, 'value' ) );
+		ob_start();
+		\Pixelated\OriginLock\Admin\ColumnChart::proportion( $parts, 'y' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( '985 (99%)', $html );
+		$this->assertStringContainsString( '10 (1.0%)', $html );
+
+		$this->assertStringContainsString( '>25%<', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 4 ) );
+		$this->assertStringContainsString( '&lt;1%', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 400 ) );
+
+		$this->assertSame(
+			array(
+				array(
+					'count'      => 7,
+					'dimensions' => array( 'datetimeHour' => 'a' ),
+				),
+			),
+			Activity::sum_hours(
+				array(
+					array(
+						array(
+							'count'      => 3,
+							'dimensions' => array( 'datetimeHour' => 'a' ),
+						),
+					),
+					array(
+						array(
+							'count'      => 4,
+							'dimensions' => array( 'datetimeHour' => 'a' ),
+						),
+					),
+				)
+			)
+		);
+
+		$events  = array(
+			array( 'source' => 'ratelimit' ) + Activity::event( self::row( '/a' ) ),
+			array( 'source' => 'ratelimit' ) + Activity::event( self::row( '/b' ) ),
+			array( 'source' => 'firewallcustom' ) + Activity::event( self::row( '/c' ) ),
+		);
+		$sources = Activity::summary( $events )['sources'];
+		$this->assertSame( 'A rate limiting rule', $sources[0]['key'] );
+		$this->assertSame( 'One of your custom security rules', $sources[1]['key'] );
 	}
 }

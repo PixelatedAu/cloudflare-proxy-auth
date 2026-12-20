@@ -72,7 +72,7 @@ class BlocksChartTest extends TestCase {
 		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
 		$this->assertStringContainsString( 'Blocked by Origin Lock', $html );
 		$this->assertSame( 14, preg_match_all( '/class="pxol-chart-col[ "]/', $html ) );
-		$this->assertStringContainsString( '<table class="screen-reader-text">', $html );
+		$this->assertStringContainsString( '<div class="screen-reader-text"><table>', $html );
 		$this->assertStringContainsString( 'no data yet', $html );
 		$this->assertMatchesRegularExpression( '/pxol-s1" style="height:60%"/', $html, '12 of a scale of 20' );
 	}
