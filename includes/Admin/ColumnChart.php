@@ -142,25 +142,41 @@ final class ColumnChart {
 	}
 
 	/**
-	 * Print one bar split into parts of a whole, with a legend giving each
-	 * part's number and share.
+	 * Colours by class, for the pie (drawn with a CSS gradient, not elements).
+	 */
+	private const COLORS = array(
+		'pxol-s1' => '#257de0',
+		'pxol-s2' => '#f47230',
+		'pxol-s3' => '#8b5cf6',
+		'pxol-s4' => '#c3c4c7',
+	);
+
+	/**
+	 * Print a pie chart of the parts of a whole, with a legend giving each
+	 * part's number and share (the legend carries the values; the pie is
+	 * hidden from screen readers).
 	 *
-	 * @param array<int, array{label: string, class: string, value: int}> $parts       Parts, in order.
+	 * @param array<int, array{label: string, class: string, value: int}> $parts       Parts, clockwise from the top.
 	 * @param string                                                      $labelled_by Id of the heading that names it.
 	 */
-	public static function proportion( array $parts, string $labelled_by ): void {
+	public static function pie( array $parts, string $labelled_by ): void {
 		$whole = array_sum( array_map( static fn( $p ) => (int) $p['value'], $parts ) );
 		if ( $whole < 1 ) {
 			return;
 		}
-		echo '<figure class="pxol-proportion" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
-		echo '<div class="pxol-proportion-bar" aria-hidden="true">';
+		$stops = array();
+		$from  = 0.0;
 		foreach ( $parts as $part ) {
-			if ( $part['value'] > 0 ) {
-				echo '<span class="' . esc_attr( $part['class'] ) . '" style="flex-grow:' . esc_attr( (string) $part['value'] ) . '"></span>';
+			if ( $part['value'] < 1 ) {
+				continue;
 			}
+			$to      = $from + 100 * $part['value'] / $whole;
+			$stops[] = ( self::COLORS[ $part['class'] ] ?? '#c3c4c7' ) . ' ' . round( $from, 3 ) . '% ' . round( $to, 3 ) . '%';
+			$from    = $to;
 		}
-		echo '</div><ul class="pxol-chart-legend">';
+		echo '<figure class="pxol-pie-chart" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
+		echo '<div class="pxol-pie" aria-hidden="true" style="background:conic-gradient(' . esc_attr( implode( ',', $stops ) ) . ')"></div>';
+		echo '<ul class="pxol-chart-legend pxol-pie-legend">';
 		foreach ( $parts as $part ) {
 			$share = 100 * $part['value'] / $whole;
 			$text  = $part['value'] < 1 ? '0%' : ( $share < 0.1 ? '<0.1%' : number_format_i18n( $share, $share < 10 ? 1 : 0 ) . '%' );
@@ -205,9 +221,9 @@ final class ColumnChart {
 			. '.pxol-share-track{flex:0 0 80px;height:8px;background:#f0f0f1;border-radius:4px;overflow:hidden}'
 			. '.pxol-share-track span{display:block;height:100%;min-width:2px;border-radius:4px}'
 			. '.pxol-share-text{min-width:3em;text-align:right}'
-			. '.pxol-proportion{margin:4px 0 0}'
-			. '.pxol-proportion-bar{display:flex;gap:2px;height:16px;border-radius:4px;overflow:hidden;margin-bottom:10px}'
-			. '.pxol-proportion-bar span{display:block;min-width:4px}'
-			. '@media (forced-colors:active){.pxol-chart-seg,.pxol-share-track span,.pxol-proportion-bar span{border:1px solid CanvasText}}';
+			. '.pxol-pie-chart{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin:12px 0 4px}'
+			. '.pxol-pie{width:150px;height:150px;border-radius:50%;flex:none}'
+			. '.pxol-pie-legend{flex-direction:column;margin:0}'
+			. '@media (forced-colors:active){.pxol-chart-seg,.pxol-share-track span{border:1px solid CanvasText}.pxol-pie{forced-color-adjust:none}}';
 	}
 }

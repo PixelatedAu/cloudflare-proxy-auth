@@ -25,8 +25,8 @@ $pxol_ago   = static fn( int $time ) => sprintf(
 $pxol_share = static fn( int $part, int $whole ): string => ColumnChart::share_bar( $part, $whole );
 // Administrators who do not manage the plugin: read-only, no links into Cloudflare.
 $pxol_manager = Access::current_user_can();
-$pxol_chart   = static function (): void {
-	echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+$pxol_chart   = static function ( bool $wide = true ): void {
+	echo '<div class="pxol-card pxol-chart-card' . ( $wide ? ' pxol-wide' : '' ) . '"><h2 id="pxol-chart-title">' . esc_html__( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
 	BlocksChart::render( null, 'pxol-chart-title' );
 	echo '</div>';
 };
@@ -102,7 +102,7 @@ if ( '' !== $pxol_error ) {
 ?>
 
 <?php if ( $pxol_day && $pxol_week ) : ?>
-<div class="pxol-stats">
+<div class="pxol-stats pxol-thirds">
 	<div class="pxol-card pxol-stat">
 		<span><?php esc_html_e( 'Blocked, last 24 hours', 'pixelated-origin-lock' ); ?></span>
 		<strong><?php echo esc_html( number_format_i18n( (int) $pxol_day['blocked'] ) ); ?></strong>
@@ -120,12 +120,24 @@ if ( '' !== $pxol_error ) {
 </div>
 <?php endif; ?>
 
-<?php if ( $pxol_week && (int) $pxol_week['total'] > 0 ) : ?>
-<div class="pxol-card pxol-wide">
-	<h2 id="pxol-traffic-title"><?php esc_html_e( 'All requests, last 7 days', 'pixelated-origin-lock' ); ?></h2>
-	<?php ColumnChart::proportion( ActivityCharts::traffic_parts( $pxol_week ), 'pxol-traffic-title' ); ?>
+<div class="pxol-thirds pxol-chart-row">
+	<?php if ( $pxol_week && (int) $pxol_week['total'] > 0 ) : ?>
+	<div class="pxol-card">
+		<h2 id="pxol-traffic-title"><?php esc_html_e( 'All requests, last 7 days', 'pixelated-origin-lock' ); ?></h2>
+		<?php ColumnChart::pie( ActivityCharts::traffic_parts( $pxol_week ), 'pxol-traffic-title' ); ?>
+	</div>
+	<?php endif; ?>
+	<?php $pxol_chart( false ); ?>
+	<?php
+	$pxol_daily = ActivityCharts::daily_actions();
+	if ( $pxol_daily ) {
+		echo '<div class="pxol-card pxol-chart-card"><h2 id="pxol-daily-title">' . esc_html__( 'Blocked and challenged by Cloudflare®, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
+		ColumnChart::render( $pxol_daily + array( 'labelled_by' => 'pxol-daily-title' ) );
+		echo '<p class="description">' . esc_html__( 'A challenge asks the visitor\'s browser to prove it is not a bot; people usually pass without noticing.', 'pixelated-origin-lock' ) . '</p>';
+		echo '</div>';
+	}
+	?>
 </div>
-<?php endif; ?>
 
 <div class="pxol-card pxol-wide" id="pxol-ray">
 	<h2><?php esc_html_e( 'Why was this blocked?', 'pixelated-origin-lock' ); ?></h2>
@@ -157,14 +169,6 @@ if ( '' !== $pxol_error ) {
 </dialog>
 
 <?php
-$pxol_chart();
-$pxol_daily = ActivityCharts::daily_actions();
-if ( $pxol_daily ) {
-	echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-daily-title">' . esc_html__( 'Blocked and challenged by Cloudflare®, last 14 days', 'pixelated-origin-lock' ) . '</h2>';
-	echo '<p class="description">' . esc_html__( 'A challenge asks the visitor\'s browser to prove it is not a bot; people usually pass without noticing.', 'pixelated-origin-lock' ) . '</p>';
-	ColumnChart::render( $pxol_daily + array( 'labelled_by' => 'pxol-daily-title' ) );
-	echo '</div>';
-}
 echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-hourly-title">' . esc_html__( 'Blocked requests by hour, last 7 days', 'pixelated-origin-lock' ) . '</h2>';
 echo '<p class="description">' . esc_html__( 'Bursts show automated attacks; hover over an hour for its numbers.', 'pixelated-origin-lock' ) . '</p>';
 ColumnChart::render( ActivityCharts::hourly( $pxol_snapshot ) + array( 'labelled_by' => 'pxol-hourly-title' ) );

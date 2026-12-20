@@ -796,10 +796,11 @@ class ActivityTest extends TestCase {
 		);
 		$this->assertSame( array( 10, 5, 985 ), array_column( $parts, 'value' ) );
 		ob_start();
-		\Pixelated\OriginLock\Admin\ColumnChart::proportion( $parts, 'y' );
+		\Pixelated\OriginLock\Admin\ColumnChart::pie( $parts, 'y' );
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( '985 (99%)', $html );
 		$this->assertStringContainsString( '10 (1.0%)', $html );
+		$this->assertStringContainsString( 'conic-gradient(#257de0 0% 1%,#8b5cf6 1% 1.5%,#c3c4c7 1.5% 100%)', $html );
 
 		$this->assertStringContainsString( '>25%<', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 4 ) );
 		$this->assertStringContainsString( '&lt;1%', \Pixelated\OriginLock\Admin\ColumnChart::share_bar( 1, 400 ) );
