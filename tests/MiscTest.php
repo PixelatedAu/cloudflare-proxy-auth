@@ -175,6 +175,22 @@ class MiscTest extends TestCase {
 	}
 
 	/**
+	 * Scrolling tables: a named, focusable region and an expand button tied to its section.
+	 */
+	public function test_scroll_table_markup() {
+		ob_start();
+		\Pixelated\OriginLock\Admin\ScrollTable::open( 'pxol-list-paths', 'Top addresses' );
+		echo '<table></table>';
+		\Pixelated\OriginLock\Admin\ScrollTable::close();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( '<h3 id="pxol-list-paths-title">Top addresses</h3>', $html );
+		$this->assertStringContainsString( 'aria-expanded="false" aria-controls="pxol-list-paths" hidden', $html );
+		$this->assertStringContainsString( 'Expand &quot;Top addresses&quot;</span>', $html );
+		$this->assertStringContainsString( 'class="pxol-scroll is-fixed" role="region" tabindex="0" aria-labelledby="pxol-list-paths-title"', $html );
+		$this->assertSame( substr_count( $html, '<div' ), substr_count( $html, '</div>' ) );
+	}
+
+	/**
 	 * Unexpected errors are logged with a reference and fire the reporting hook.
 	 */
 	public function test_unexpected_error_logging() {

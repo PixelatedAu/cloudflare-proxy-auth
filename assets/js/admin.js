@@ -337,4 +337,42 @@
 			}
 		} );
 	}
+
+	// Scrolling tables (Admin\ScrollTable): show the expand buttons, size the
+	// box to its header row, and expand to the window's height (full screen on
+	// small screens, where Escape closes it).
+	var small = window.matchMedia( '(max-width: 782px)' );
+	var setExpanded = function ( button, expanded ) {
+		var section = document.getElementById( button.getAttribute( 'aria-controls' ) );
+		var label = button.getAttribute( expanded ? 'data-pxol-collapse' : 'data-pxol-expand' );
+		section.classList.toggle( 'is-expanded', expanded );
+		button.setAttribute( 'aria-expanded', expanded ? 'true' : 'false' );
+		button.querySelector( '.screen-reader-text' ).textContent = label;
+		button.querySelector( '.dashicons' ).className = 'dashicons ' + ( expanded ? 'dashicons-editor-contract' : 'dashicons-editor-expand' );
+		document.body.classList.toggle( 'pxol-table-full', expanded && small.matches );
+		if ( expanded && ! small.matches ) {
+			section.scrollIntoView( { block: 'start', behavior: 'smooth' } );
+		}
+	};
+	document.querySelectorAll( '.pxol-scroll' ).forEach( function ( box ) {
+		var head = box.querySelector( 'thead' );
+		if ( head ) {
+			box.style.setProperty( '--pxol-head', head.offsetHeight + 'px' );
+		}
+	} );
+	document.querySelectorAll( '.pxol-expand' ).forEach( function ( button ) {
+		button.hidden = false;
+		button.addEventListener( 'click', function () {
+			setExpanded( button, 'true' !== button.getAttribute( 'aria-expanded' ) );
+		} );
+	} );
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' !== event.key || ! small.matches ) {
+			return;
+		}
+		document.querySelectorAll( '.pxol-expand[aria-expanded="true"]' ).forEach( function ( button ) {
+			setExpanded( button, false );
+			button.focus();
+		} );
+	} );
 }() );

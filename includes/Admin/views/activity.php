@@ -186,10 +186,11 @@ $pxol_total   = $pxol_summary['weight'];
 $pxol_kinds   = BlockExplainer::kinds();
 ?>
 <div class="pxol-card pxol-wide">
-	<h2><?php esc_html_e( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ); ?></h2>
 	<?php if ( ! $pxol_summary['sampled'] ) : ?>
+		<h2><?php esc_html_e( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ); ?></h2>
 		<p><?php esc_html_e( 'The Cloudflare® security log has no blocked or challenged requests for this domain in the last 7 days.', 'pixelated-origin-lock' ); ?></p>
 	<?php else : ?>
+		<?php ScrollTable::open( 'pxol-kinds', __( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ), 'h2', false ); ?>
 		<table class="widefat striped">
 			<thead><tr>
 				<th><?php esc_html_e( 'Kind', 'pixelated-origin-lock' ); ?></th>
@@ -211,6 +212,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php ScrollTable::close(); ?>
 
 		<div class="pxol-grid pxol-top-lists">
 			<?php
@@ -222,8 +224,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 			);
 			foreach ( $pxol_lists as $pxol_list => $pxol_heads ) :
 				?>
-				<div>
-					<h3><?php echo esc_html( $pxol_heads[0] ); ?></h3>
+				<?php ScrollTable::open( 'pxol-list-' . $pxol_list, $pxol_heads[0] ); ?>
 					<table class="widefat striped">
 						<thead><tr><th><?php echo esc_html( $pxol_heads[1] ); ?></th><th class="pxol-share-col"><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th></tr></thead>
 						<tbody>
@@ -245,11 +246,47 @@ $pxol_kinds   = BlockExplainer::kinds();
 						<?php endforeach; ?>
 						</tbody>
 					</table>
-				</div>
+				<?php ScrollTable::close(); ?>
 			<?php endforeach; ?>
 		</div>
 
-		<h3><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
+		<?php
+		// "Latest", 25 rows a page (?latest=N, read-only, so no nonce).
+		$pxol_rows   = $pxol_summary['repeats'];
+		$pxol_pages  = max( 1, (int) ceil( count( $pxol_rows ) / Activity::LATEST_PER_PAGE ) );
+		$pxol_page   = min( $pxol_pages, max( 1, absint( wp_unslash( $_GET['latest'] ?? 1 ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Page number for display; absint().
+		$pxol_rows   = array_slice( $pxol_rows, ( $pxol_page - 1 ) * Activity::LATEST_PER_PAGE, Activity::LATEST_PER_PAGE );
+		$pxol_paging = static function () use ( $pxol_page, $pxol_pages, $pxol_summary ): void {
+			if ( $pxol_pages < 2 ) {
+				return;
+			}
+			$first = ( $pxol_page - 1 ) * Activity::LATEST_PER_PAGE + 1;
+			echo '<div class="tablenav pxol-latest-nav"><div class="tablenav-pages">';
+			echo '<span class="displaying-num">' . esc_html(
+				sprintf(
+					/* translators: 1: first row, 2: last row, 3: number of rows */
+					__( '%1$s–%2$s of %3$s', 'pixelated-origin-lock' ),
+					number_format_i18n( $first ),
+					number_format_i18n( min( $first + Activity::LATEST_PER_PAGE - 1, count( $pxol_summary['repeats'] ) ) ),
+					number_format_i18n( count( $pxol_summary['repeats'] ) )
+				)
+			) . '</span> ';
+			echo wp_kses_post(
+				(string) paginate_links(
+					array(
+						'base'      => Admin::url( Admin::PAGE_ACTIVITY, array( 'latest' => '%#%' ) ) . '#pxol-latest',
+						'format'    => '',
+						'current'   => $pxol_page,
+						'total'     => $pxol_pages,
+						'prev_text' => __( '‹ Newer', 'pixelated-origin-lock' ),
+						'next_text' => __( 'Older ›', 'pixelated-origin-lock' ),
+					)
+				)
+			);
+			echo '</div></div>';
+		};
+	?>
+		<h3 id="pxol-latest"><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h3>
 		<p class="description"><?php esc_html_e( 'Choose a Ray ID™ to see what blocked it. Use the arrows in the window to step through the others. Repeats of the same request, blocked the same way within a few minutes, share a row.', 'pixelated-origin-lock' ); ?></p>
 		<table class="widefat striped pxol-latest">
 			<thead><tr>
@@ -259,7 +296,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 				<th><?php esc_html_e( 'Ray ID™', 'pixelated-origin-lock' ); ?></th>
 			</tr></thead>
 			<tbody>
-			<?php foreach ( $pxol_summary['repeats'] as $pxol_event ) : ?>
+			<?php foreach ( $pxol_rows as $pxol_event ) : ?>
 				<?php $pxol_count = (int) $pxol_event['count']; ?>
 				<tr>
 					<td class="pxol-nowrap">
@@ -293,6 +330,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php $pxol_paging(); ?>
 	<?php endif; ?>
 
 	<p class="description">
