@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.6
+Stable tag: 0.8.7
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,9 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.8.7 =
+* **Fix:** on Origin Lock > Cloudflare® activity, the percentages in the "Share" columns no longer spill into the next column in some browsers.
 
 = 0.8.6 =
 * **New:** when Origin Lock is managed by chosen people (Settings > Access), the other administrators can see what was blocked without changing anything. Their dashboard widget shows the blocked requests and the 14-day chart, and says who manages Origin Lock. Their Origin Lock menu opens Cloudflare® activity, read-only: no "Refresh now" and no links into Cloudflare®, with who manages Origin Lock at the top.

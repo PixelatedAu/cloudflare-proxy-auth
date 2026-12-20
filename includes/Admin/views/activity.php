@@ -193,7 +193,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 		<table class="widefat striped">
 			<thead><tr>
 				<th><?php esc_html_e( 'Kind', 'pixelated-origin-lock' ); ?></th>
-				<th><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th>
+				<th class="pxol-share-col"><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th>
 				<th><?php esc_html_e( 'What it means', 'pixelated-origin-lock' ); ?></th>
 			</tr></thead>
 			<tbody>
@@ -205,7 +205,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 				?>
 				<tr>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['label'] ); ?></td>
-					<td><?php echo $pxol_share( $pxol_weight, $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
+					<td class="pxol-share-col"><?php echo $pxol_share( $pxol_weight, $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 					<td><?php echo esc_html( $pxol_kinds[ $pxol_kind ]['meaning'] ); ?></td>
 				</tr>
 			<?php endforeach; ?>
@@ -225,7 +225,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 				<div>
 					<h3><?php echo esc_html( $pxol_heads[0] ); ?></h3>
 					<table class="widefat striped">
-						<thead><tr><th><?php echo esc_html( $pxol_heads[1] ); ?></th><th><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th></tr></thead>
+						<thead><tr><th><?php echo esc_html( $pxol_heads[1] ); ?></th><th class="pxol-share-col"><?php esc_html_e( 'Share', 'pixelated-origin-lock' ); ?></th></tr></thead>
 						<tbody>
 						<?php foreach ( $pxol_summary[ $pxol_list ] as $pxol_row ) : ?>
 							<tr>
@@ -240,7 +240,7 @@ $pxol_kinds   = BlockExplainer::kinds();
 								}
 								?>
 								</td>
-								<td><?php echo $pxol_share( $pxol_row['weight'], $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
+								<td class="pxol-share-col"><?php echo $pxol_share( $pxol_row['weight'], $pxol_total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in share_bar(). ?></td>
 							</tr>
 						<?php endforeach; ?>
 						</tbody>
