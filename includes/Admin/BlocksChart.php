@@ -10,7 +10,9 @@
 namespace Pixelated\OriginLock\Admin;
 
 use Pixelated\OriginLock\Cloudflare\Activity;
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Settings;
 
 /**
@@ -40,12 +42,41 @@ final class BlocksChart {
 		$retention        = max( 1, (int) Settings::get( 'log_retention_days' ) );
 		$since            = time() - min( self::DAYS + 1, $retention ) * DAY_IN_SECONDS;
 		$series['origin'] = array(
-			'label' => Settings::MODE_ENFORCE === Settings::get( 'mode' )
-				? __( 'Blocked by Origin Lock', 'pixelated-origin-lock' )
-				: __( 'Origin Lock would have blocked', 'pixelated-origin-lock' ),
+			'label' => self::origin_label(),
 			'days'  => Activity::by_day( Logger::hourly_counts( Logger::CH_ENFORCEMENT, $since ), time() - $retention * DAY_IN_SECONDS, self::DAYS ),
 		);
 		return $series;
+	}
+
+	/**
+	 * The name of Origin Lock's own series; the asterisk points to footnote().
+	 */
+	public static function origin_label(): string {
+		return __( 'Bypassed Cloudflare®*', 'pixelated-origin-lock' );
+	}
+
+	/**
+	 * What the "Bypassed Cloudflare®*" series counts, printed under its chart.
+	 *
+	 * Worded for whether blocking is on right now (enforce mode, not paused).
+	 * Only people who manage the plugin are pointed to the log: others
+	 * cannot open it.
+	 */
+	public static function footnote(): string {
+		$blocking = Settings::MODE_ENFORCE === Settings::get( 'mode' ) && ! Pause::active();
+		$text     = $blocking
+			? __( '* Direct requests to this web server, bypassing the Cloudflare® firewall. Origin Lock blocked them unless Origin Lock protection was off, in monitor mode or paused.', 'pixelated-origin-lock' )
+			: __( '* Direct requests to this web server, bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', 'pixelated-origin-lock' );
+		$html     = esc_html( $text );
+		if ( Access::current_user_can() ) {
+			$link  = '<a href="' . esc_url( Admin::url( Admin::PAGE_LOGS, array( 'channel' => Logger::CH_ENFORCEMENT ) ) ) . '">' . esc_html__( 'Origin Lock > Logs (channel "Blocking")', 'pixelated-origin-lock' ) . '</a>';
+			$html .= ' ' . sprintf(
+				/* translators: %s: link to the log, "Origin Lock > Logs (channel "Blocking")" */
+				esc_html__( 'Each one is listed in %s.', 'pixelated-origin-lock' ),
+				$link
+			);
+		}
+		return '<p class="description pxol-chart-footnote">' . $html . '</p>';
 	}
 
 	/**
@@ -87,7 +118,7 @@ final class BlocksChart {
 				'values' => $one['days'],
 			);
 		}
-		ColumnChart::render(
+		$drawn = ColumnChart::render(
 			array(
 				'series'        => $draw,
 				'columns'       => $columns,
@@ -97,6 +128,9 @@ final class BlocksChart {
 				'table_head'    => __( 'Date', 'pixelated-origin-lock' ),
 			)
 		);
+		if ( $drawn && isset( $series['origin'] ) ) {
+			echo self::footnote(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in footnote().
+		}
 	}
 
 	/**

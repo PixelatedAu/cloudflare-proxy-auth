@@ -70,11 +70,32 @@ class BlocksChartTest extends TestCase {
 		DashboardWidget::render();
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
-		$this->assertStringContainsString( 'Blocked by Origin Lock', $html );
+		$this->assertStringContainsString( 'Bypassed Cloudflare®*', $html );
+		$this->assertStringContainsString( 'Bypassed Cloudflare® (24 hours)*', $html );
+		$this->assertStringContainsString( 'Origin Lock blocked them unless', $html );
+		$this->assertStringContainsString( 'channel=enforcement', $html );
 		$this->assertSame( 14, preg_match_all( '/class="pxol-chart-col[ "]/', $html ) );
 		$this->assertStringContainsString( '<div class="screen-reader-text"><table>', $html );
 		$this->assertStringContainsString( 'no data yet', $html );
 		$this->assertMatchesRegularExpression( '/pxol-s1" style="height:60%"/', $html, '12 of a scale of 20' );
+	}
+
+	/**
+	 * The footnote follows whether blocking is on, and only managers get the log link.
+	 */
+	public function test_footnote() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Settings::update( array( 'mode' => Settings::MODE_ENFORCE ) );
+		$on = BlocksChart::footnote();
+		$this->assertStringContainsString( 'Origin Lock blocked them unless Origin Lock protection was off, in monitor mode or paused.', $on );
+		$this->assertStringContainsString( 'Each one is listed in <a href=', $on );
+		$this->assertStringContainsString( 'Origin Lock &gt; Logs (channel &quot;Blocking&quot;)</a>', $on );
+
+		Settings::update( array( 'mode' => Settings::MODE_MONITOR ) );
+		$this->assertStringContainsString( 'bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', BlocksChart::footnote() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertStringNotContainsString( 'Logs', BlocksChart::footnote(), 'People who cannot open the log are not sent there' );
 	}
 
 	/**

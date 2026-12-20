@@ -171,7 +171,9 @@ if ( '' !== $pxol_error ) {
 <?php
 echo '<div class="pxol-card pxol-wide pxol-chart-card"><h2 id="pxol-hourly-title">' . esc_html__( 'Blocked requests by hour, last 7 days', 'pixelated-origin-lock' ) . '</h2>';
 echo '<p class="description">' . esc_html__( 'Bursts show automated attacks; hover over an hour for its numbers.', 'pixelated-origin-lock' ) . '</p>';
-ColumnChart::render( ActivityCharts::hourly( $pxol_snapshot ) + array( 'labelled_by' => 'pxol-hourly-title' ) );
+if ( ColumnChart::render( ActivityCharts::hourly( $pxol_snapshot ) + array( 'labelled_by' => 'pxol-hourly-title' ) ) ) {
+	echo BlocksChart::footnote(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in footnote().
+}
 echo '</div>';
 ?>
 

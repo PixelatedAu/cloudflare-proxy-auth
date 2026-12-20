@@ -69,7 +69,7 @@ final class ActivityCharts {
 			);
 		}
 		$series['origin'] = array(
-			'label'  => Settings::MODE_ENFORCE === Settings::get( 'mode' ) ? __( 'Blocked by Origin Lock', 'pixelated-origin-lock' ) : __( 'Origin Lock would have blocked', 'pixelated-origin-lock' ),
+			'label'  => BlocksChart::origin_label(),
 			'class'  => 'pxol-s2',
 			'values' => $values['origin'],
 		);

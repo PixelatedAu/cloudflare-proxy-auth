@@ -129,10 +129,9 @@ final class DashboardWidget {
 	 * @return array<string, string>
 	 */
 	private static function block_rows(): array {
-		$rows           = array();
-		$label          = Settings::MODE_ENFORCE === Settings::get( 'mode' ) ? __( 'Blocked in the last 24 hours', 'pixelated-origin-lock' ) : __( 'Would have been blocked (24 hours)', 'pixelated-origin-lock' );
-		$rows[ $label ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
-		$activity       = \Pixelated\OriginLock\Cloudflare\Activity::last();
+		$rows = array();
+		$rows[ __( 'Bypassed Cloudflare® (24 hours)*', 'pixelated-origin-lock' ) ] = number_format_i18n( Logger::count_since( Logger::CH_ENFORCEMENT, time() - DAY_IN_SECONDS ) );
+		$activity = \Pixelated\OriginLock\Cloudflare\Activity::last();
 		if ( $activity && is_array( $activity['day'] ?? null ) ) {
 			$rows[ __( 'Blocked by Cloudflare® (24 hours)', 'pixelated-origin-lock' ) ] = number_format_i18n( (int) $activity['day']['blocked'] );
 		}

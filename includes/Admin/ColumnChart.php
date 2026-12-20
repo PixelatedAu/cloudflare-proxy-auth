@@ -45,8 +45,9 @@ final class ColumnChart {
 	 * columns without gaps).
 	 *
 	 * @param array<string, mixed> $chart The chart.
+	 * @return bool Whether anything was drawn (nothing when no column is known).
 	 */
-	public static function render( array $chart ): void {
+	public static function render( array $chart ): bool {
 		$series  = (array) $chart['series'];
 		$columns = (array) $chart['columns'];
 		$totals  = array();
@@ -56,7 +57,7 @@ final class ColumnChart {
 			$totals[ $col ] = $known ? array_sum( $known ) : null;
 		}
 		if ( ! array_filter( $totals, static fn( $t ) => null !== $t ) ) {
-			return;
+			return false;
 		}
 		$top         = self::scale( (int) max( array_map( 'intval', $totals ) ) );
 		$labelled_by = (string) ( $chart['labelled_by'] ?? '' );
@@ -125,6 +126,7 @@ final class ColumnChart {
 		}
 		echo '</tbody></table></div>';
 		echo '</figure>';
+		return true;
 	}
 
 	/**
