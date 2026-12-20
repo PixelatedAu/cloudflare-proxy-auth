@@ -29,6 +29,11 @@ final class Activity {
 	public const EVENT_LIMIT = 500;
 
 	/**
+	 * Rows on each page of "Latest" on the activity page.
+	 */
+	public const LATEST_PER_PAGE = 25;
+
+	/**
 	 * Days of hourly block counts kept for the dashboard chart. Each refresh
 	 * reads the last week, so a longer history builds up over time.
 	 */
@@ -408,7 +413,7 @@ final class Activity {
 			'countries' => self::top( $places ),
 			'sources'   => self::top( $sources ),
 			'latest'    => array_slice( $stopped, 0, 25 ),
-			'repeats'   => array_slice( self::repeats( $stopped ), 0, 25 ),
+			'repeats'   => self::repeats( $stopped ),
 		);
 	}
 

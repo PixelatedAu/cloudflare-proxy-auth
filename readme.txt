@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.7
+Stable tag: 0.8.8
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,9 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.8.8 =
+* **Changed:** on Origin Lock > Cloudflare® activity, the tables under "What was blocked in the last 7 days" scroll on their own instead of making the page longer: the header row stays put while the rows scroll. A button on the right of each heading expands a table to the height of the window (full screen on a phone; press it again, or Escape on a phone, to go back). "Latest" now lists every blocked request Cloudflare® returned, 25 to a page.
 
 = 0.8.7 =
 * **Fix:** on Origin Lock > Cloudflare® activity, the percentages in the "Share" columns no longer spill into the next column in some browsers.
