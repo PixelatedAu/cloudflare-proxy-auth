@@ -43,7 +43,7 @@ final class Scheduler {
 	 * Run due tasks. Each task is isolated so one failure does not stop the rest.
 	 */
 	public static function tick(): void {
-		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'expire_htaccess_debug', 'repair_htaccess', 'check_certificate', 'check_security', 'refresh_activity' ) as $task ) {
+		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'expire_htaccess_debug', 'repair_htaccess', 'check_certificate', 'check_security', 'refresh_rule_tags', 'refresh_activity' ) as $task ) {
 			try {
 				self::$task();
 			} catch ( OriginLockException $e ) {
@@ -59,6 +59,13 @@ final class Scheduler {
 	 */
 	public static function check_security(): void {
 		\Pixelated\OriginLock\Cloudflare\SecurityChecks::scheduled_refresh();
+	}
+
+	/**
+	 * Re-read the tags of Cloudflare's managed rules once a day.
+	 */
+	public static function refresh_rule_tags(): void {
+		\Pixelated\OriginLock\Cloudflare\RuleTags::scheduled_refresh();
 	}
 
 	/**

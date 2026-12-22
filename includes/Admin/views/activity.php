@@ -13,6 +13,7 @@ use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
+use Pixelated\OriginLock\Cloudflare\RuleContext;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 
 defined( 'ABSPATH' ) || exit;
@@ -238,6 +239,9 @@ $pxol_kinds   = BlockExplainer::kinds();
 									echo esc_html( Activity::country_name( $pxol_row['key'] ) );
 								} else {
 									echo esc_html( $pxol_row['key'] );
+									if ( 'rules' === $pxol_list ) {
+										View::rule_context( RuleContext::of( $pxol_row['key'], $pxol_row['source'] ), $pxol_manager );
+									}
 								}
 								?>
 								</td>

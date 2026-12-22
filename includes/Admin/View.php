@@ -423,6 +423,45 @@ final class View {
 	}
 
 	/**
+	 * What a rule under "Top rules" is about, below its name.
+	 *
+	 * @param array{text: string, cves: array<string, string>, tags: string[], docs: string, own: bool} $context From RuleContext::of().
+	 * @param bool                                                                                      $manager Whether to link into the Cloudflare dashboard.
+	 */
+	public static function rule_context( array $context, bool $manager ): void {
+		if ( '' !== $context['text'] ) {
+			echo '<span class="pxol-rule-note">' . esc_html( $context['text'] ) . '</span>';
+		}
+		if ( $context['tags'] ) {
+			/* translators: %s: list of tags, e.g. "WordPress · SQL injection" */
+			echo '<span class="pxol-rule-note">' . esc_html( sprintf( __( 'Tags: %s', 'pixelated-origin-lock' ), implode( ' · ', $context['tags'] ) ) ) . '</span>';
+		}
+		$links = array();
+		foreach ( $context['cves'] as $cve => $url ) {
+			/* translators: %s: CVE number */
+			$links[] = self::external_link( $url, sprintf( __( 'About %s', 'pixelated-origin-lock' ), $cve ) );
+		}
+		if ( $context['own'] && $manager ) {
+			$links[] = DashboardLinks::html( DashboardLinks::SECURITY_RULES, __( 'See your rules', 'pixelated-origin-lock' ) );
+		} elseif ( ! $context['cves'] && '' !== $context['docs'] ) {
+			$links[] = self::external_link( $context['docs'], __( 'Cloudflare® documentation', 'pixelated-origin-lock' ) );
+		}
+		if ( $links ) {
+			echo '<span class="pxol-rule-note pxol-rule-links">' . implode( ' ', $links ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+	}
+
+	/**
+	 * A link to a public page, in a new tab.
+	 *
+	 * @param string $url   Address.
+	 * @param string $label Text.
+	 */
+	private static function external_link( string $url, string $label ): string {
+		return '<a class="pxol-cf-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
+	}
+
+	/**
 	 * "Token permissions": what each of the API token's permissions is for,
 	 * whether it works, and how to add a missing one. Every message about a
 	 * missing permission links here. Only when connected.
@@ -437,6 +476,7 @@ final class View {
 			TokenPermissions::OK      => 'pxol-badge-good',
 			TokenPermissions::MISSING => 'pxol-badge-warn',
 			TokenPermissions::UNKNOWN => 'pxol-badge-off',
+			TokenPermissions::NOT_SET => 'pxol-badge-off',
 		);
 		echo '<div class="pxol-card" id="' . esc_attr( TokenPermissions::ANCHOR ) . '"><h2>' . esc_html__( 'Token permissions', 'pixelated-origin-lock' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Blocking needs only the first two permissions. The others are optional and only let the plugin read: they turn on the security checks, the SSL/TLS mode check and Cloudflare® activity.', 'pixelated-origin-lock' ) . '</p>';
@@ -451,7 +491,7 @@ final class View {
 		echo '</tbody></table>';
 
 		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$adds = $missing ? $missing : array_values( array_filter( $all, static fn( $p ) => ! $p['required'] ) );
+		$adds = $missing ? $missing : array_values( array_filter( $all, static fn( $p ) => ! $p['required'] && ! $p['extra'] ) );
 		echo $missing ? '<h3>' . esc_html__( 'How to add the missing permissions', 'pixelated-origin-lock' ) . '</h3>' : '<details class="pxol-details"><summary>' . esc_html__( 'How to add a permission', 'pixelated-origin-lock' ) . '</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped parts.
 		echo '<ol class="pxol-steps">';
 		$steps = array(
@@ -468,6 +508,24 @@ final class View {
 		self::step_items( $steps );
 		echo '</ol>';
 		echo $missing ? '' : '</details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup.
+		foreach ( $all as $permission ) {
+			if ( ! $permission['extra'] || TokenPermissions::OK === $permission['status'] ) {
+				continue;
+			}
+			/* translators: %s: permission, e.g. "Account WAF: Read" */
+			echo '<details class="pxol-details"><summary>' . esc_html( sprintf( __( 'How to add %s (extra detail only)', 'pixelated-origin-lock' ), $permission['row'] . ': ' . $permission['level'] ) ) . '</summary><ol class="pxol-steps">';
+			self::step_items(
+				array(
+					$steps[0],
+					$steps[1],
+					/* translators: 1: permission row, e.g. "Account WAF", 2: section, e.g. "App Security", 3: "Read" */
+					sprintf( __( 'This permission belongs to the account, not the domain, so it needs its own policy: under Policies, add an Account policy for the Cloudflare® account this domain is in. Search it for "%1$s" and tick only "%3$s" in that row (under %2$s). Leave the policy for the domain as it is.', 'pixelated-origin-lock' ), $permission['row'], $permission['group'], $permission['level'] ),
+					$steps[ count( $steps ) - 2 ],
+					$steps[ count( $steps ) - 1 ],
+				)
+			);
+			echo '</ol></details>';
+		}
 		echo '<p>';
 		self::button( 'pxol_check_permissions', __( 'Check permissions', 'pixelated-origin-lock' ), $missing ? 'primary' : 'secondary', array(), false, 'update' );
 		echo '</p></div>';

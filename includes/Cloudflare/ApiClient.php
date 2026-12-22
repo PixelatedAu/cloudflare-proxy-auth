@@ -96,6 +96,7 @@ final class ApiClient {
 	public static function forget_token(): void {
 		Store::delete( self::TOKEN_OPTION );
 		Activity::forget();
+		RuleTags::forget();
 		SecurityChecks::forget();
 	}
 
