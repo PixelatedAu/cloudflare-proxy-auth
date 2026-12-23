@@ -19,6 +19,7 @@ use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Cloudflare\RuleContext;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TokenPermissions;
@@ -202,7 +203,23 @@ final class Abilities {
 				),
 			),
 		);
-		$counts     = array(
+		$strings    = array(
+			'type'  => 'array',
+			'items' => array( 'type' => 'string' ),
+		);
+		$rule_list  = $share_list( 'rule' );
+
+		$rule_list['items']['properties'] += array(
+			'meaning' => array(
+				'type'        => 'string',
+				'description' => __( 'What the rule or feature protects against, in plain words; may be empty.', 'pixelated-origin-lock' ),
+			),
+			'cves'    => $strings,
+			'tags'    => $strings,
+			'links'   => $strings,
+		);
+
+		$counts = array(
 			'type'       => array( 'object', 'null' ),
 			'properties' => array(
 				'blocked'    => array( 'type' => 'integer' ),
@@ -237,7 +254,7 @@ final class Abilities {
 						'last_7_days'   => $counts,
 						'kinds'         => $share_list( 'kind' ),
 						'top_paths'     => $share_list( 'path' ),
-						'top_rules'     => $share_list( 'rule' ),
+						'top_rules'     => $rule_list,
 						'top_countries' => $share_list( 'country' ),
 						'latest'        => array(
 							'type'  => 'array',
@@ -352,7 +369,7 @@ final class Abilities {
 									'purpose'  => array( 'type' => 'string' ),
 									'status'   => array(
 										'type' => 'string',
-										'enum' => array( TokenPermissions::OK, TokenPermissions::MISSING, TokenPermissions::UNKNOWN ),
+										'enum' => array( TokenPermissions::OK, TokenPermissions::MISSING, TokenPermissions::UNKNOWN, TokenPermissions::NOT_SET ),
 									),
 								),
 							),
@@ -708,7 +725,20 @@ final class Abilities {
 			'last_7_days'   => $snapshot['week'] ?? null,
 			'kinds'         => $summary['sampled'] ? $kinds : array(),
 			'top_paths'     => $list( $summary['paths'], 'path' ),
-			'top_rules'     => $list( $summary['rules'], 'rule' ),
+			'top_rules'     => array_map(
+				static function ( $row ) use ( $share ) {
+					$context = RuleContext::of( $row['key'], $row['source'] );
+					return array(
+						'rule'    => $row['key'],
+						'share'   => $share( $row['weight'] ),
+						'meaning' => $context['text'],
+						'cves'    => array_keys( $context['cves'] ),
+						'tags'    => $context['tags'],
+						'links'   => array_values( $context['cves'] ? $context['cves'] : array_filter( array( $context['docs'] ) ) ),
+					);
+				},
+				$summary['rules']
+			),
 			'top_countries' => $list( $summary['countries'], 'country' ),
 			'latest'        => array_map(
 				static fn( $e ) => array(

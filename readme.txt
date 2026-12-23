@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.0
+Stable tag: 0.9.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,7 +34,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
 * **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Zone Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
+* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Zone Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored). With the optional Account WAF Read permission it reads, once a day, the names and tags of the managed rules Cloudflare® offers your account.
 
 Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -71,6 +71,11 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.9.1 =
+* **New:** "Top rules" on Origin Lock > Cloudflare® activity explains each rule: what it protects against in plain words, and which rules are your own. The name of a rule links to more about it: the Cloudflare Radar page for its CVE number, the Cloudflare® documentation, or your own rules in Cloudflare®.
+* New, optional: Cloudflare® tags (such as "WordPress") on managed rules. Reading them needs the Account WAF Read permission, which covers your whole Cloudflare® account, so it is never pre-filled or reported as missing. Token permissions (Settings > Key and Cloudflare®) shows how to add it.
+* The get-cloudflare-activity ability returns the same explanations.
 
 = 0.9.0 =
 * **New:** Settings > Import/Export copies Origin Lock settings from one site to another, which helps when you look after several sites on the same hosting. Download the export file (or copy it as text), then upload or paste it on the other site. Before anything changes, you see each group of settings (Method, Key and Cloudflare® IPs, Access, Email alerts, Logging, Deactivation) with what the site has now and what the file has, and tick the groups to import ("Select all" ticks them all).

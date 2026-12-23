@@ -383,7 +383,7 @@ final class Activity {
 	 * requests as Cloudflare's sample stands for.
 	 *
 	 * @param array<int, array<string, mixed>> $events Stored events.
-	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int}>, countries: array<int, array{key: string, weight: int}>, sources: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int, source: string}>, countries: array<int, array{key: string, weight: int}>, sources: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
 	 */
 	public static function summary( array $events ): array {
 		$stopped = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
@@ -392,6 +392,7 @@ final class Activity {
 		$rules   = array();
 		$places  = array();
 		$sources = array();
+		$from    = array(); // Rule => source and weight, one per source a name was seen with.
 		$weight  = 0;
 		foreach ( $stopped as $event ) {
 			$w               = (int) $event['weight'];
@@ -401,6 +402,8 @@ final class Activity {
 			$rule            = '' !== $event['rule'] ? (string) $event['rule'] : BlockExplainer::source_name( (string) $event['source'] );
 			self::tally( $paths, (string) $event['path'], $w );
 			self::tally( $rules, $rule, $w );
+			$from[ $rule ]                              = $from[ $rule ] ?? array();
+			$from[ $rule ][ (string) $event['source'] ] = ( $from[ $rule ][ (string) $event['source'] ] ?? 0 ) + $w;
 			self::tally( $places, (string) $event['country'], $w );
 			self::tally( $sources, BlockExplainer::source_name( (string) $event['source'] ), $w );
 		}
@@ -409,7 +412,13 @@ final class Activity {
 			'sampled'   => count( $stopped ),
 			'kinds'     => $kinds,
 			'paths'     => self::top( $paths ),
-			'rules'     => self::top( $rules ),
+			'rules'     => array_map(
+				static function ( $row ) use ( $from ) {
+					$seen = $from[ $row['key'] ];
+					return $row + array( 'source' => (string) array_search( max( $seen ), $seen, true ) );
+				},
+				self::top( $rules )
+			),
 			'countries' => self::top( $places ),
 			'sources'   => self::top( $sources ),
 			'latest'    => array_slice( $stopped, 0, 25 ),

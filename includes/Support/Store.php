@@ -66,6 +66,7 @@ final class Store {
 			'pxol_state',
 			'pxol_version',
 			'pxol_activity',
+			'pxol_rule_tags',
 			'pxol_hidden_checks',
 		);
 	}
