@@ -237,11 +237,10 @@ $pxol_kinds   = BlockExplainer::kinds();
 									echo '<code>' . esc_html( $pxol_row['key'] ) . '</code><br><span class="pxol-small">' . esc_html( BlockExplainer::part_label( BlockExplainer::part( $pxol_row['key'] ) ) ) . '</span>';
 								} elseif ( 'countries' === $pxol_list ) {
 									echo esc_html( Activity::country_name( $pxol_row['key'] ) );
+								} elseif ( 'rules' === $pxol_list ) {
+									View::rule( $pxol_row['key'], RuleContext::of( $pxol_row['key'], $pxol_row['source'] ), $pxol_manager );
 								} else {
 									echo esc_html( $pxol_row['key'] );
-									if ( 'rules' === $pxol_list ) {
-										View::rule_context( RuleContext::of( $pxol_row['key'], $pxol_row['source'] ), $pxol_manager );
-									}
 								}
 								?>
 								</td>

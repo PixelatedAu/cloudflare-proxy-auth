@@ -423,12 +423,27 @@ final class View {
 	}
 
 	/**
-	 * What a rule under "Top rules" is about, below its name.
+	 * A rule under "Top rules": its name, linking to the most useful page
+	 * about it, and what it is about.
 	 *
+	 * @param string                                                                                    $rule    Rule name.
 	 * @param array{text: string, cves: array<string, string>, tags: string[], docs: string, own: bool} $context From RuleContext::of().
 	 * @param bool                                                                                      $manager Whether to link into the Cloudflare dashboard.
 	 */
-	public static function rule_context( array $context, bool $manager ): void {
+	public static function rule( string $rule, array $context, bool $manager ): void {
+		$cves = array();
+		foreach ( $context['cves'] as $cve => $url ) {
+			/* translators: %s: CVE number */
+			$cves[] = array( $url, sprintf( __( 'About %s', 'pixelated-origin-lock' ), $cve ) );
+		}
+		$link = array_shift( $cves );
+		if ( $context['own'] && $manager ) {
+			$link = array( DashboardLinks::url( DashboardLinks::SECURITY_RULES ), __( 'See your rules in Cloudflare®', 'pixelated-origin-lock' ) );
+		} elseif ( ! $link && '' !== $context['docs'] ) {
+			$link = array( $context['docs'], __( 'Cloudflare® documentation', 'pixelated-origin-lock' ) );
+		}
+		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- external_link() escapes its parts.
+		echo $link && '' !== $link[0] ? self::external_link( $link[0], $rule, $link[1] ) : esc_html( $rule );
 		if ( '' !== $context['text'] ) {
 			echo '<span class="pxol-rule-note">' . esc_html( $context['text'] ) . '</span>';
 		}
@@ -436,29 +451,22 @@ final class View {
 			/* translators: %s: list of tags, e.g. "WordPress · SQL injection" */
 			echo '<span class="pxol-rule-note">' . esc_html( sprintf( __( 'Tags: %s', 'pixelated-origin-lock' ), implode( ' · ', $context['tags'] ) ) ) . '</span>';
 		}
-		$links = array();
-		foreach ( $context['cves'] as $cve => $url ) {
-			/* translators: %s: CVE number */
-			$links[] = self::external_link( $url, sprintf( __( 'About %s', 'pixelated-origin-lock' ), $cve ) );
+		// The name links to the first CVE; a rule for several lists the others.
+		foreach ( $cves as $more ) {
+			echo '<span class="pxol-rule-note">' . self::external_link( $more[0], $more[1] ) . '</span>';
 		}
-		if ( $context['own'] && $manager ) {
-			$links[] = DashboardLinks::html( DashboardLinks::SECURITY_RULES, __( 'See your rules', 'pixelated-origin-lock' ) );
-		} elseif ( ! $context['cves'] && '' !== $context['docs'] ) {
-			$links[] = self::external_link( $context['docs'], __( 'Cloudflare® documentation', 'pixelated-origin-lock' ) );
-		}
-		if ( $links ) {
-			echo '<span class="pxol-rule-note pxol-rule-links">' . implode( ' ', $links ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		}
+		// phpcs:enable
 	}
 
 	/**
-	 * A link to a public page, in a new tab.
+	 * A link in a new tab.
 	 *
 	 * @param string $url   Address.
 	 * @param string $label Text.
+	 * @param string $where Where it goes, when the text does not say: shown on hover and read by screen readers.
 	 */
-	private static function external_link( string $url, string $label ): string {
-		return '<a class="pxol-cf-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
+	private static function external_link( string $url, string $label, string $where = '' ): string {
+		return '<a class="pxol-cf-link pxol-rule-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"' . ( '' !== $where ? ' title="' . esc_attr( $where ) . '"' : '' ) . '>' . esc_html( $label ) . '&nbsp;<span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html( trim( $where . ' ' . __( '(opens in a new tab)', 'pixelated-origin-lock' ) ) ) . '</span></a>';
 	}
 
 	/**

@@ -73,7 +73,7 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 == Changelog ==
 
 = 0.9.1 =
-* **New:** "Top rules" on Origin Lock > Cloudflare® activity explains each rule: what a managed rule protects against in plain words, a link to the Cloudflare Radar page for each CVE number, the Cloudflare® documentation for features such as Browser Integrity Check, and which rules are your own.
+* **New:** "Top rules" on Origin Lock > Cloudflare® activity explains each rule: what it protects against in plain words, and which rules are your own. The name of a rule links to more about it: the Cloudflare Radar page for its CVE number, the Cloudflare® documentation, or your own rules in Cloudflare®.
 * New, optional: Cloudflare® tags (such as "WordPress") on managed rules. Reading them needs the Account WAF Read permission, which covers your whole Cloudflare® account, so it is never pre-filled or reported as missing. Token permissions (Settings > Key and Cloudflare®) shows how to add it.
 * The get-cloudflare-activity ability returns the same explanations.
 

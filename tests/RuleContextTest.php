@@ -161,16 +161,28 @@ class RuleContextTest extends TestCase {
 	 * Read-only administrators get no links into the dashboard.
 	 */
 	public function test_display() {
-		$html = static function ( array $context, bool $manager ): string {
+		$html = static function ( string $rule, string $source, bool $manager ): string {
 			ob_start();
-			View::rule_context( $context, $manager );
+			View::rule( $rule, RuleContext::of( $rule, $source ), $manager );
 			return (string) ob_get_clean();
 		};
-		$own  = RuleContext::of( 'WordPress Admin IP Restriction', 'firewallCustom' );
-		$this->assertStringContainsString( 'dash.cloudflare.com', $html( $own, true ) );
-		$this->assertStringNotContainsString( 'dash.cloudflare.com', $html( $own, false ) );
-		$this->assertStringContainsString( 'About CVE-2025-55182', $html( RuleContext::of( 'React - RCE - CVE:CVE-2025-55182', 'firewallManaged' ), false ) );
-		$this->assertSame( '', $html( RuleContext::of( 'New thing', 'somethingNew' ), true ) );
+		$own  = 'WordPress Admin IP Restriction';
+		$this->assertStringContainsString( 'dash.cloudflare.com', $html( $own, 'firewallCustom', true ) );
+		$this->assertStringNotContainsString( 'dash.cloudflare.com', $html( $own, 'firewallCustom', false ) );
+
+		// The name is the link, and says where it goes.
+		$cve = $html( 'React - RCE - CVE:CVE-2025-55182', 'firewallManaged', false );
+		$this->assertMatchesRegularExpression( '#^<a [^>]*/CVE-2025-55182"[^>]* title="About CVE-2025-55182">React - RCE - CVE:CVE-2025-55182&nbsp;#', $cve );
+		$this->assertSame( 1, substr_count( $cve, '<a ' ) );
+		$this->assertStringContainsString( 'title="Cloudflare® documentation">Browser Integrity Check', $html( 'Browser Integrity Check', 'bic', true ) );
+
+		// Several CVEs: the others are listed.
+		$two = $html( 'X - RCE - CVE:CVE-2025-11111, CVE:CVE-2025-22222', 'firewallManaged', true );
+		$this->assertSame( 2, substr_count( $two, '<a ' ) );
+		$this->assertStringContainsString( '>About CVE-2025-22222&nbsp;', $two );
+
+		// Nothing known: just the name, escaped.
+		$this->assertSame( '&lt;b&gt;New', $html( '<b>New', 'somethingNew', true ) );
 	}
 
 	/**
