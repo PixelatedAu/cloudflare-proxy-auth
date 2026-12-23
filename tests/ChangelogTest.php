@@ -121,12 +121,14 @@ class ChangelogTest extends TestCase {
 
 		// Update from an older recorded version.
 		Store::set( Changelog::OPTION, '0.0.1' );
+		Store::set( 'pxol_rule_tags', array( 'tags' => array() ) );
 		Changelog::maybe_flag_update();
 		$notice = Notices::all()[ Changelog::NOTICE ] ?? null;
 		$this->assertNotNull( $notice );
 		$this->assertSame( '0.0.1', $notice['context']['from'] );
 		$this->assertSame( VERSION, $notice['context']['version'] );
 		$this->assertSame( VERSION, Store::get( Changelog::OPTION ) );
+		$this->assertNull( Store::get( 'pxol_rule_tags', null ), 'Data only 0.9.1 used is removed' );
 
 		// Next page load: nothing new.
 		Notices::remove( Changelog::NOTICE );

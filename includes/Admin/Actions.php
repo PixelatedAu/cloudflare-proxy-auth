@@ -168,13 +168,12 @@ final class Actions {
 	private static function check_permissions(): string {
 		\Pixelated\OriginLock\Cloudflare\SslMode::check();
 		\Pixelated\OriginLock\Cloudflare\SecurityChecks::refresh();
-		\Pixelated\OriginLock\Cloudflare\RuleTags::refresh();
 		\Pixelated\OriginLock\Cloudflare\Activity::refresh();
 		$missing = \Pixelated\OriginLock\Cloudflare\TokenPermissions::missing();
 		if ( $missing ) {
 			/* translators: %s: list of permissions */
 			Notices::flash( 'warning', sprintf( __( 'Still missing: %s. Blocking is not affected.', 'pixelated-origin-lock' ), implode( ', ', array_column( $missing, 'name' ) ) ) );
-		} elseif ( array_filter( \Pixelated\OriginLock\Cloudflare\TokenPermissions::all(), static fn( $p ) => 'ok' !== $p['status'] && ! $p['extra'] ) ) {
+		} elseif ( array_filter( \Pixelated\OriginLock\Cloudflare\TokenPermissions::all(), static fn( $p ) => 'ok' !== $p['status'] ) ) {
 			Notices::flash( 'warning', __( 'Cloudflare® could not be asked about every permission just now. Try again in a few minutes.', 'pixelated-origin-lock' ) );
 		} else {
 			Notices::flash( 'success', __( 'Every permission works.', 'pixelated-origin-lock' ) );

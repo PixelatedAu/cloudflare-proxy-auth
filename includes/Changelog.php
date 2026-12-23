@@ -152,6 +152,7 @@ final class Changelog {
 		if ( ! $upgraded ) {
 			return;
 		}
+		Store::delete( 'pxol_rule_tags' ); // Left by 0.9.1, which read rule tags from Cloudflare.
 		Notices::add(
 			self::NOTICE,
 			array(

@@ -215,7 +215,6 @@ final class Abilities {
 				'description' => __( 'What the rule or feature protects against, in plain words; may be empty.', 'pixelated-origin-lock' ),
 			),
 			'cves'    => $strings,
-			'tags'    => $strings,
 			'links'   => $strings,
 		);
 
@@ -369,7 +368,7 @@ final class Abilities {
 									'purpose'  => array( 'type' => 'string' ),
 									'status'   => array(
 										'type' => 'string',
-										'enum' => array( TokenPermissions::OK, TokenPermissions::MISSING, TokenPermissions::UNKNOWN, TokenPermissions::NOT_SET ),
+										'enum' => array( TokenPermissions::OK, TokenPermissions::MISSING, TokenPermissions::UNKNOWN ),
 									),
 								),
 							),
@@ -733,7 +732,6 @@ final class Abilities {
 						'share'   => $share( $row['weight'] ),
 						'meaning' => $context['text'],
 						'cves'    => array_keys( $context['cves'] ),
-						'tags'    => $context['tags'],
 						'links'   => array_values( $context['cves'] ? $context['cves'] : array_filter( array( $context['docs'] ) ) ),
 					);
 				},
