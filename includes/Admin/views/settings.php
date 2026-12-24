@@ -195,7 +195,7 @@ if ( 'hardening' === $pxol_tab ) {
 			$pxol_file    = file_exists( Htaccess::path() ) ? (string) file_get_contents( Htaccess::path() ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 			$pxol_written = Htaccess::current_block( $pxol_file );
 			$pxol_rules   = Configurator::block( $pxol_settings );
-			if ( null !== $pxol_written && Htaccess::normalize( $pxol_written ) === $pxol_rules ) {
+			if ( null !== $pxol_written && Htaccess::contains_rules( $pxol_written, $pxol_rules ) ) {
 				/* translators: %s: ISO 8601 date and time */
 				echo '<p class="description">' . esc_html( sprintf( __( 'Currently in .htaccess, last updated %s (site time).', 'pixelated-origin-lock' ), Htaccess::last_updated( $pxol_file ) ) ) . '</p>';
 				View::code_block( $pxol_written );
