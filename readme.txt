@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.2
+Stable tag: 0.9.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -72,7 +72,9 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 
 == Changelog ==
 
-= 0.9.2 =
+= 0.9.3 =
+* **Fix:** some plugins and tools change the spacing in .htaccess when they save the file (All-In-One Security removes the indentation, for example). Origin Lock took that for a change to its rules, put them back and sent an email. It now sees that the rules are the same, leaves them alone and notes it once in the log.
+* **Fix:** if another tool had added spaces around the lines that mark the Origin Lock rules in .htaccess, deactivating, pausing or deleting Origin Lock could leave the rules behind without saying so. They are now removed, and if the line that ends them is missing, you are told what to delete.
 * **Removed:** the optional Account WAF Read permission and the tags it added under Top rules. It gave the token access to your whole Cloudflare® account for very little extra detail. If you added it to your API token for Origin Lock, you can take it off again. The explanations and links under Top rules stay.
 
 = 0.9.1 =
