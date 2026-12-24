@@ -70,12 +70,12 @@ final class BlocksChart {
 			: __( '* Direct requests to this web server, bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', 'pixelated-origin-lock' );
 		$html     = esc_html( $text );
 		if ( $blocking && Settings::LAYER_HTACCESS === Settings::get( 'layer' ) ) {
-			$html .= ' ' . esc_html__( 'Requests the web server refuses through .htaccess never reach WordPress, so they are not counted here.', 'pixelated-origin-lock' );
+			$html .= ' ' . esc_html__( 'Requests the web server blocks through .htaccess never reach WordPress, so they are not counted here.', 'pixelated-origin-lock' );
 		}
 		if ( Access::current_user_can() && Settings::get( 'log_blocked' ) ) {
-			$link  = '<a href="' . esc_url( Admin::url( Admin::PAGE_LOGS, array( 'channel' => Logger::CH_ENFORCEMENT ) ) ) . '">' . esc_html__( 'Origin Lock > Logs (channel "Blocking")', 'pixelated-origin-lock' ) . '</a>';
+			$link  = '<a href="' . esc_url( Admin::url( Admin::PAGE_LOGS, array( 'channel' => Logger::CH_ENFORCEMENT ) ) ) . '">' . esc_html__( 'Origin Lock > Logs (area "Blocking")', 'pixelated-origin-lock' ) . '</a>';
 			$html .= ' ' . sprintf(
-				/* translators: %s: link to the log, "Origin Lock > Logs (channel "Blocking")" */
+				/* translators: %s: link to the log, "Origin Lock > Logs (area "Blocking")" */
 				esc_html__( 'Each one is listed in %s.', 'pixelated-origin-lock' ),
 				$link
 			);

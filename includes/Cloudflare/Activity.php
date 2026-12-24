@@ -544,7 +544,7 @@ final class Activity {
 					'to'   => self::iso( $now - $window[0] * DAY_IN_SECONDS ),
 					'ray'  => $ray,
 				),
-				'look up a Ray ID'
+				'look up a Ray ID™'
 			);
 			$found   = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$event   = $found['event'][0] ?? null;
@@ -621,8 +621,8 @@ final class Activity {
 			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare®: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
 			$out['advice']   = __( 'Errors in the 500s come from this server or from the Cloudflare® connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
 		} elseif ( 403 === $status ) {
-			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site blocked it (HTTP 403).', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Something on this server blocked the request, such as a security plugin or a rule in .htaccess. Origin Lock only blocks requests that bypass Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
 		} else {
 			/* translators: %d: HTTP status code */
 			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare® passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );

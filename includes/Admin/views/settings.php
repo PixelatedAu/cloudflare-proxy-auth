@@ -34,7 +34,7 @@ $pxol_server    = Environment::server();
 <?php
 $pxol_tabs = array(
 	'method'       => __( 'Method', 'pixelated-origin-lock' ),
-	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare®', 'pixelated-origin-lock' ) : __( 'Cloudflare® IPs', 'pixelated-origin-lock' ),
+	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare®', 'pixelated-origin-lock' ) : __( 'Cloudflare® IP addresses', 'pixelated-origin-lock' ),
 	'server'       => __( 'Server addresses', 'pixelated-origin-lock' ),
 	'access'       => __( 'Access', 'pixelated-origin-lock' ),
 	'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
@@ -58,7 +58,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<?php View::form_open( 'pxol_save_settings', array( 'method', 'layer' ) ); ?>
 		<h3><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></h3>
 		<?php View::method_choices( (string) $pxol_settings['method'], $pxol_recommend ); ?>
-		<h3><?php esc_html_e( 'Where to block', 'pixelated-origin-lock' ); ?></h3>
+		<h3><?php esc_html_e( 'Blocking location', 'pixelated-origin-lock' ); ?></h3>
 		<?php
 		View::choice( 'layer', Settings::LAYER_HTACCESS, $pxol_settings['layer'], 'layer_htaccess', Settings::LAYER_HTACCESS === $pxol_recommend['layer'], $pxol_recommend['htaccess_available'] ? '' : __( 'Not available on this web server.', 'pixelated-origin-lock' ) );
 		View::choice( 'layer', Settings::LAYER_PHP, $pxol_settings['layer'], 'layer_php', Settings::LAYER_PHP === $pxol_recommend['layer'] );
@@ -90,7 +90,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<?php View::server_ips_field(); ?>
 		<?php submit_button( __( 'Save addresses', 'pixelated-origin-lock' ) ); ?>
 	</form>
-	<?php View::button( 'pxol_detect', __( 'Detect again', 'pixelated-origin-lock' ) ); ?>
+	<?php View::button( 'pxol_detect', __( 'Check now', 'pixelated-origin-lock' ) ); ?>
 </div>
 <?php endif; ?>
 
@@ -168,7 +168,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<p><?php esc_html_e( 'Clicking Deactivate on the Plugins screen asks what to do (and offers to pause blocking instead). This choice is the default, and is used for bulk deactivation and WP-CLI. It only applies when blocking is done in .htaccess; blocking inside WordPress always stops when the plugin is off.', 'pixelated-origin-lock' ); ?></p>
 	<?php View::form_open( 'pxol_save_settings', array( 'on_deactivate' ) ); ?>
 		<p><label><input type="radio" name="pxol[on_deactivate]" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_REMOVE ); ?>" <?php checked( $pxol_settings['on_deactivate'], Settings::ON_DEACTIVATE_REMOVE ); ?>> <?php esc_html_e( 'Stop blocking: remove the .htaccess rules (recommended, so deactivating is always a way back in)', 'pixelated-origin-lock' ); ?></label></p>
-		<p><label><input type="radio" name="pxol[on_deactivate]" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_KEEP ); ?>" <?php checked( $pxol_settings['on_deactivate'], Settings::ON_DEACTIVATE_KEEP ); ?>> <?php esc_html_e( 'Keep blocking: leave the .htaccess rules in place. While the plugin is off, the key does not rotate, the IP list is not updated and the wp-config.php emergency switch does not work.', 'pixelated-origin-lock' ); ?></label></p>
+		<p><label><input type="radio" name="pxol[on_deactivate]" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_KEEP ); ?>" <?php checked( $pxol_settings['on_deactivate'], Settings::ON_DEACTIVATE_KEEP ); ?>> <?php esc_html_e( 'Keep blocking: leave the .htaccess rules in place. While the plugin is off, the key is not changed, the IP list is not updated and the wp-config.php emergency switch does not work.', 'pixelated-origin-lock' ); ?></label></p>
 		<?php submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary' ); ?>
 	</form>
 </div>
@@ -205,7 +205,7 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 		<p><?php esc_html_e( 'Your server does not use .htaccess. For the strongest protection on Nginx, ask your host to add this inside the site\'s server { } block:', 'pixelated-origin-lock' ); ?></p>
 		<?php
 		View::code_block( Rules::nginx( $pxol_settings['method'], $pxol_settings['header_name'], KeyManager::active() ? KeyManager::active() : 'YOUR-KEY', IpRanges::all(), $pxol_settings['server_ips'] ) );
-		echo '<p class="description">' . esc_html__( 'Note: Nginx rules cannot follow automatic key rotation. Use a manual key if you add the key rule to Nginx.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Note: Nginx rules cannot follow automatic key changes. Use a manual key if you add the key rule to Nginx.', 'pixelated-origin-lock' ) . '</p>';
 		?>
 	<?php endif; ?>
 </div>

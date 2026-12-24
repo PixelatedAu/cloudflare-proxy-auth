@@ -115,7 +115,7 @@ final class Scheduler {
 			Notices::remove( 'cf_rule_sync_failed' );
 			Notices::remove( 'rotation_failing' );
 			self::set_state( 'rotation_failures', 0 );
-			Logger::log( Logger::INFO, Logger::CH_KEYS, 'Scheduled key rotation completed.', array( 'interval' => Settings::rotation_label() ) );
+			Logger::log( Logger::INFO, Logger::CH_KEYS, 'Scheduled key change completed.', array( 'interval' => Settings::rotation_label() ) );
 		} catch ( OriginLockException $e ) {
 			$failures = (int) self::state( 'rotation_failures' ) + 1;
 			self::set_state( 'rotation_failures', $failures );
@@ -148,7 +148,7 @@ final class Scheduler {
 		self::set_state( 'last_purge', time() );
 		$deleted = Logger::purge();
 		if ( $deleted ) {
-			Logger::log( Logger::DEBUG, Logger::CH_SYSTEM, sprintf( 'Purged %d old log entries.', $deleted ) );
+			Logger::log( Logger::DEBUG, Logger::CH_SYSTEM, sprintf( 'Deleted %d old log entries.', $deleted ) );
 		}
 	}
 
@@ -180,8 +180,8 @@ final class Scheduler {
 			Logger::WARNING,
 			Logger::CH_HTACCESS,
 			'missing' === $what
-				? 'The protection rules were missing from .htaccess; restoring them.'
-				: 'The protection rules in .htaccess were changed by something else; restoring them.',
+				? 'The Origin Lock rules were missing from .htaccess; restoring them.'
+				: 'The Origin Lock rules in .htaccess were changed by something else; restoring them.',
 			array( 'file' => $path )
 		);
 		Configurator::refresh_htaccess();

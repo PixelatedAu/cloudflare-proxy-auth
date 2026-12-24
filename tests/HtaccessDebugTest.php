@@ -207,7 +207,7 @@ class HtaccessDebugTest extends TestCase {
 		$this->assertStringContainsString( 'page=pxol-settings&tab=htaccess', $mailer->AltBody );
 		$this->assertStringContainsString( 'Attached: a copy of .htaccess', $mailer->AltBody );
 		$this->assertStringNotContainsString( '<', $mailer->AltBody );
-		$this->assertLessThan( strpos( $mailer->AltBody, 'The protection rules' ), strpos( $mailer->AltBody, 'Do not forward' ) );
+		$this->assertLessThan( strpos( $mailer->AltBody, 'The Origin Lock rules' ), strpos( $mailer->AltBody, 'Do not forward' ) );
 
 		reset_phpmailer_instance();
 		\Pixelated\OriginLock\Notifier::send( 'other', 'Subject', 'Plain body' );

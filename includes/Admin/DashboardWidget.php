@@ -155,8 +155,8 @@ final class DashboardWidget {
 		}
 
 		$rows = array(
-			__( 'Method', 'pixelated-origin-lock' )      => $options[ 'method_' . $settings['method'] ]['title'],
-			__( 'Blocking in', 'pixelated-origin-lock' ) => $options[ 'layer_' . $settings['layer'] ]['title'],
+			__( 'Method', 'pixelated-origin-lock' ) => $options[ 'method_' . $settings['method'] ]['title'],
+			__( 'Blocking location', 'pixelated-origin-lock' ) => $options[ 'layer_' . $settings['layer'] ]['title'],
 		);
 		if ( Settings::uses_key( (string) $settings['method'] ) ) {
 			$keys = KeyManager::state();
@@ -180,7 +180,7 @@ final class DashboardWidget {
 
 		$certificate = \Pixelated\OriginLock\Cloudflare\OriginCertificate::last();
 		if ( $certificate ) {
-			$rows[ __( 'Origin certificate', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\OriginCertificate::summary( $certificate );
+			$rows[ __( 'Certificate on this server', 'pixelated-origin-lock' ) ] = \Pixelated\OriginLock\Cloudflare\OriginCertificate::summary( $certificate );
 		}
 		$ssl_mode = \Pixelated\OriginLock\Cloudflare\SslMode::last();
 		if ( $ssl_mode && '' !== (string) ( $ssl_mode['value'] ?? '' ) ) {

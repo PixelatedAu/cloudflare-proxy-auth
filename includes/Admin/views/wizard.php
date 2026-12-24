@@ -60,7 +60,7 @@ $pxol_heading   = static function ( string $step, string $title ) {
 switch ( $pxol_step ) {
 	case 'check':
 		$pxol_heading( 'check', __( 'Check your server', 'pixelated-origin-lock' ) );
-		echo '<p>' . esc_html__( 'The plugin will check which web server you have, whether this site is behind Cloudflare®, whether your server rewrites visitor IP addresses, whether it can edit .htaccess and reach the internet, and what the server\'s own IP addresses are. Nothing is changed.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p>' . esc_html__( 'The plugin will check which web server you have, whether this site is behind Cloudflare®, whether your server replaces the Cloudflare® address with the visitor\'s, whether it can edit .htaccess and reach the internet, and what the server\'s own IP addresses are. Nothing is changed.', 'pixelated-origin-lock' ) . '</p>';
 		View::button( 'pxol_detect', $pxol_detection ? __( 'Run the checks again', 'pixelated-origin-lock' ) : __( 'Run the checks', 'pixelated-origin-lock' ), $pxol_detection ? 'secondary' : 'primary' );
 		if ( $pxol_detection ) {
 			View::detection_summary( $pxol_detection );
@@ -87,9 +87,9 @@ switch ( $pxol_step ) {
 			$pxol_disabled = sprintf( __( 'Not available: %s does not read .htaccess files.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
 		} elseif ( Settings::uses_ip( (string) $pxol_settings['method'] ) && ! Environment::supports_htaccess_require( $pxol_server ) ) {
 			/* translators: %s: web server name */
-			$pxol_disabled = sprintf( __( 'Not available with the IP method: %s cannot use "Require ip" rules in .htaccess.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
+			$pxol_disabled = sprintf( __( 'Not available with the IP address method: %s cannot use "Require ip" rules in .htaccess.', 'pixelated-origin-lock' ), Environment::label( $pxol_server ) );
 		} elseif ( Settings::METHOD_IP === (string) $pxol_settings['method'] && \Pixelated\OriginLock\Cloudflare\Detector::ip_check_in_wordpress_only() ) {
-			$pxol_disabled = __( 'Not available with the IP method on its own: your server replaces the Cloudflare® address before .htaccess runs. Choose both checks to use .htaccess.', 'pixelated-origin-lock' );
+			$pxol_disabled = __( 'Not available with the IP address method on its own: your server replaces the Cloudflare® address before .htaccess runs. Choose both checks to use .htaccess.', 'pixelated-origin-lock' );
 		}
 		$pxol_selected = Wizard::selected( 'layer', '' === $pxol_disabled ? array( Settings::LAYER_HTACCESS, Settings::LAYER_PHP ) : array( Settings::LAYER_PHP ) );
 		$pxol_nav( 'layer', array( 'layer' ) );

@@ -32,7 +32,7 @@ final class Uninstaller {
 	public static function run(): void {
 		if ( ! self::user_may_uninstall() ) {
 			self::stop(
-				__( 'Only the people chosen to manage Origin Lock (Origin Lock > Settings > Who can manage this plugin) can delete it.', 'pixelated-origin-lock' ),
+				__( 'Only the people chosen to manage Origin Lock (Origin Lock > Settings > Access) can delete it.', 'pixelated-origin-lock' ),
 				array(),
 				array(),
 				false
@@ -70,13 +70,13 @@ final class Uninstaller {
 		// .htaccess.
 		try {
 			if ( Htaccess::remove_block() ) {
-				$automatic[] = __( 'Remove the blocking rules from .htaccess (already done).', 'pixelated-origin-lock' );
+				$automatic[] = __( 'Remove the Origin Lock rules from .htaccess (already done).', 'pixelated-origin-lock' );
 			}
 		} catch ( \Throwable $e ) {
 			$manual[] = self::step(
 				sprintf(
 				/* translators: 1: file path, 2: begin marker, 3: end marker, 4: error */
-					__( 'Remove the blocking rules from %1$s: delete everything from "%2$s" to "%3$s", including those two lines. The plugin could not do it: %4$s', 'pixelated-origin-lock' ),
+					__( 'Remove the Origin Lock rules from %1$s: delete everything from "%2$s" to "%3$s", including those two lines. The plugin could not do it: %4$s', 'pixelated-origin-lock' ),
 					Htaccess::path(),
 					'# BEGIN ' . Rules::MARKER,
 					'# END ' . Rules::MARKER,
@@ -112,7 +112,7 @@ final class Uninstaller {
 				$manual[] = self::step(
 					sprintf(
 						/* translators: 1: header name, 2: error */
-						__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule that sets the %1$s header (named "Origin Lock"). The plugin could not reach Cloudflare® to do it: %2$s', 'pixelated-origin-lock' ),
+						__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the header rule that sets %1$s (its name starts with "Pixelated Origin Lock"). The plugin could not reach Cloudflare® to do it: %2$s', 'pixelated-origin-lock' ),
 						$header,
 						$e->getMessage()
 					),
@@ -124,7 +124,7 @@ final class Uninstaller {
 			$manual[] = self::step(
 				sprintf(
 					/* translators: %s: header name */
-					__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the rule you created that sets the %s header. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
+					__( 'In the Cloudflare® dashboard, open this domain, go to Rules > Transform Rules > Request Header, and delete the header rule you created that sets %s. Left in place it is harmless, but it keeps sending the old key to your server.', 'pixelated-origin-lock' ),
 					$header
 				),
 				DashboardLinks::TRANSFORM_RULES

@@ -242,7 +242,7 @@ final class Admin {
 				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
 				'connectFailed' => __( 'The request failed. Check your connection and try again; if it keeps failing, the plugin log has details.', 'pixelated-origin-lock' ),
 				'refresh'       => __( 'Show the rule settings', 'pixelated-origin-lock' ),
-				'rayLoading'    => __( 'Asking Cloudflare…', 'pixelated-origin-lock' ),
+				'rayLoading'    => __( 'Asking Cloudflare®…', 'pixelated-origin-lock' ),
 				/* translators: 1: position, 2: number of blocks, e.g. "3 of 25" */
 				'rayPosition'   => __( '%1$s of %2$s', 'pixelated-origin-lock' ),
 				'rayFailed'     => __( 'Cloudflare® could not be asked just now. Check your connection and try again.', 'pixelated-origin-lock' ),
@@ -274,7 +274,7 @@ final class Admin {
 		if ( Guard::bypassed() ) {
 			printf(
 				'<div class="notice notice-warning"><p><strong>%s</strong> %s</p></div>',
-				esc_html__( 'Origin Lock is switched off by PXOL_EMERGENCY_DISABLE in wp-config.php.', 'pixelated-origin-lock' ),
+				esc_html__( 'Origin Lock is turned off by PXOL_EMERGENCY_DISABLE in wp-config.php.', 'pixelated-origin-lock' ),
 				esc_html__( 'Your site is not protected. Remove that line when you have finished.', 'pixelated-origin-lock' )
 			);
 		}

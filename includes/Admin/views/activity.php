@@ -232,10 +232,10 @@ $pxol_kinds = BlockExplainer::kinds();
 ?>
 <div class="pxol-card pxol-wide">
 	<?php if ( ! $pxol_summary['sampled'] ) : ?>
-		<h2><?php esc_html_e( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ); ?></h2>
-		<p><?php esc_html_e( 'The Cloudflare® security log has no blocked or challenged requests for this domain in the last 7 days.', 'pixelated-origin-lock' ); ?></p>
+		<h2><?php esc_html_e( 'What was stopped in the last 7 days', 'pixelated-origin-lock' ); ?></h2>
+		<p><?php esc_html_e( 'Cloudflare® Security Events has no blocked or challenged requests for this domain in the last 7 days.', 'pixelated-origin-lock' ); ?></p>
 	<?php else : ?>
-		<?php ScrollTable::open( 'pxol-kinds', __( 'What was blocked in the last 7 days', 'pixelated-origin-lock' ), 'h2', false, __( 'Every blocked or challenged request, sorted by what it was after. Choose a kind to see its requests.', 'pixelated-origin-lock' ), 'kinds' ); ?>
+		<?php ScrollTable::open( 'pxol-kinds', __( 'What was stopped in the last 7 days', 'pixelated-origin-lock' ), 'h2', false, __( 'Stopped means blocked or challenged. Every stopped request, sorted by what it was after. Choose a kind to see its requests.', 'pixelated-origin-lock' ), 'kinds' ); ?>
 		<table class="widefat striped">
 			<thead><tr>
 				<th><?php esc_html_e( 'Kind', 'pixelated-origin-lock' ); ?></th>
@@ -321,9 +321,9 @@ $pxol_kinds = BlockExplainer::kinds();
 		<?php
 		$pxol_note = $pxol_summary['sampled'] && $pxol_summary['weight'] > $pxol_summary['sampled']
 			/* translators: %d: number of events */
-			? sprintf( __( 'Shares are estimated from %d events in the Cloudflare® sampled security log; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] )
+			? sprintf( __( 'Shares are estimated from %d sampled Cloudflare® Security Events; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] )
 			/* translators: %d: number of events */
-			: sprintf( __( 'Based on %d events in the Cloudflare® security log; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] );
+			: sprintf( __( 'Based on %d Cloudflare® Security Events; the counts at the top are exact.', 'pixelated-origin-lock' ), $pxol_summary['sampled'] );
 		/* translators: %s: time since */
 		echo esc_html( $pxol_note . ' ' . sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), $pxol_ago( (int) $pxol_snapshot['fetched'] ) ) );
 		?>

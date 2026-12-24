@@ -130,7 +130,7 @@ final class ApiClient {
 				throw $e;
 			}
 			// Account-owned tokens cannot use /user/tokens/verify; listing zones proves they work.
-			$this->call( 'GET', '/zones?per_page=1', null, 'list zones' );
+			$this->call( 'GET', '/zones?per_page=1', null, 'list domains' );
 		}
 	}
 
@@ -148,7 +148,7 @@ final class ApiClient {
 		while ( $count >= 2 ) {
 			$name    = implode( '.', $labels );
 			$tried[] = $name;
-			$result  = $this->call( 'GET', '/zones?name=' . rawurlencode( $name ), null, 'find zone' );
+			$result  = $this->call( 'GET', '/zones?name=' . rawurlencode( $name ), null, 'find domain' );
 			if ( is_array( $result ) && ! empty( $result[0]['id'] ) ) {
 				return array(
 					'id'      => (string) $result[0]['id'],
@@ -179,7 +179,7 @@ final class ApiClient {
 	 */
 	public function visible_zones(): ?array {
 		try {
-			$result = $this->call( 'GET', '/zones?per_page=50', null, 'list zones' );
+			$result = $this->call( 'GET', '/zones?per_page=50', null, 'list domains' );
 		} catch ( OriginLockException $e ) {
 			return null;
 		}

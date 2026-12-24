@@ -728,7 +728,7 @@ final class View {
 			__( 'Web server', 'pixelated-origin-lock' ) => \Pixelated\OriginLock\Server\Environment::label( (string) $detection['server'] ),
 			__( 'Behind Cloudflare®', 'pixelated-origin-lock' ) => self::yes_no( $detection['behind_cf'] ),
 			__( 'Outgoing connections', 'pixelated-origin-lock' ) => self::yes_no( $detection['egress'] ),
-			__( 'Server rewrites visitor IPs', 'pixelated-origin-lock' ) => self::rewrite_label( $detection ),
+			__( 'Server replaces the Cloudflare® address', 'pixelated-origin-lock' ) => self::rewrite_label( $detection ),
 			__( '.htaccess', 'pixelated-origin-lock' )  => self::htaccess_label( (array) $detection['htaccess'] ),
 			__( 'Checked', 'pixelated-origin-lock' )    => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $detection['time'] ),
 		);
@@ -947,7 +947,7 @@ final class View {
 			if ( '' !== (string) ( $mode['value'] ?? '' ) ) {
 				$value = SslMode::label( (string) $mode['value'] );
 			} elseif ( 'no_permission' === ( $mode['error'] ?? '' ) ) {
-				$value = __( 'Not read: the API token does not have the Zone Settings Read permission', 'pixelated-origin-lock' );
+				$value = __( 'Not read: the API token does not have the DNS & Zones > Zone Settings > Read permission', 'pixelated-origin-lock' );
 			} else {
 				/* translators: %s: error from Cloudflare */
 				$value = sprintf( __( 'Not read: %s', 'pixelated-origin-lock' ), (string) ( $mode['detail'] ?? '' ) );
@@ -1192,7 +1192,7 @@ final class View {
 		echo '<h4>' . esc_html__( 'Your key', 'pixelated-origin-lock' ) . '</h4>';
 		if ( '' === $active ) {
 			echo '<p>' . esc_html__( 'Create a key first. It is a long random value that only you and Cloudflare® will know.', 'pixelated-origin-lock' ) . '</p>';
-			self::button( 'pxol_generate_key', __( 'Generate key', 'pixelated-origin-lock' ), 'primary' );
+			self::button( 'pxol_generate_key', __( 'Create key', 'pixelated-origin-lock' ), 'primary' );
 			return;
 		}
 		echo '<p>' . esc_html__( 'Header name:', 'pixelated-origin-lock' ) . ' ';
@@ -1210,7 +1210,7 @@ final class View {
 			__( 'Create a "Request Header Transform Rule" (called "Modify Request Header" in older dashboards).', 'pixelated-origin-lock' ),
 			sprintf(
 				/* translators: %s: comma-separated hostnames */
-				__( 'Name it "Origin Lock". For "If incoming requests match", choose "Custom filter expression": Field "Hostname", Operator "is in", and add each of these hostnames: %s. (Or press "Edit expression" and paste the expression shown below.) Add any other hostname that points to this site. "All incoming requests" also works, but only if nothing else in this Cloudflare® zone runs on a different server, because the key would be sent there too.', 'pixelated-origin-lock' ),
+				__( 'Name it "Origin Lock". For "If incoming requests match", choose "Custom filter expression": Field "Hostname", Operator "is in", and add each of these hostnames: %s. (Or press "Edit expression" and paste the expression shown below.) Add any other hostname that points to this site. "All incoming requests" also works, but only if nothing else on this domain runs on a different server, because the key would be sent there too.', 'pixelated-origin-lock' ),
 				TransformRule::default_hosts() ? implode( ', ', TransformRule::default_hosts() ) : __( 'your domain', 'pixelated-origin-lock' )
 			),
 			/* translators: %s: header name */
@@ -1223,7 +1223,7 @@ final class View {
 			echo '<p>' . esc_html__( 'Expression for "Edit expression":', 'pixelated-origin-lock' ) . '</p>';
 			self::code_block( TransformRule::expression( TransformRule::default_hosts() ) );
 		}
-		self::button( 'pxol_generate_key', __( 'Generate a new key', 'pixelated-origin-lock' ), 'secondary', array(), true );
+		self::button( 'pxol_generate_key', __( 'Create a new key', 'pixelated-origin-lock' ), 'secondary', array(), true );
 	}
 
 	/**
@@ -1301,7 +1301,7 @@ final class View {
 				array(
 					array( __( 'Open API Tokens in Cloudflare®, choose Create Token, then "Create Custom Token".', 'pixelated-origin-lock' ), DashboardLinks::API_TOKENS ),
 					__( 'Under Permissions, tick "Read" for Zone (DNS & Zones) and "Edit" for Transform Rules (Rules & Configuration). Optionally, also tick "Read" for Zone Settings (DNS & Zones), Analytics (Analytics & Logs), Zone WAF and Zone Security Center Insights (App Security), so the plugin can check the Cloudflare® security settings and show what Cloudflare® blocked. The "Search for permission groups..." field finds each one.', 'pixelated-origin-lock' ),
-					__( 'Under Policies: "Include", "Specific zone", your domain. Do not give it access to all zones.', 'pixelated-origin-lock' ),
+					__( 'Under Policies: "Include", "Specific zone", your domain. Do not give it access to all domains.', 'pixelated-origin-lock' ),
 				)
 			);
 			echo '</ol><p class="description">' . esc_html__( 'Safer still: instead of saving the token here, add define( \'PXOL_CLOUDFLARE_API_TOKEN\', \'your-token\' ); to wp-config.php.', 'pixelated-origin-lock' ) . '</p></details>';
@@ -1312,11 +1312,11 @@ final class View {
 		if ( ! $constant ) {
 			echo '<p class="pxol-connect-setup"><label for="pxol-token"><strong>' . esc_html__( 'API token', 'pixelated-origin-lock' ) . '</strong></label><br><input type="password" id="pxol-token" name="pxol_token" class="regular-text code" autocomplete="off" required></p>';
 		}
-		echo '<p class="description pxol-connect-setup">' . esc_html__( 'The plugin checks the token, finds this domain, then creates a new key and puts it in a Cloudflare® rule. If an Origin Lock rule already exists, its key is replaced.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p class="description pxol-connect-setup">' . esc_html__( 'The plugin checks the token, finds this domain, then creates a new key and puts it in a header rule in Cloudflare®. If an Origin Lock header rule already exists, its key is replaced.', 'pixelated-origin-lock' ) . '</p>';
 		echo '<div class="pxol-connect-result" aria-live="polite"></div>';
 		echo '<p class="pxol-connect-actions">';
 		submit_button( __( 'Verify and connect', 'pixelated-origin-lock' ), 'primary', 'submit', false );
-		echo ' <span class="spinner"></span><span class="pxol-connect-working" hidden>' . esc_html__( 'Checking with Cloudflare…', 'pixelated-origin-lock' ) . '</span></p></form>';
+		echo ' <span class="spinner"></span><span class="pxol-connect-working" hidden>' . esc_html__( 'Checking with Cloudflare®…', 'pixelated-origin-lock' ) . '</span></p></form>';
 
 		if ( $connected ) {
 			echo '</details>';
@@ -1359,16 +1359,16 @@ final class View {
 
 		echo '<h4>' . esc_html__( 'Header rule in Cloudflare®', 'pixelated-origin-lock' ) . '</h4>';
 		$hosts = $settings['cf_rule_hosts'] ? $settings['cf_rule_hosts'] : TransformRule::default_hosts();
-		echo '<p>' . esc_html__( 'The rule adds the key only for these hostnames, so it is never sent to other servers in the same Cloudflare® zone:', 'pixelated-origin-lock' ) . ' <code>' . esc_html( implode( ', ', $hosts ) ) . '</code></p>';
+		echo '<p>' . esc_html__( 'The rule adds the key only for these hostnames, so it is never sent to other servers on the same domain:', 'pixelated-origin-lock' ) . ' <code>' . esc_html( implode( ', ', $hosts ) ) . '</code></p>';
 		self::form_open( 'pxol_save_settings', array( 'cf_rule_hosts' ) );
 		echo '<details class="pxol-details"><summary>' . esc_html__( 'Change hostnames', 'pixelated-origin-lock' ) . '</summary><p><textarea name="pxol[cf_rule_hosts_extra]" rows="3" class="large-text code">' . esc_textarea( implode( "\n", $hosts ) ) . '</textarea></p>';
 		submit_button( __( 'Save hostnames', 'pixelated-origin-lock' ), 'secondary', 'submit', false );
 		echo '</details></form>';
 
-		self::button( 'pxol_cf_deploy', '' === $keys['current'] ? __( 'Create key in Cloudflare®', 'pixelated-origin-lock' ) : __( 'Update rule in Cloudflare®', 'pixelated-origin-lock' ), '' === $keys['current'] ? 'primary' : 'secondary' );
+		self::button( 'pxol_cf_deploy', '' === $keys['current'] ? __( 'Create key in Cloudflare®', 'pixelated-origin-lock' ) : __( 'Update header rule in Cloudflare®', 'pixelated-origin-lock' ), '' === $keys['current'] ? 'primary' : 'secondary' );
 		self::button( 'pxol_cf_test', __( 'Run connection check', 'pixelated-origin-lock' ) );
 		if ( '' !== $keys['current'] ) {
-			self::button( 'pxol_rotate_now', __( 'Rotate key now', 'pixelated-origin-lock' ), 'secondary', array(), true );
+			self::button( 'pxol_rotate_now', __( 'Change key now', 'pixelated-origin-lock' ), 'secondary', array(), true );
 		}
 
 		self::form_open( 'pxol_save_settings', array( 'rotate_daily', 'rotate_every', 'rotate_unit' ) );
@@ -1390,7 +1390,7 @@ final class View {
 		}
 		echo '</select> ';
 		submit_button( __( 'Save', 'pixelated-origin-lock' ), 'secondary small', 'submit', false );
-		echo '</p><p class="description" id="pxol-rotate-help">' . esc_html__( 'Recommended: every 1 day. Anything from 1 hour to 90 days. Each change updates the rule in Cloudflare® and rewrites the .htaccess rules; the old key is still accepted for an hour, so visitors are never blocked during a change.', 'pixelated-origin-lock' ) . '</p>';
+		echo '</p><p class="description" id="pxol-rotate-help">' . esc_html__( 'Recommended: every 1 day. Anything from 1 hour to 90 days. Each change updates the header rule in Cloudflare® and rewrites the .htaccess rules; the old key is still accepted for an hour, so visitors are never blocked during a change.', 'pixelated-origin-lock' ) . '</p>';
 		echo '</form>';
 		if ( $keys['rotated_at'] ) {
 			/* translators: %s: date and time */

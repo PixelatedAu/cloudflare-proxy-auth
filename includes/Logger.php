@@ -60,7 +60,7 @@ final class Logger {
 			self::CH_IP_RANGES   => __( 'Cloudflare® IP list', 'pixelated-origin-lock' ),
 			self::CH_KEYS        => __( 'Keys', 'pixelated-origin-lock' ),
 			self::CH_SETUP       => __( 'Setup', 'pixelated-origin-lock' ),
-			self::CH_DETECTION   => __( 'Detection', 'pixelated-origin-lock' ),
+			self::CH_DETECTION   => __( 'Checks', 'pixelated-origin-lock' ),
 			self::CH_ACCESS      => __( 'Plugin access', 'pixelated-origin-lock' ),
 			self::CH_SYSTEM      => __( 'System', 'pixelated-origin-lock' ),
 		);

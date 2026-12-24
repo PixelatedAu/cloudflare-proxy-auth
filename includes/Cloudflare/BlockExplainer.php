@@ -49,7 +49,7 @@ final class BlockExplainer {
 		$names = array(
 			'firewallmanaged'             => __( 'Cloudflare® Managed Rules (Web Application Firewall)', 'pixelated-origin-lock' ),
 			'waf'                         => __( 'Web Application Firewall', 'pixelated-origin-lock' ),
-			'firewallcustom'              => __( 'One of your custom security rules', 'pixelated-origin-lock' ),
+			'firewallcustom'              => __( 'One of your custom rules', 'pixelated-origin-lock' ),
 			'firewallrules'               => __( 'One of your firewall rules', 'pixelated-origin-lock' ),
 			'ratelimit'                   => __( 'A rate limiting rule', 'pixelated-origin-lock' ),
 			'bic'                         => __( 'Browser Integrity Check', 'pixelated-origin-lock' ),
@@ -110,7 +110,7 @@ final class BlockExplainer {
 			case 'validation':
 				return __( 'Usually there is nothing to do.', 'pixelated-origin-lock' );
 			default:
-				return __( 'Open the event in the Cloudflare® Security Events for the details.', 'pixelated-origin-lock' );
+				return __( 'Open the event in Cloudflare® Security Events for the details.', 'pixelated-origin-lock' );
 		}
 	}
 

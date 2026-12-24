@@ -79,8 +79,8 @@ final class Notifier {
 		$url  = admin_url( 'admin.php?page=pxol' );
 
 		$cause = 'missing' === $what
-			? __( 'The protection rules had been removed from the .htaccess file.', 'pixelated-origin-lock' )
-			: __( 'The protection rules in the .htaccess file had been edited by someone or something other than the plugin.', 'pixelated-origin-lock' );
+			? __( 'The Origin Lock rules had been removed from the .htaccess file.', 'pixelated-origin-lock' )
+			: __( 'The Origin Lock rules in the .htaccess file had been edited by someone or something other than the plugin.', 'pixelated-origin-lock' );
 
 		if ( $restored ) {
 			/* translators: %s: site name */
@@ -100,7 +100,7 @@ final class Notifier {
 			sprintf( __( 'File: %s', 'pixelated-origin-lock' ), $file ),
 			'',
 			__( 'Common causes: another plugin (such as a security or caching plugin) rewrote .htaccess, a host or deployment tool replaced the file, or someone edited it by hand.', 'pixelated-origin-lock' ),
-			__( 'If you meant to turn the protection off, use "Turn off" in the Origin Lock menu instead of editing the file. Otherwise the plugin will keep restoring the rules.', 'pixelated-origin-lock' ),
+			__( 'If you meant to turn the protection off, choose "Off" under "Change mode" on the Origin Lock dashboard instead of editing the file. Otherwise the plugin will keep restoring the rules.', 'pixelated-origin-lock' ),
 			'',
 			/* translators: %s: admin URL */
 			sprintf( __( 'Details: %s', 'pixelated-origin-lock' ), $url ),

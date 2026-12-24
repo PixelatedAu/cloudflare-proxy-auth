@@ -43,7 +43,7 @@ final class TransferView {
 		echo '<p>' . esc_html__( 'Copy this site\'s Origin Lock settings to another site, for example when you look after several sites on the same hosting.', 'pixelated-origin-lock' ) . '</p>';
 		/* translators: %s: list of settings groups */
 		echo '<p>' . esc_html( sprintf( __( 'The file holds: %s.', 'pixelated-origin-lock' ), implode( ', ', Transfer::groups() ) ) ) . ' ' . esc_html__( 'For Access, it holds the roles and the email addresses of the people chosen; on the other site they match administrator-level roles and administrators with the same email address.', 'pixelated-origin-lock' ) . '</p>';
-		echo '<p>' . esc_html__( 'Security settings are never exported: the Cloudflare® API token, the secret key (and any previous or pending key), the Cloudflare® domain and account, this server\'s addresses, the hosts the header rule covers, and the connection variable found on this server. Set these up on each site.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p>' . esc_html__( 'Security settings are never exported: the Cloudflare® API token, the key (and any previous or pending key), the Cloudflare® domain and account, this server\'s addresses, the hostnames the header rule covers, and the connection variable found on this server. Set these up on each site.', 'pixelated-origin-lock' ) . '</p>';
 		self::protection_note();
 		echo '<p>';
 		View::button( 'pxol_export', __( 'Download export file', 'pixelated-origin-lock' ), 'primary', array(), false, 'download' );

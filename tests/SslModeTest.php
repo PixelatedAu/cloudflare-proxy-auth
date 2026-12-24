@@ -182,7 +182,7 @@ class SslModeTest extends TestCase {
 		$this->assertStringContainsString( 'pxol-hint', $html );
 		$this->assertStringContainsString( 'How to add the permission', $html );
 		$this->assertStringContainsString( '#pxol-permissions', $html, 'Links to Token permissions' );
-		$this->assertStringContainsString( 'Zone Settings Read permission', $html, 'The details table shows why the mode was not read' );
+		$this->assertStringContainsString( 'Zone Settings &gt; Read permission', $html, 'The details table shows why the mode was not read' );
 		$this->assertStringContainsString( 'Validate your changes', $html );
 		$this->assertStringContainsString( 'form="pxol-hint-ssl_permission"', $html, 'Ignore submits the hint form from outside it' );
 		$this->assertSame( substr_count( $html, '<form' ), substr_count( $html, '</form>' ), 'No nested forms' );

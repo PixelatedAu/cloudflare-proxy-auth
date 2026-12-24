@@ -204,7 +204,7 @@ final class KeyManager {
 			$rule->sync( $key );
 		} catch ( OriginLockException $e ) {
 			self::discard_pending();
-			Logger::log( Logger::ERROR, Logger::CH_KEYS, 'Key rotation failed; the old key stays active.', array_merge( array( 'code' => $e->error_code() ), $e->context() ) );
+			Logger::log( Logger::ERROR, Logger::CH_KEYS, 'Changing the key failed; the old key stays active.', array_merge( array( 'code' => $e->error_code() ), $e->context() ) );
 			throw new OriginLockException( 'cf_rule_sync_failed', $e->context(), $e );
 		}
 		self::promote_pending( 'Cloudflare® confirmed the update' );

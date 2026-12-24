@@ -43,3 +43,24 @@ Tests live in `tests/` as `*Test.php`, extend `Tests\TestCase` (HTTP is mocked t
 - Settings import/export (`Transfer`, `Admin\TransferView`, Settings > Import/Export): a JSON file of groups named like the Settings tabs. Never export or import security settings (token, keys, zone/account, server addresses, `peer_var`, `cf_rule_hosts`, `key_source`) or `mode`; `Transfer::parse()` is a strict whitelist of keys and typed values, and anything else rejects the whole file (`import_invalid`), so a file cannot be edited to turn protection on. Access travels as roles and email addresses, matched only to `Access::admin_roles()` and administrators; the importer is added if the list would shut them out. A checked file waits per user (`Transfer::hold()`, 30 minutes); groups start unticked; applying goes through `Actions::save_changes()` (the same safeguards as saving a Settings tab). Add new settings to a group, or to the never-exported list, deliberately.
 - Settings > Access lists only `Access::admin_roles()` (roles with `manage_options`) plus roles already chosen; with no choice, everyone with `manage_options` manages Origin Lock.
 - Top rules' context (`Cloudflare\RuleContext`, shown by `View::rule()`: the rule's name filters "Latest", the link to more follows the explanation): the event's `source` decides whose rule it is, never the name; managed rules are explained by a glossary of attack types (add types, never single rules); CVE numbers link to Cloudflare Radar (`/zero-wire/cves/`), as the WAF changelog does; dashboard links only for managers. Cloudflare rule tags were tried in 0.9.1 and removed: they need an account-wide permission and mostly repeat the name.
+
+## Terms
+
+One word per thing in all text people see (screens, errors, logs, emails, readme). Code names, option names, ability names and CLI commands keep theirs.
+
+| Use | For | Not |
+|---|---|---|
+| key; create, change | the value Cloudflare sends | secret, generate, rotate |
+| header rule | our rule in Cloudflare® | origin header rule, Cloudflare® rule |
+| Origin Lock rules | our lines in .htaccess | block, protection rules |
+| blocking location | .htaccess or WordPress | layer, where to block |
+| method | secret header, IP address or both | option |
+| Off, Monitor mode, Blocking | the modes | Monitor only, Block |
+| blocked | answered with a 403 | refused |
+| stopped | blocked or challenged together | mitigated |
+| bypass | going round Cloudflare® | skip (a Cloudflare® rule action) |
+| turn on, turn off | | enable, switch |
+| path; IP address; hostname; domain | | address or host alone, IP, zone |
+| custom rule, managed rules, Security Events, feature, SSL/TLS mode | as in Cloudflare® | custom security rule, security log, encryption mode |
+| certificate on this server | what the server presents | origin certificate |
+| checks | looking at the setup | detection |

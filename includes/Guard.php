@@ -163,7 +163,7 @@ final class Guard {
 			'missing_key'          => 'no secret header',
 			'invalid_key'          => 'wrong secret header',
 			'not_cloudflare_ip'    => 'not a Cloudflare® address',
-			'peer_address_missing' => 'the web server no longer provides the connection address the IP check uses; run the connection checks again',
+			'peer_address_missing' => 'the web server no longer provides the connection address the IP check uses; run the checks again ("Check now" on the Origin Lock dashboard)',
 		);
 		return $labels[ $reason ] ?? $reason;
 	}
