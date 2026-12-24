@@ -211,13 +211,17 @@ final class Htaccess {
 	}
 
 	/**
-	 * Whether some contents hold exactly the given rules (ignoring the timestamp).
+	 * Whether some contents hold exactly the given rules, ignoring the
+	 * timestamp and indentation: some plugins (All-In-One Security) strip the
+	 * indentation from every line when they save the file, which changes nothing.
+	 * The marker lines must still start their line, or the block could not be removed.
 	 *
 	 * @param string $contents File contents.
 	 * @param string $block    Expected block.
 	 */
 	public static function contains_rules( string $contents, string $block ): bool {
-		return false !== strpos( self::normalize( $contents ), $block );
+		$plain = static fn( string $text ): string => (string) preg_replace( '/^[ \t]++(?!# (?:BEGIN|END) )/m', '', $text );
+		return false !== strpos( "\n" . $plain( self::normalize( $contents ) ), "\n" . $plain( $block ) );
 	}
 
 	/**
