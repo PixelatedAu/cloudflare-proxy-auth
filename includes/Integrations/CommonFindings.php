@@ -81,15 +81,6 @@ final class CommonFindings {
 	}
 
 	/**
-	 * Whether a plugin is active for a whole multisite network.
-	 *
-	 * @param string $file Main plugin file, e.g. "example/example.php".
-	 */
-	public static function network_active( string $file ): bool {
-		return is_multisite() && isset( ( (array) get_site_option( 'active_sitewide_plugins', array() ) )[ $file ] );
-	}
-
-	/**
 	 * Extra directions for plugins whose firewall can run before WordPress,
 	 * and so before Origin Lock when it blocks in WordPress.
 	 */

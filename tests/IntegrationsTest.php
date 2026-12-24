@@ -151,7 +151,7 @@ final class IntegrationsTest extends TestCase {
 	 */
 	public function test_built_in_integrations_are_inactive_without_their_plugins(): void {
 		$this->assertSame(
-			array( 'wordfence', 'kadence-security', 'limit-login-attempts-reloaded', 'all-in-one-security', 'really-simple-security', 'managewp', 'mainwp', 'jetpack' ),
+			array( 'wordfence', 'kadence-security', 'managewp', 'mainwp', 'jetpack' ),
 			array_keys( Registry::all() )
 		);
 		$this->assertSame( array(), Registry::active() );
@@ -187,14 +187,14 @@ final class IntegrationsTest extends TestCase {
 	 */
 	public function test_a_failing_filter_does_not_break_the_list(): void {
 		add_filter( 'pxol_integrations', static fn() => null );
-		$this->assertCount( 8, Registry::all() );
+		$this->assertCount( 5, Registry::all() );
 		add_filter(
 			'pxol_integrations',
 			static function () {
 				throw new \Error( 'filter broke' );
 			}
 		);
-		$this->assertCount( 8, Registry::all() );
+		$this->assertCount( 5, Registry::all() );
 	}
 
 	/**

@@ -45,9 +45,6 @@ final class Registry {
 		return array(
 			new Wordfence(),
 			new KadenceSecurity(),
-			new LimitLoginAttempts(),
-			new AllInOneSecurity(),
-			new ReallySimpleSecurity(),
 			new ManageWp(),
 			new MainWp(),
 			new Jetpack(),

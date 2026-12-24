@@ -32,7 +32,7 @@ final class HardeningView {
 		self::items( $report['server'] );
 		if ( ! $security ) {
 			echo '<h3>' . esc_html__( 'Security plugins', 'pixelated-origin-lock' ) . '</h3>';
-			echo '<p>' . esc_html__( 'None that Origin Lock recognises. It knows Wordfence, Kadence Security, Limit Login Attempts Reloaded, All-In-One Security (AIOS) and Really Simple Security. Others may work perfectly well; Origin Lock just cannot check them.', 'pixelated-origin-lock' ) . '</p>';
+			echo '<p>' . esc_html__( 'None that Origin Lock recognises. It knows Wordfence and Kadence Security. Others may work perfectly well; Origin Lock just cannot check them.', 'pixelated-origin-lock' ) . '</p>';
 		}
 		foreach ( $security as $plugin ) {
 			self::plugin( $plugin );
