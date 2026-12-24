@@ -66,7 +66,7 @@ final class Store {
 			'pxol_state',
 			'pxol_version',
 			'pxol_activity',
-			'pxol_rule_tags',
+			'pxol_rule_tags', // Only 0.9.1 wrote it.
 			'pxol_hidden_checks',
 		);
 	}

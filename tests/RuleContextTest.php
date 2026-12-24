@@ -1,6 +1,6 @@
 <?php
 /**
- * Context and tags for the rules under "Top rules".
+ * Context for the rules under "Top rules".
  *
  * @package Pixelated\OriginLock
  * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
@@ -11,86 +11,12 @@ namespace Pixelated\OriginLock\Tests;
 
 use Pixelated\OriginLock\Admin\View;
 use Pixelated\OriginLock\Cloudflare\Activity;
-use Pixelated\OriginLock\Cloudflare\ApiClient;
-use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\RuleContext;
-use Pixelated\OriginLock\Cloudflare\RuleTags;
-use Pixelated\OriginLock\Cloudflare\TokenPermissions;
-use Pixelated\OriginLock\KeyManager;
-use Pixelated\OriginLock\Settings;
-use Pixelated\OriginLock\Support\Store;
 
 /**
- * Tests for RuleContext and RuleTags.
+ * Tests for RuleContext.
  */
 class RuleContextTest extends TestCase {
-
-	private const ZONE    = 'ffffffffffffffffffffffffffffffff';
-	private const ACCOUNT = 'abababababababababababababababab';
-	private const RULESET = 'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd';
-
-	/**
-	 * Connect to a zone without talking to Cloudflare.
-	 */
-	private function connect(): void {
-		KeyManager::create_pending();
-		KeyManager::promote_pending( 'test' );
-		ApiClient::store_token( str_repeat( 'a', 40 ) );
-		Settings::update(
-			array(
-				'key_source'    => Settings::KEY_SOURCE_API,
-				'cf_zone_id'    => self::ZONE,
-				'cf_account_id' => self::ACCOUNT,
-				'cf_zone_name'  => 'example.org',
-			)
-		);
-	}
-
-	/**
-	 * Answer the two ruleset reads.
-	 */
-	private function mock_rulesets(): void {
-		$this->mock_http(
-			function ( $url ) {
-				$result = str_ends_with( $url, '/rulesets' )
-					? array(
-						array(
-							'id'    => self::RULESET,
-							'kind'  => 'managed',
-							'phase' => 'http_request_firewall_managed',
-						),
-						array(
-							'id'    => str_repeat( '1', 32 ),
-							'kind'  => 'managed',
-							'phase' => 'ddos_l7',
-						),
-						array(
-							'id'    => str_repeat( '2', 32 ),
-							'kind'  => 'custom',
-							'phase' => 'http_request_firewall_custom',
-						),
-					)
-					: array(
-						'rules' => array(
-							array(
-								'description' => 'Wordpress - Special Thing',
-								'categories'  => array( 'wordpress', 'sqli', 'cve-2018-12895' ),
-								'expression'  => 'secret-expression',
-							),
-							array( 'description' => 'No tags' ),
-						),
-					);
-				return self::response(
-					200,
-					array(
-						'success' => true,
-						'errors'  => array(),
-						'result'  => $result,
-					)
-				);
-			}
-		);
-	}
 
 	/**
 	 * Managed rules are explained by attack type, whatever the product.
@@ -183,68 +109,6 @@ class RuleContextTest extends TestCase {
 
 		// Nothing known: just the name, escaped.
 		$this->assertSame( '&lt;b&gt;New', $html( '<b>New', 'somethingNew', true ) );
-	}
-
-	/**
-	 * Tags are read from the account's managed rulesets, without expressions.
-	 */
-	public function test_tags() {
-		$this->connect();
-		$this->mock_rulesets();
-		$this->assertSame( '', RuleTags::refresh()['error'] );
-		$this->assertCount( 2, $this->requests, 'The list and the one managed firewall ruleset' );
-		$this->assertStringContainsString( '/accounts/' . self::ACCOUNT . '/rulesets/' . self::RULESET, $this->requests[1]['url'] );
-		$this->assertStringNotContainsString( 'secret-expression', (string) wp_json_encode( RuleTags::last() ) );
-
-		$context = RuleContext::of( 'WordPress - Special Thing', 'firewallManaged' );
-		$this->assertSame( array( 'WordPress', 'SQL injection' ), $context['tags'] );
-		$this->assertArrayHasKey( 'CVE-2018-12895', $context['cves'] );
-		$this->assertStringContainsString( 'database commands', $context['text'], 'Explained by its tags' );
-		$this->assertSame( TokenPermissions::OK, array_column( TokenPermissions::all(), 'status', 'key' )['account_waf'] );
-
-		RuleTags::scheduled_refresh();
-		$this->assertCount( 2, $this->requests, 'Once a day' );
-
-		// A failure keeps them; disconnecting forgets them.
-		$this->mock_http( static fn() => new \WP_Error( 'http_request_failed', 'down' ) );
-		$this->assertSame( 'failed', RuleTags::refresh()['error'] );
-		$this->assertNotSame( array(), RuleTags::of( 'WordPress - Special Thing' ) );
-		ApiClient::forget_token();
-		$this->assertNull( RuleTags::last() );
-		$this->assertContains( RuleTags::OPTION, Store::all_names() );
-	}
-
-	/**
-	 * Without the account permission nothing is reported as missing, and
-	 * the token link does not ask for it.
-	 */
-	public function test_permission_is_an_extra() {
-		$this->connect();
-		$this->mock_http(
-			static fn() => self::response(
-				403,
-				array(
-					'success' => false,
-					'errors'  => array(
-						array(
-							'code'    => 10000,
-							'message' => 'Authentication error',
-						),
-					),
-				)
-			)
-		);
-		$this->assertSame( 'no_permission', RuleTags::refresh()['error'] );
-		$this->assertSame( TokenPermissions::NOT_SET, array_column( TokenPermissions::all(), 'status', 'key' )['account_waf'] );
-		$this->assertSame( array(), TokenPermissions::missing() );
-		$this->assertStringNotContainsString( 'account_waf', rawurldecode( DashboardLinks::token_template( 'example.org' ) ) );
-
-		ob_start();
-		View::token_permissions_card();
-		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'Not added', $html );
-		$this->assertStringContainsString( 'How to add Account WAF: Read', $html );
-		$this->assertStringNotContainsString( 'How to add the missing permissions', $html );
 	}
 
 	/**

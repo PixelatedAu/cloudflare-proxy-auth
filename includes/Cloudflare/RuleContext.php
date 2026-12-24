@@ -25,26 +25,20 @@ final class RuleContext {
 	 *
 	 * @param string $rule   Rule name ('' or the feature's name for features).
 	 * @param string $source The event's source.
-	 * @return array{text: string, cves: array<string, string>, tags: string[], docs: string, own: bool} cves: number => address; docs: Cloudflare documentation, or ''; own: a rule from the site's own Cloudflare account.
+	 * @return array{text: string, cves: array<string, string>, docs: string, own: bool} cves: number => address; docs: Cloudflare documentation, or ''; own: a rule from the site's own Cloudflare account.
 	 */
 	public static function of( string $rule, string $source ): array {
 		$source = strtolower( $source );
 		$out    = array(
 			'text' => '',
 			'cves' => array(),
-			'tags' => array(),
 			'docs' => self::docs( $rule, $source ),
 			'own'  => false,
 		);
 		if ( in_array( $source, array( 'firewallmanaged', 'waf' ), true ) ) {
-			$tags        = RuleTags::of( $rule );
 			$text        = self::attack( $rule );
-			$out['text'] = '' !== $text ? $text : self::attack( str_replace( '-', ' ', implode( ', ', $tags ) ) );
-			if ( '' === $out['text'] ) {
-				$out['text'] = __( 'A rule Cloudflare® writes and keeps up to date against known attacks.', 'pixelated-origin-lock' );
-			}
-			$out['cves'] = self::cves( $rule . ' ' . implode( ' ', $tags ) );
-			$out['tags'] = array_values( array_unique( array_map( array( self::class, 'tag_label' ), array_filter( $tags, static fn( $tag ) => ! str_starts_with( $tag, 'cve-' ) ) ) ) );
+			$out['text'] = '' !== $text ? $text : __( 'A rule Cloudflare® writes and keeps up to date against known attacks.', 'pixelated-origin-lock' );
+			$out['cves'] = self::cves( $rule );
 			return $out;
 		}
 
@@ -88,7 +82,7 @@ final class RuleContext {
 	/**
 	 * What an attack type named in a rule means: at most the first two found.
 	 *
-	 * @param string $name Rule name, or tags.
+	 * @param string $name Rule name.
 	 */
 	private static function attack( string $name ): string {
 		$name  = str_replace( '_', ' ', $name );
@@ -159,32 +153,6 @@ final class RuleContext {
 			$out[ $cve ] = self::CVE . $cve;
 		}
 		return $out;
-	}
-
-	/**
-	 * A tag in words: "broken-access-control" becomes "Broken access control".
-	 *
-	 * @param string $tag Tag.
-	 */
-	public static function tag_label( string $tag ): string {
-		$names = array(
-			'wordpress'   => 'WordPress',
-			'woocommerce' => 'WooCommerce',
-			'php'         => 'PHP',
-			'asp-net'     => 'ASP.NET',
-			'nodejs'      => 'Node.js',
-			'iis'         => 'IIS',
-			'xss'         => 'XSS',
-			'sqli'        => __( 'SQL injection', 'pixelated-origin-lock' ),
-			'rce'         => __( 'Remote code execution', 'pixelated-origin-lock' ),
-			'lfi'         => __( 'Local file inclusion', 'pixelated-origin-lock' ),
-			'rfi'         => __( 'Remote file inclusion', 'pixelated-origin-lock' ),
-			'dos'         => __( 'Denial of service', 'pixelated-origin-lock' ),
-			'ssrf'        => 'SSRF',
-			'csrf'        => 'CSRF',
-			'xxe'         => 'XXE',
-		);
-		return $names[ $tag ] ?? ucfirst( trim( str_replace( array( '-', '_' ), ' ', $tag ) ) );
 	}
 
 	/**

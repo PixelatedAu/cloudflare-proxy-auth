@@ -16,10 +16,6 @@ use Pixelated\OriginLock\Admin\Admin;
  * section (Settings > Key and Cloudflare). Every message about a missing
  * permission links there instead of giving its own steps. Whether an
  * optional permission works comes from the last read that needed it.
- *
- * An "extra" (Account WAF) covers the whole Cloudflare account and only
- * adds detail, so it is never reported as missing or pre-filled in the
- * "Create token" link: people add it if they want it.
  */
 final class TokenPermissions {
 
@@ -28,20 +24,17 @@ final class TokenPermissions {
 	public const OK      = 'ok';
 	public const MISSING = 'missing';
 	public const UNKNOWN = 'unknown';
-	public const NOT_SET = 'not_added';
 
 	/**
 	 * Every permission, required ones first.
 	 *
-	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string, extra: bool}>
+	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string}>
 	 */
 	public static function all(): array {
 		$connected = Connector::connected();
 		$security  = SecurityChecks::last();
 		$ssl       = SslMode::last();
 		$activity  = Activity::last();
-		$tags      = RuleTags::last();
-		$tags      = $tags ? self::status( (string) ( $tags['error'] ?? '' ) ) : self::UNKNOWN;
 
 		// Zone Settings is read by both the SSL/TLS mode check and the security checks: the latest read counts.
 		$settings = array();
@@ -61,7 +54,6 @@ final class TokenPermissions {
 			array( 'analytics', 'Analytics & Logs', 'Analytics', 'Read', false, __( 'Shows what Cloudflare® blocked (Cloudflare® activity) and looks up Ray ID™ values.', 'pixelated-origin-lock' ), $activity ? self::status( (string) ( $activity['error'] ?? '' ) ) : self::UNKNOWN ),
 			array( 'zone_waf', 'App Security', 'Zone WAF', 'Read', false, __( 'Checks whether a custom security rule protects the WordPress login page.', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['rules_error'] ?? '' ) ) : self::UNKNOWN ),
 			array( 'zone_security_center_insights', 'App Security', 'Zone Security Center Insights', 'Read', false, __( 'Reads the security findings Cloudflare® has for the domain (Security Insights).', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['insights_error'] ?? '' ) ) : self::UNKNOWN ),
-			array( 'account_waf', 'App Security', 'Account WAF', 'Read', false, __( 'Adds the Cloudflare® tags (such as "WordPress") to managed rules under Top rules. It covers your whole Cloudflare® account, not only this domain, so it is not part of the normal setup.', 'pixelated-origin-lock' ), self::MISSING === $tags ? self::NOT_SET : $tags, true ),
 		);
 		return array_map(
 			static fn( $p ) => array(
@@ -73,7 +65,6 @@ final class TokenPermissions {
 				'required' => $p[4],
 				'purpose'  => $p[5],
 				'status'   => $p[6],
-				'extra'    => $p[7] ?? false,
 			),
 			$list
 		);
@@ -97,7 +88,7 @@ final class TokenPermissions {
 	/**
 	 * Permissions the token is known to lack.
 	 *
-	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string, extra: bool}>
+	 * @return array<int, array{key: string, name: string, group: string, row: string, level: string, required: bool, purpose: string, status: string}>
 	 */
 	public static function missing(): array {
 		return array_values( array_filter( self::all(), static fn( $p ) => self::MISSING === $p['status'] ) );
@@ -125,7 +116,6 @@ final class TokenPermissions {
 			self::OK      => __( 'Working', 'pixelated-origin-lock' ),
 			self::MISSING => __( 'Missing', 'pixelated-origin-lock' ),
 			self::UNKNOWN => __( 'Not checked yet', 'pixelated-origin-lock' ),
-			self::NOT_SET => __( 'Not added', 'pixelated-origin-lock' ),
 		);
 		return $labels[ $status ] ?? $status;
 	}
