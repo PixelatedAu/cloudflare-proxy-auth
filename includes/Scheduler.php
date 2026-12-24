@@ -171,6 +171,7 @@ final class Scheduler {
 		$contents = file_exists( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 		$expected = Configurator::block( $settings );
 		if ( Htaccess::contains_rules( $contents, $expected ) ) {
+			self::note_reformatting( Htaccess::reformatted( $contents, $expected ) );
 			Configurator::check_conflicts();
 			return;
 		}
@@ -197,6 +198,22 @@ final class Scheduler {
 			);
 		}
 		Notifier::htaccess_repaired( $what, $restored, $path, $contents );
+	}
+
+	/**
+	 * Something else saved .htaccess and changed the layout of our rules, not
+	 * the rules: leave the file alone, and log it once until it is as written again.
+	 *
+	 * @param bool $reformatted Whether the layout differs.
+	 */
+	private static function note_reformatting( bool $reformatted ): void {
+		if ( (bool) self::state( 'htaccess_reformatted' ) === $reformatted ) {
+			return;
+		}
+		self::set_state( 'htaccess_reformatted', $reformatted );
+		if ( $reformatted ) {
+			Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Another plugin or tool saved .htaccess and changed the spacing of the Origin Lock rules. The rules themselves are the same and still work, so they were left alone.' );
+		}
 	}
 
 	/**

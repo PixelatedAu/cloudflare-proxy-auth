@@ -405,6 +405,14 @@ final class ErrorCatalog {
 					__( 'Check whether a security or caching plugin manages .htaccess, and turn off that feature or use the WordPress option instead.', 'pixelated-origin-lock' ),
 				),
 			),
+			'htaccess_block_incomplete'    => array(
+				'severity'    => 'error',
+				'title'       => __( 'The end of the Origin Lock rules is missing from .htaccess', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The plugin found the line that starts its rules, but not the line that ends them, so it cannot tell which lines are its own. The leftover rules may still block visitors. Something else has probably edited the file.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Open {file} and delete the Origin Lock rules by hand, starting at the line "# BEGIN force all traffic through Cloudflare". Settings > .htaccess shows exactly what they look like.', 'pixelated-origin-lock' ),
+				),
+			),
 			'htaccess_self_test_failed'    => array(
 				'severity'    => 'critical',
 				'title'       => __( 'The new rules blocked your own site, so they were removed', 'pixelated-origin-lock' ),
