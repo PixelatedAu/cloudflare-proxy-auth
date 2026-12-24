@@ -218,7 +218,7 @@ class HealthCertificateTest extends TestCase {
 
 		$this->assertStringContainsString( 'Not properly protected by Cloudflare', $html );
 		$this->assertStringContainsString( 'administrator has been notified', $html );
-		$this->assertStringNotContainsString( 'Blocking in', $html, 'No details for non-managers' );
+		$this->assertStringNotContainsString( 'Blocking location', $html, 'No details for non-managers' );
 		$this->assertNotEmpty( tests_retrieve_phpmailer_instance()->get_sent() );
 	}
 
@@ -230,7 +230,7 @@ class HealthCertificateTest extends TestCase {
 		ob_start();
 		DashboardWidget::render();
 		$html = ob_get_clean();
-		$this->assertStringContainsString( 'Blocking in', $html );
+		$this->assertStringContainsString( 'Blocking location', $html );
 		$this->assertStringContainsString( 'has not been set up', $html );
 	}
 }

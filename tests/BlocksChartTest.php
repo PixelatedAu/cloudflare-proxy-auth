@@ -89,7 +89,7 @@ class BlocksChartTest extends TestCase {
 		$on = BlocksChart::footnote();
 		$this->assertStringContainsString( 'Origin Lock blocked them unless Origin Lock protection was off, in monitor mode or paused.', $on );
 		$this->assertStringContainsString( 'Each one is listed in <a href=', $on );
-		$this->assertStringContainsString( 'Origin Lock &gt; Logs (channel &quot;Blocking&quot;)</a>', $on );
+		$this->assertStringContainsString( 'Origin Lock &gt; Logs (area &quot;Blocking&quot;)</a>', $on );
 
 		Settings::update( array( 'mode' => Settings::MODE_MONITOR ) );
 		$this->assertStringContainsString( 'bypassing the Cloudflare® firewall because protection was off, in monitor mode or paused.', BlocksChart::footnote() );
@@ -100,7 +100,7 @@ class BlocksChartTest extends TestCase {
 				'layer' => Settings::LAYER_HTACCESS,
 			)
 		);
-		$this->assertStringContainsString( 'Requests the web server refuses through .htaccess never reach WordPress', BlocksChart::footnote() );
+		$this->assertStringContainsString( 'Requests the web server blocks through .htaccess never reach WordPress', BlocksChart::footnote() );
 		Settings::update( array( 'log_blocked' => false ) );
 		$this->assertStringNotContainsString( 'Each one is listed', BlocksChart::footnote(), 'Not logged: nothing to point to' );
 		Settings::update( array( 'log_blocked' => true ) );

@@ -437,17 +437,41 @@
 			} );
 			return out;
 		};
+		// The same rules as EventFilter::matches().
+		var latestFilters = Array.prototype.slice.call( latestTools.querySelectorAll( '[data-pxol-filter]' ) );
 		var matches = function ( row ) {
-			var since = latestTools.querySelector( '[data-pxol-filter="time"]' ).value;
-			var request = latestTools.querySelector( '[data-pxol-filter="request"]' ).value.trim().toLowerCase();
-			var what = latestTools.querySelector( '[data-pxol-filter="what"]' ).value;
-			if ( since && parseInt( row.getAttribute( 'data-time' ), 10 ) < Date.now() / 1000 - parseInt( since, 10 ) ) {
-				return false;
+			return latestFilters.every( function ( field ) {
+				var name = field.getAttribute( 'data-pxol-filter' );
+				var value = field.value.trim();
+				if ( ! value ) {
+					return true;
+				}
+				if ( 'since' === name ) {
+					return parseInt( row.getAttribute( 'data-time' ), 10 ) >= Date.now() / 1000 - parseInt( value, 10 );
+				}
+				if ( 'request' === name ) {
+					return -1 !== row.getAttribute( 'data-request' ).toLowerCase().indexOf( value.toLowerCase() );
+				}
+				return row.getAttribute( 'data-' + name ) === value;
+			} );
+		};
+		// Keep the address in step, so a reload or a shared link shows the same rows.
+		var latestUrl = function () {
+			if ( ! window.history.replaceState ) {
+				return;
 			}
-			if ( request && -1 === row.getAttribute( 'data-request' ).toLowerCase().indexOf( request ) ) {
-				return false;
+			var url = new URL( window.location.href );
+			latestFilters.forEach( function ( field ) {
+				url.searchParams.delete( field.name );
+				if ( field.value.trim() ) {
+					url.searchParams.set( field.name, field.value.trim() );
+				}
+			} );
+			url.searchParams.delete( 'latest' );
+			if ( latestPage > 1 ) {
+				url.searchParams.set( 'latest', latestPage );
 			}
-			return ! what || row.getAttribute( 'data-what' ) === what;
+			window.history.replaceState( null, '', url );
 		};
 		var pageButton = function ( label, page, current ) {
 			var button = document.createElement( 'button' );
@@ -521,13 +545,8 @@
 		};
 
 		// Start on the page the server showed.
-		latestRows.some( function ( row, i ) {
-			if ( ! row.hidden ) {
-				latestPage = Math.floor( i / perPage ) + 1;
-				return true;
-			}
-			return false;
-		} );
+		var latestStart = latestPager.querySelector( '[aria-current="page"]' );
+		latestPage = latestStart ? parseInt( latestStart.getAttribute( 'data-pxol-page' ), 10 ) || 1 : 1;
 		latestTools.hidden = false;
 		latest.querySelectorAll( 'th[data-pxol-sort]' ).forEach( function ( th ) {
 			var button = document.createElement( 'button' );
@@ -548,16 +567,43 @@
 				drawLatest( false );
 			} );
 		} );
-		latestTools.addEventListener( 'input', function () {
+		var filterLatest = function () {
 			latestPage = 1;
 			drawLatest( false );
-		} );
+			latestUrl();
+		};
+		latestTools.addEventListener( 'input', filterLatest );
 		latestTools.querySelector( '.pxol-latest-clear' ).addEventListener( 'click', function () {
-			latestTools.querySelectorAll( 'select, input' ).forEach( function ( field ) {
+			latestFilters.forEach( function ( field ) {
 				field.value = '';
 			} );
-			latestPage = 1;
-			drawLatest( false );
+			filterLatest();
+		} );
+		// Countries, features, rules, paths and kinds link here with their own filter.
+		document.addEventListener( 'click', function ( event ) {
+			var link = event.target.closest( '.pxol-show-latest' );
+			if ( ! link || event.ctrlKey || event.metaKey || event.shiftKey ) {
+				return;
+			}
+			event.preventDefault();
+			var wanted = new URL( link.href ).searchParams;
+			latestFilters.forEach( function ( field ) {
+				field.value = wanted.get( field.name ) || '';
+			} );
+			filterLatest();
+			if ( tableDialog ) {
+				tableDialog.close();
+			}
+			var popover = link.closest( '[popover]' );
+			if ( popover && popover.hidePopover ) {
+				popover.hidePopover();
+			}
+			var heading = document.getElementById( 'pxol-latest' );
+			// After the dialog has closed and handed focus back.
+			window.setTimeout( function () {
+				heading.focus( { preventScroll: true } );
+				heading.scrollIntoView();
+			}, 0 );
 		} );
 		latestPager.addEventListener( 'click', function ( event ) {
 			var button = event.target.closest( '[data-pxol-page]' );
@@ -567,11 +613,7 @@
 			latestPage = parseInt( button.getAttribute( 'data-pxol-page' ), 10 );
 			drawLatest( true );
 			latestBox.scrollTop = 0;
-			if ( window.history.replaceState ) {
-				var url = new URL( window.location.href );
-				url.searchParams.set( 'latest', latestPage );
-				window.history.replaceState( null, '', url );
-			}
+			latestUrl();
 		} );
 		drawLatest( false );
 	}

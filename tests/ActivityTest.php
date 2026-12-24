@@ -536,7 +536,7 @@ class ActivityTest extends TestCase {
 				'country' => 'AU',
 			),
 		);
-		$this->assertStringContainsString( 'this site refused it', Activity::explain( $request( 403 ) )['headline'] );
+		$this->assertStringContainsString( 'this site blocked it', Activity::explain( $request( 403 ) )['headline'] );
 		$this->assertStringContainsString( 'HTTP 502', Activity::explain( $request( 502 ) )['headline'] );
 		$this->assertStringContainsString( 'HTTP 200', Activity::explain( $request( 200 ) )['headline'] );
 
@@ -550,7 +550,7 @@ class ActivityTest extends TestCase {
 			),
 			'request' => null,
 		);
-		$this->assertSame( 'Blocked by one of your custom security rules.', Activity::explain( $custom )['headline'] );
+		$this->assertSame( 'Blocked by one of your custom rules.', Activity::explain( $custom )['headline'] );
 	}
 
 	/**
@@ -837,6 +837,6 @@ class ActivityTest extends TestCase {
 		);
 		$sources = Activity::summary( $events )['sources'];
 		$this->assertSame( 'A rate limiting rule', $sources[0]['key'] );
-		$this->assertSame( 'One of your custom security rules', $sources[1]['key'] );
+		$this->assertSame( 'One of your custom rules', $sources[1]['key'] );
 	}
 }

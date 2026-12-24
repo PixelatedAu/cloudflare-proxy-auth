@@ -100,7 +100,7 @@ final class Htaccess {
 		if ( false === strpos( $check, $stamped ) ) {
 			throw new OriginLockException( 'htaccess_verify_failed', array( 'file' => $path ) );
 		}
-		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Wrote the protection rules to .htaccess.', array( 'file' => $path ) );
+		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Wrote the Origin Lock rules to .htaccess.', array( 'file' => $path ) );
 	}
 
 	/**
@@ -127,7 +127,7 @@ final class Htaccess {
 			// Its END line is gone, so there is no telling where the rules stop.
 			throw new OriginLockException( 'htaccess_block_incomplete', array( 'file' => $path ) );
 		}
-		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Removed the protection rules from .htaccess.', array( 'file' => $path ) );
+		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Removed the Origin Lock rules from .htaccess.', array( 'file' => $path ) );
 		return true;
 	}
 

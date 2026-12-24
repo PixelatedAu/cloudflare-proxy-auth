@@ -39,7 +39,7 @@ final class Wizard {
 		return array(
 			'check'    => __( 'Check', 'pixelated-origin-lock' ),
 			'method'   => __( 'Method', 'pixelated-origin-lock' ),
-			'layer'    => __( 'Where to block', 'pixelated-origin-lock' ),
+			'layer'    => __( 'Blocking location', 'pixelated-origin-lock' ),
 			'server'   => __( 'Server addresses', 'pixelated-origin-lock' ),
 			'key'      => __( 'Key management', 'pixelated-origin-lock' ),
 			'connect'  => __( 'Connect Cloudflare®', 'pixelated-origin-lock' ),

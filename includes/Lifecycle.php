@@ -61,7 +61,7 @@ final class Lifecycle {
 
 		if ( self::keep_rules_on_deactivate() ) {
 			Scheduler::unschedule();
-			Logger::log( Logger::NOTICE, Logger::CH_SYSTEM, 'Plugin deactivated; the .htaccess rules were kept, so the site stays protected. Keys will not rotate and the IP list will not refresh while the plugin is off.' );
+			Logger::log( Logger::NOTICE, Logger::CH_SYSTEM, 'Plugin deactivated; the .htaccess rules were kept, so the site stays protected. The key will not be changed and the IP list will not be updated while the plugin is off.' );
 			return;
 		}
 
@@ -126,7 +126,7 @@ final class Lifecycle {
 	 */
 	private static function warn_rules_left( \Throwable $e ): void {
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::warning( 'Could not remove the Origin Lock rules from .htaccess. Remove the block between "# BEGIN ' . Rules::MARKER . '" and "# END ' . Rules::MARKER . '" by hand.' );
+			\WP_CLI::warning( 'Could not remove the Origin Lock rules from .htaccess. Delete everything from "# BEGIN ' . Rules::MARKER . '" to "# END ' . Rules::MARKER . '" by hand.' );
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core verifies the deactivation nonce; this only skips a warning.

@@ -53,7 +53,7 @@ final class Transfer {
 	public static function groups(): array {
 		return array(
 			'method'       => __( 'Method', 'pixelated-origin-lock' ),
-			'key'          => __( 'Key and Cloudflare® IPs', 'pixelated-origin-lock' ),
+			'key'          => __( 'Key and Cloudflare®', 'pixelated-origin-lock' ),
 			'access'       => __( 'Access', 'pixelated-origin-lock' ),
 			'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
 			'logging'      => __( 'Logging', 'pixelated-origin-lock' ),
@@ -340,7 +340,7 @@ final class Transfer {
 		if ( isset( $values['header_name'] ) && $values['header_name'] !== $current['header_name'] ) {
 			$notes[] = Settings::KEY_SOURCE_API === $current['key_source']
 				? __( 'The header rule in Cloudflare® is updated to the new name.', 'pixelated-origin-lock' )
-				: __( 'This site uses a manual key: update the header name in your Cloudflare® rule too. While protection is on, the name is not changed (every visitor would be blocked); turn protection off first.', 'pixelated-origin-lock' );
+				: __( 'This site uses a manual key: update the header name in the header rule in Cloudflare® too. While protection is on, the name is not changed (every visitor would be blocked); turn protection off first.', 'pixelated-origin-lock' );
 		}
 		if ( isset( $values['method'] ) || isset( $values['layer'] ) ) {
 			$notes[] = __( 'While protection is on, the new method and blocking location are tested first; if they would block visitors, nothing in this group changes.', 'pixelated-origin-lock' );
@@ -444,7 +444,7 @@ final class Transfer {
 	public static function setting_names(): array {
 		return array(
 			'method'             => __( 'Method', 'pixelated-origin-lock' ),
-			'layer'              => __( 'Where to block', 'pixelated-origin-lock' ),
+			'layer'              => __( 'Blocking location', 'pixelated-origin-lock' ),
 			'header_name'        => __( 'Header name', 'pixelated-origin-lock' ),
 			'rotate_daily'       => __( 'Change the key automatically', 'pixelated-origin-lock' ),
 			'rotate_every'       => __( 'How often', 'pixelated-origin-lock' ),

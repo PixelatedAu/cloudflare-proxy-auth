@@ -96,19 +96,19 @@ class RuleContextTest extends TestCase {
 		$this->assertStringContainsString( 'dash.cloudflare.com', $html( $own, 'firewallCustom', true ) );
 		$this->assertStringNotContainsString( 'dash.cloudflare.com', $html( $own, 'firewallCustom', false ) );
 
-		// The name is the link, and says where it goes.
+		// The name shows the rule's requests; a link after the explanation says more.
 		$cve = $html( 'React - RCE - CVE:CVE-2025-55182', 'firewallManaged', false );
-		$this->assertMatchesRegularExpression( '#^<a [^>]*/CVE-2025-55182"[^>]* title="About CVE-2025-55182">React - RCE - CVE:CVE-2025-55182&nbsp;#', $cve );
-		$this->assertSame( 1, substr_count( $cve, '<a ' ) );
-		$this->assertStringContainsString( 'title="Cloudflare® documentation">Browser Integrity Check', $html( 'Browser Integrity Check', 'bic', true ) );
+		$this->assertMatchesRegularExpression( '#^<a class="pxol-show-latest"[^>]*>React - RCE - CVE:CVE-2025-55182</a>.* <a [^>]*/CVE-2025-55182"[^>]*>About CVE-2025-55182&nbsp;#', $cve );
+		$this->assertSame( 2, substr_count( $cve, '<a ' ) );
+		$this->assertStringContainsString( 'browser-integrity-check/" target="_blank" rel="noopener noreferrer">Cloudflare® documentation', $html( 'Browser Integrity Check', 'bic', true ) );
 
 		// Several CVEs: the others are listed.
 		$two = $html( 'X - RCE - CVE:CVE-2025-11111, CVE:CVE-2025-22222', 'firewallManaged', true );
-		$this->assertSame( 2, substr_count( $two, '<a ' ) );
+		$this->assertSame( 3, substr_count( $two, '<a ' ) );
 		$this->assertStringContainsString( '>About CVE-2025-22222&nbsp;', $two );
 
 		// Nothing known: just the name, escaped.
-		$this->assertSame( '&lt;b&gt;New', $html( '<b>New', 'somethingNew', true ) );
+		$this->assertMatchesRegularExpression( '#^<a [^>]*>&lt;b&gt;New</a>$#', $html( '<b>New', 'somethingNew', true ) );
 	}
 
 	/**

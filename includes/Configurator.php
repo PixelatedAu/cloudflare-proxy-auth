@@ -216,7 +216,7 @@ final class Configurator {
 				);
 			}
 			if ( 'pending' === $observed['key_slot'] ) {
-				KeyManager::promote_pending( 'seen during the activation check' );
+				KeyManager::promote_pending( 'seen while turning protection on' );
 			}
 		}
 	}

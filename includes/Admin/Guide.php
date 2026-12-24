@@ -29,31 +29,31 @@ final class Guide {
 		return array(
 			'method_key'     => array(
 				'title' => __( 'Secret header (key)', 'pixelated-origin-lock' ),
-				'what'  => __( 'Cloudflare® adds a secret header to every request it forwards to your server. Your server only answers requests that carry the right secret, and refuses everything else with a 403 error.', 'pixelated-origin-lock' ),
-				'why'   => __( 'Only your own Cloudflare® account knows the secret, so only traffic that went through your Cloudflare® setup (with its firewall, bot protection and caching) can reach your server.', 'pixelated-origin-lock' ),
+				'what'  => __( 'Cloudflare® adds a secret header to every request it forwards to your server. Your server only answers requests that carry the right key, and blocks everything else with a 403 error.', 'pixelated-origin-lock' ),
+				'why'   => __( 'Only your own Cloudflare® account knows the key, so only traffic that went through your Cloudflare® setup (with its firewall, bot protection and caching) can reach your server.', 'pixelated-origin-lock' ),
 				'pros'  => array(
-					__( 'Strongest option: other Cloudflare® customers cannot get through, even though they use the same Cloudflare® network.', 'pixelated-origin-lock' ),
+					__( 'Strong: other Cloudflare® customers cannot get through, even though they use the same Cloudflare® network.', 'pixelated-origin-lock' ),
 					__( 'Works on every host, including LiteSpeed with "Use Client IP in Header" and servers behind load balancers.', 'pixelated-origin-lock' ),
 					__( 'Nothing to update when Cloudflare® adds new IP addresses.', 'pixelated-origin-lock' ),
 					__( 'Can be changed automatically through the Cloudflare® API, every day by default.', 'pixelated-origin-lock' ),
 				),
 				'cons'  => array(
-					__( 'Needs one rule in Cloudflare® (the plugin can create it for you).', 'pixelated-origin-lock' ),
-					__( 'If someone deletes or switches off that rule in Cloudflare®, visitors are blocked until it is fixed.', 'pixelated-origin-lock' ),
+					__( 'Needs one header rule in Cloudflare® (the plugin can create it for you).', 'pixelated-origin-lock' ),
+					__( 'If someone deletes or turns off that rule in Cloudflare®, visitors are blocked until it is fixed.', 'pixelated-origin-lock' ),
 				),
 			),
 			'method_ip'      => array(
 				'title' => __( 'Cloudflare® IP addresses', 'pixelated-origin-lock' ),
 				'what'  => __( 'Your server only answers requests whose connection comes from one of the Cloudflare® published IP address ranges.', 'pixelated-origin-lock' ),
-				'why'   => __( 'Requests from anywhere else, such as bots scanning your server\'s IP directly, are refused before they can reach WordPress.', 'pixelated-origin-lock' ),
+				'why'   => __( 'Requests from anywhere else, such as bots scanning your server\'s IP address directly, are blocked before they can reach WordPress.', 'pixelated-origin-lock' ),
 				'pros'  => array(
 					__( 'No setup in Cloudflare®.', 'pixelated-origin-lock' ),
-					__( 'Nothing secret to keep safe or rotate.', 'pixelated-origin-lock' ),
+					__( 'No key to keep safe or change.', 'pixelated-origin-lock' ),
 				),
 				'cons'  => array(
-					__( 'Weaker: anyone can sign up to Cloudflare®, point their own domain at your server\'s IP address and get through, skipping your firewall rules.', 'pixelated-origin-lock' ),
+					__( 'Weaker: anyone can sign up to Cloudflare®, point their own domain at your server\'s IP address and get through, bypassing your firewall rules.', 'pixelated-origin-lock' ),
 					__( 'Does not work if your server replaces the Cloudflare® address with the visitor\'s without keeping the original (for example mod_remoteip), or sits behind a load balancer.', 'pixelated-origin-lock' ),
-					__( 'With LiteSpeed "Use Client IP in Header", the check runs in WordPress only, so it needs the WordPress (PHP) layer.', 'pixelated-origin-lock' ),
+					__( 'With LiteSpeed "Use Client IP in Header", the check runs in WordPress only, so the blocking location has to be WordPress (PHP).', 'pixelated-origin-lock' ),
 					__( 'Cloudflare® occasionally changes its IP list; the plugin refreshes it weekly, but a stale list can block traffic from new Cloudflare® addresses.', 'pixelated-origin-lock' ),
 				),
 			),
@@ -62,11 +62,11 @@ final class Guide {
 				'what'  => __( 'Your server only answers requests that come from the Cloudflare® IP address ranges and also carry the secret header.', 'pixelated-origin-lock' ),
 				'why'   => __( 'Each check covers the other\'s weak spot: the header stops other Cloudflare® customers, and the IP check means a leaked key is useless from anywhere outside Cloudflare®.', 'pixelated-origin-lock' ),
 				'pros'  => array(
-					__( 'Strongest option: a request needs both the right network and the right secret.', 'pixelated-origin-lock' ),
+					__( 'Strongest option: a request needs both the right network and the right key.', 'pixelated-origin-lock' ),
 					__( 'If the key ever leaks (for example in a log or backup), it cannot be used to reach the server directly.', 'pixelated-origin-lock' ),
 				),
 				'cons'  => array(
-					__( 'Has the setup of both: a rule in Cloudflare® for the header, and an up-to-date list of the Cloudflare® IP addresses.', 'pixelated-origin-lock' ),
+					__( 'Has the setup of both: a header rule in Cloudflare®, and an up-to-date list of the Cloudflare® IP addresses.', 'pixelated-origin-lock' ),
 					__( 'Not available where the server replaces the Cloudflare® address with the visitor\'s without keeping the original (for example mod_remoteip), or sits behind a load balancer.', 'pixelated-origin-lock' ),
 					__( 'With LiteSpeed "Use Client IP in Header", .htaccess checks the secret header and WordPress checks the IP address as well.', 'pixelated-origin-lock' ),
 				),
@@ -83,13 +83,13 @@ final class Guide {
 				'cons'  => array(
 					__( 'Only Apache and LiteSpeed read .htaccess; Nginx does not.', 'pixelated-origin-lock' ),
 					__( 'WordPress must be allowed to edit the file.', 'pixelated-origin-lock' ),
-					__( 'If the Cloudflare® side breaks, WordPress cannot run to fix itself: you would need to remove the block by FTP, or use the emergency switch in wp-config.php.', 'pixelated-origin-lock' ),
+					__( 'If the Cloudflare® side breaks, WordPress cannot run to fix itself: you would need to remove the Origin Lock rules from .htaccess by FTP, or use the emergency switch in wp-config.php.', 'pixelated-origin-lock' ),
 				),
 			),
 			'layer_php'      => array(
 				'title' => __( 'WordPress (PHP)', 'pixelated-origin-lock' ),
-				'what'  => __( 'The plugin checks each request as soon as WordPress loads and stops it with a 403 error if it did not come through Cloudflare®.', 'pixelated-origin-lock' ),
-				'why'   => __( 'Works on any server, needs no file changes, and is easy to switch off from the dashboard.', 'pixelated-origin-lock' ),
+				'what'  => __( 'The plugin checks each request as soon as WordPress loads and blocks it with a 403 error if it did not come through Cloudflare®.', 'pixelated-origin-lock' ),
+				'why'   => __( 'Works on any server, needs no file changes, and is easy to turn off from the dashboard.', 'pixelated-origin-lock' ),
 				'pros'  => array(
 					__( 'Works on every web server, including Nginx.', 'pixelated-origin-lock' ),
 					__( 'No files are changed.', 'pixelated-origin-lock' ),
@@ -106,8 +106,8 @@ final class Guide {
 				'why'   => __( 'A key that changes regularly soon becomes useless to anyone who sees it, and nothing has to be copied by hand.', 'pixelated-origin-lock' ),
 				'pros'  => array(
 					__( 'No copying and pasting; the rule is created for you.', 'pixelated-origin-lock' ),
-					__( 'Daily rotation limits the damage if the key ever leaks (for example in a server log or backup).', 'pixelated-origin-lock' ),
-					__( 'Rotation is safe: the new key is accepted before Cloudflare® starts sending it, and the old one keeps working for an hour.', 'pixelated-origin-lock' ),
+					__( 'Changing the key every day limits the damage if the key ever leaks (for example in a server log or backup).', 'pixelated-origin-lock' ),
+					__( 'Changing the key is safe: the new one is accepted before Cloudflare® starts sending it, and the old one keeps working for an hour.', 'pixelated-origin-lock' ),
 				),
 				'cons'  => array(
 					__( 'The server needs to be able to reach api.cloudflare.com.', 'pixelated-origin-lock' ),
@@ -116,7 +116,7 @@ final class Guide {
 			),
 			'source_manual'  => array(
 				'title' => __( 'Manual key', 'pixelated-origin-lock' ),
-				'what'  => __( 'The plugin generates a key, and you paste it into a rule in the Cloudflare® dashboard yourself.', 'pixelated-origin-lock' ),
+				'what'  => __( 'The plugin creates a key, and you paste it into a header rule in the Cloudflare® dashboard yourself.', 'pixelated-origin-lock' ),
 				'why'   => __( 'No API access is needed, so it works even if your server cannot make outgoing connections.', 'pixelated-origin-lock' ),
 				'pros'  => array(
 					__( 'No API token stored on the site.', 'pixelated-origin-lock' ),
@@ -128,18 +128,18 @@ final class Guide {
 				),
 			),
 			'mode_monitor'   => array(
-				'title' => __( 'Monitor only', 'pixelated-origin-lock' ),
+				'title' => __( 'Monitor mode', 'pixelated-origin-lock' ),
 				'what'  => __( 'Nothing is blocked. Requests that would have been blocked are written to the log.', 'pixelated-origin-lock' ),
 				'why'   => __( 'Lets you confirm real visitors, payment gateways and other services pass the check before you turn blocking on.', 'pixelated-origin-lock' ),
 				'pros'  => array( __( 'Zero risk.', 'pixelated-origin-lock' ) ),
 				'cons'  => array( __( 'Your server is not protected yet. Uses the WordPress check only, so static files are not logged.', 'pixelated-origin-lock' ) ),
 			),
 			'mode_enforce'   => array(
-				'title' => __( 'Block', 'pixelated-origin-lock' ),
+				'title' => __( 'Blocking', 'pixelated-origin-lock' ),
 				'what'  => __( 'Requests that did not come through Cloudflare® get a 403 Forbidden error.', 'pixelated-origin-lock' ),
-				'why'   => __( 'Attackers who find your server\'s real IP address can no longer skip the Cloudflare® firewall and DDoS protection.', 'pixelated-origin-lock' ),
+				'why'   => __( 'Attackers who find your server\'s real IP address can no longer bypass the Cloudflare® firewall and DDoS protection.', 'pixelated-origin-lock' ),
 				'pros'  => array( __( 'Your origin server is hidden behind Cloudflare®.', 'pixelated-origin-lock' ) ),
-				'cons'  => array( __( 'Services that call your server directly (some uptime monitors, webhooks that use the server IP) must go through your domain, or be allowed by IP address.', 'pixelated-origin-lock' ) ),
+				'cons'  => array( __( 'Services that call your server directly (some uptime monitors, webhooks that use the server\'s IP address) must go through your domain, or be allowed by IP address.', 'pixelated-origin-lock' ) ),
 			),
 		);
 	}
@@ -217,7 +217,7 @@ final class Guide {
 		return array(
 			array(
 				'title' => __( 'Authenticated Origin Pulls (mTLS)', 'pixelated-origin-lock' ),
-				'text'  => __( 'Cloudflare® can present a client certificate to your server on every connection, which the server verifies. It is the strongest way to prove a request came from your Cloudflare® zone, but needs web server configuration your host must do.', 'pixelated-origin-lock' ),
+				'text'  => __( 'Cloudflare® can present a client certificate to your server on every connection, which the server verifies. It is the strongest way to prove a request came from your own domain in Cloudflare®, but needs web server configuration your host must do.', 'pixelated-origin-lock' ),
 			),
 			array(
 				'title' => __( 'Cloudflare Tunnel™', 'pixelated-origin-lock' ),
@@ -229,7 +229,7 @@ final class Guide {
 			),
 			array(
 				'title' => __( 'Change your server\'s IP address', 'pixelated-origin-lock' ),
-				'text'  => __( 'If the server\'s IP address was public before you moved to Cloudflare®, it is probably still listed in DNS history sites. Locking the origin makes that harmless, but a new IP adds a further layer.', 'pixelated-origin-lock' ),
+				'text'  => __( 'If the server\'s IP address was public before you moved to Cloudflare®, it is probably still listed in DNS history sites. Locking the origin makes that harmless, but a new IP address adds further protection.', 'pixelated-origin-lock' ),
 			),
 		);
 	}

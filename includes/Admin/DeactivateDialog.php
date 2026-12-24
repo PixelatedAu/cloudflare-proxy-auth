@@ -57,7 +57,7 @@ final class DeactivateDialog {
 			<p><strong><?php esc_html_e( 'Or deactivate the plugin:', 'pixelated-origin-lock' ); ?></strong></p>
 			<?php if ( $htaccess ) : ?>
 				<p><label><input type="radio" name="pxol_on_deactivate" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_REMOVE ); ?>" <?php checked( $default, Settings::ON_DEACTIVATE_REMOVE ); ?>> <?php esc_html_e( 'Stop blocking: remove the rules from .htaccess. Anyone can reach the server directly while the plugin is off.', 'pixelated-origin-lock' ); ?></label></p>
-				<p><label><input type="radio" name="pxol_on_deactivate" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_KEEP ); ?>" <?php checked( $default, Settings::ON_DEACTIVATE_KEEP ); ?>> <?php esc_html_e( 'Keep blocking: leave the rules in .htaccess. While the plugin is off the key does not rotate, the IP list is not updated, and the wp-config.php emergency switch does not work (to get in, remove the block from .htaccess).', 'pixelated-origin-lock' ); ?></label></p>
+				<p><label><input type="radio" name="pxol_on_deactivate" value="<?php echo esc_attr( Settings::ON_DEACTIVATE_KEEP ); ?>" <?php checked( $default, Settings::ON_DEACTIVATE_KEEP ); ?>> <?php esc_html_e( 'Keep blocking: leave the rules in .htaccess. While the plugin is off, the key is not changed, the IP list is not updated, and the wp-config.php emergency switch does not work (to get in, remove the Origin Lock rules from .htaccess).', 'pixelated-origin-lock' ); ?></label></p>
 			<?php else : ?>
 				<p><?php esc_html_e( 'Blocking happens inside WordPress, so it stops while the plugin is off. Anyone can reach the server directly until you reactivate it.', 'pixelated-origin-lock' ); ?></p>
 			<?php endif; ?>
