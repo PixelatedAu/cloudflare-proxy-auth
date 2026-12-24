@@ -76,12 +76,12 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 = 0.10.0 =
 * **New:** Settings > Hardening checks how Origin Lock works with Wordfence and Kadence Security. The main check is whether each one sees your visitors' own addresses. Behind Cloudflare® they can see a shared Cloudflare® address instead, so blocking one attacker can lock out real visitors. Each problem comes with directions and a link to the right setting. Origin Lock only reads; it changes nothing in other plugins.
 * **New:** the same page lists the outside tools connected to this site (ManageWP, MainWP and Jetpack), what each relies on, and how many people have application passwords. It also warns when requests reach WordPress from the server itself, as with Cloudflare Tunnel™ or a local proxy, because Origin Lock cannot tell visitors apart in that setup.
-* **Fix:** some plugins and tools change the spacing in .htaccess when they save the file (All-In-One Security removes the indentation, for example). Origin Lock took that for a change to its rules, put them back and sent an email. It now sees that the rules are the same, leaves them alone and notes it once in the log.
-* **Fix:** if another tool had added spaces around the lines that mark the Origin Lock rules in .htaccess, deactivating, pausing or deleting Origin Lock could leave the rules behind without saying so. They are now removed, and if the line that ends them is missing, you are told what to delete.
 * New for developers: other plugins can add their own checks with the pxol_integrations filter.
 * New ability: get-hardening (read-only), the same checks for AI assistants.
 
-= 0.9.2 =
+= 0.9.3 =
+* **Fix:** some plugins and tools change the spacing in .htaccess when they save the file (All-In-One Security removes the indentation, for example). Origin Lock took that for a change to its rules, put them back and sent an email. It now sees that the rules are the same, leaves them alone and notes it once in the log.
+* **Fix:** if another tool had added spaces around the lines that mark the Origin Lock rules in .htaccess, deactivating, pausing or deleting Origin Lock could leave the rules behind without saying so. They are now removed, and if the line that ends them is missing, you are told what to delete.
 * **Removed:** the optional Account WAF Read permission and the tags it added under Top rules. It gave the token access to your whole Cloudflare® account for very little extra detail. If you added it to your API token for Origin Lock, you can take it off again. The explanations and links under Top rules stay.
 
 = 0.9.1 =
