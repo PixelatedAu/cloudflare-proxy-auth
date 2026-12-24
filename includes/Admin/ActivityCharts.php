@@ -151,4 +151,45 @@ final class ActivityCharts {
 			),
 		);
 	}
+
+	/**
+	 * Requests stopped by each Cloudflare feature, for the pie. A feature
+	 * keeps its colour and place whatever its share; the rarer ones, and
+	 * those without a colour, make up "Other features".
+	 *
+	 * @param array<int, array{key: string, weight: int, source: string}> $sources Activity::summary()['sources'], all of them.
+	 * @return array<int, array{label: string, class: string, value: int}>
+	 */
+	public static function feature_parts( array $sources ): array {
+		$classes = array(
+			'firewallmanaged' => 'pxol-s1',
+			'firewallcustom'  => 'pxol-s2',
+			'botfight'        => 'pxol-s3',
+			'bic'             => 'pxol-s5',
+			'securitylevel'   => 'pxol-s6',
+			'ratelimit'       => 'pxol-s7',
+		);
+		$parts   = array();
+		$other   = array();
+		foreach ( $sources as $row ) {
+			if ( isset( $classes[ $row['source'] ] ) ) {
+				$parts[ $row['source'] ] = array(
+					'label' => $row['key'],
+					'class' => $classes[ $row['source'] ],
+					'value' => $row['weight'],
+				);
+			} else {
+				$other[] = $row;
+			}
+		}
+		$parts = array_values( array_merge( array_intersect_key( $classes, $parts ), $parts ) );
+		if ( $other ) {
+			$parts[] = array(
+				'label' => 1 === count( $other ) ? $other[0]['key'] : __( 'Other features', 'pixelated-origin-lock' ),
+				'class' => 'pxol-s4',
+				'value' => array_sum( array_column( $other, 'weight' ) ),
+			);
+		}
+		return $parts;
+	}
 }

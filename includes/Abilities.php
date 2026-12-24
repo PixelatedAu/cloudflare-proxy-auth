@@ -91,7 +91,7 @@ final class Abilities {
 			self::GET_STATUS,
 			array(
 				'label'            => __( 'Get Origin Lock status', 'pixelated-origin-lock' ),
-				'description'      => __( 'Whether the site only accepts traffic that comes through Cloudflare®: the protection mode, any problems that need attention, whether blocking is paused, the key, how many requests were blocked in the last 24 hours, and the encryption between Cloudflare® and the server (SSL/TLS mode and origin certificate). Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'Whether the site only accepts traffic that comes through Cloudflare®: the protection mode, any problems that need attention, whether blocking is paused, the key, how many requests were blocked in the last 24 hours, and the encryption between Cloudflare® and the server (the SSL/TLS mode and the certificate on this server). Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'status' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -233,7 +233,7 @@ final class Abilities {
 			self::GET_ACTIVITY,
 			array(
 				'label'            => __( 'Get Cloudflare® activity', 'pixelated-origin-lock' ),
-				'description'      => __( 'What Cloudflare® blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from the Cloudflare® sampled security log, the kinds of blocks, top addresses, rules and countries, and the latest blocks with their Ray ID™ values. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare® with the Analytics Read token permission.', 'pixelated-origin-lock' ),
+				'description'      => __( 'What Cloudflare® blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from the sampled Cloudflare® Security Events, the kinds of blocks, top paths, rules and countries, and the latest blocks with their Ray ID™ values. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare® with the Analytics & Logs > Analytics > Read token permission.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'activity' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -257,6 +257,7 @@ final class Abilities {
 						'top_paths'     => $share_list( 'path' ),
 						'top_rules'     => $rule_list,
 						'top_countries' => $share_list( 'country' ),
+						'top_features'  => $share_list( 'feature' ),
 						'latest'        => array(
 							'type'  => 'array',
 							'items' => array(
@@ -349,7 +350,7 @@ final class Abilities {
 			self::GET_CHECKS,
 			array(
 				'label'            => __( 'Get Cloudflare® security checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'How the domain\'s Cloudflare® settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom security rule protects the login page, blocks on the WordPress admin or uploads, and the findings from Cloudflare® Security Insights. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare® page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the domain\'s Cloudflare® settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom rule protects the login page, blocks on the WordPress admin or uploads, and the findings from Cloudflare® Security Insights. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare® page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'security_checks' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -445,8 +446,8 @@ final class Abilities {
 		self::add(
 			self::ROTATE_KEY,
 			array(
-				'label'            => __( 'Rotate the Origin Lock key', 'pixelated-origin-lock' ),
-				'description'      => __( 'Creates a new secret key and updates the Cloudflare® header rule through the API. The old key keeps working for one more hour, so nothing is blocked during the change. Only for sites whose key is managed automatically through the Cloudflare® API.', 'pixelated-origin-lock' ),
+				'label'            => __( 'Change the Origin Lock key', 'pixelated-origin-lock' ),
+				'description'      => __( 'Changes the key (rotates it): creates a new one and updates the header rule in Cloudflare® through the API. The old key keeps working for one more hour, so nothing is blocked during the change. Only for sites whose key is managed automatically through the Cloudflare® API.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'rotate_key' ),
 				'output_schema'    => $status_schema,
 				'annotations'      => array(
@@ -513,7 +514,7 @@ final class Abilities {
 			self::EXPORT,
 			array(
 				'label'            => __( 'Export Origin Lock settings', 'pixelated-origin-lock' ),
-				'description'      => __( 'The settings export file, as Settings > Import/Export downloads it, to copy the setup to another site: method, blocking location, header name, key rotation, Cloudflare® IP updates, Access (roles and email addresses), email alerts, logging and what happens on deactivation. Never holds the API token, keys, the Cloudflare® domain or account, server addresses, or whether protection is on. Import it from the other site\'s Settings > Import/Export, where each group is reviewed. Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'The settings export file, as Settings > Import/Export downloads it, to copy the setup to another site: method, blocking location, header name, how often the key changes, Cloudflare® IP list updates, Access (roles and email addresses), email alerts, logging and what happens on deactivation. Never holds the API token, keys, the Cloudflare® domain or account, server addresses, or whether protection is on. Import it from the other site\'s Settings > Import/Export, where each group is reviewed. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( Transfer::class, 'export' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -832,6 +833,7 @@ final class Abilities {
 				$summary['rules']
 			),
 			'top_countries' => $list( $summary['countries'], 'country' ),
+			'top_features'  => $list( $summary['sources'], 'feature' ),
 			'latest'        => array_map(
 				static fn( $e ) => array(
 					'time'    => gmdate( 'c', (int) $e['time'] ),

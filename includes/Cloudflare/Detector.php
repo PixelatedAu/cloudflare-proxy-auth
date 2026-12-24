@@ -160,7 +160,7 @@ final class Detector {
 		Logger::log(
 			Logger::INFO,
 			Logger::CH_DETECTION,
-			$result['behind_cf'] ? 'Detection finished: the site is behind Cloudflare®.' : 'Detection finished: Cloudflare® was not detected.',
+			$result['behind_cf'] ? 'Checks finished: the site is behind Cloudflare®.' : 'Checks finished: Cloudflare® was not detected.',
 			array(
 				'server'     => $result['server'],
 				'egress'     => $result['egress'],

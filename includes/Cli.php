@@ -44,7 +44,7 @@ final class Cli {
 				'Value'   => $settings['method'],
 			),
 			array(
-				'Setting' => 'Layer',
+				'Setting' => 'Blocking location',
 				'Value'   => $settings['layer'],
 			),
 			array(
@@ -64,19 +64,19 @@ final class Cli {
 				'Value'   => '' !== $keys['pending'] ? 'yes' : 'no',
 			),
 			array(
-				'Setting' => 'Last rotation',
+				'Setting' => 'Key last changed',
 				'Value'   => $keys['rotated_at'] ? gmdate( 'Y-m-d H:i', $keys['rotated_at'] ) . ' UTC' : 'never',
 			),
 			array(
-				'Setting' => 'Server IPs',
+				'Setting' => 'Server addresses',
 				'Value'   => implode( ', ', $settings['server_ips'] ),
 			),
 			array(
-				'Setting' => 'IP list',
+				'Setting' => 'Cloudflare® IP list',
 				'Value'   => $ranges['source'] . ' (' . $ranges['date'] . ')',
 			),
 			array(
-				'Setting' => '.htaccess block',
+				'Setting' => '.htaccess rules',
 				'Value'   => $htaccess['has_block'] ? 'present' : 'absent',
 			),
 			array(
@@ -150,7 +150,7 @@ final class Cli {
 	}
 
 	/**
-	 * Rotate the key now through the Cloudflare® API.
+	 * Change (rotate) the key now through the Cloudflare® API.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -163,7 +163,7 @@ final class Cli {
 		unset( $args, $assoc_args );
 		try {
 			KeyManager::rotate_via_api();
-			\WP_CLI::success( 'The key was rotated and Cloudflare® was updated.' );
+			\WP_CLI::success( 'The key was changed and Cloudflare® was updated.' );
 		} catch ( OriginLockException $e ) {
 			\WP_CLI::error( $e->getMessage() );
 		}
@@ -185,7 +185,7 @@ final class Cli {
 		unset( $args, $assoc_args );
 		try {
 			$result = IpRanges::refresh();
-			\WP_CLI::success( $result['pending'] ? 'The list changed a lot and needs approval in the admin.' : ( $result['changed'] ? 'The IP list was updated.' : 'The IP list is up to date.' ) );
+			\WP_CLI::success( $result['pending'] ? 'The list changed a lot and needs your approval in WordPress: Origin Lock > Settings > Key and Cloudflare®.' : ( $result['changed'] ? 'The IP list was updated.' : 'The IP list is up to date.' ) );
 		} catch ( OriginLockException $e ) {
 			\WP_CLI::error( $e->getMessage() );
 		}

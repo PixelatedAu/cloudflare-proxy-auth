@@ -96,7 +96,7 @@ final class KadenceSecurity extends Integration {
 				'address-not-set',
 				Finding::LOOK,
 				__( 'It does not lock out attackers by address yet', 'pixelated-origin-lock' ),
-				__( 'Its IP detection has not been set up. Until it is, it keeps address-based lockouts off, so as not to lock out the wrong people.', 'pixelated-origin-lock' ),
+				__( 'Its IP address detection has not been set up. Until it is, it keeps address-based lockouts off, so as not to lock out the wrong people.', 'pixelated-origin-lock' ),
 				$this->address_fix()
 			);
 		}

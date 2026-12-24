@@ -78,7 +78,6 @@
 .pxol-next-note-api{background:#f0f6fc;border-left-color:#2271b1;font-weight:600}
 .pxol-rule-note{display:block;margin-top:3px;font-size:12px;color:#50575e}
 .pxol-cf-link{white-space:nowrap;text-decoration:none}
-.pxol-rule-link{white-space:normal}
 .pxol-cf-link .dashicons{font-size:16px;width:16px;height:16px;vertical-align:text-bottom}
 .pxol-badge-info{background:#dbe9f7;color:#0a3d6b}
 .pxol-key-option-title{margin:4px 0 8px}
@@ -145,10 +144,10 @@
 .pxol-scroll-section{min-width:0}
 .pxol-scroll-head{display:flex;align-items:center;gap:8px}
 .pxol-scroll-head h2,.pxol-scroll-head h3{margin-right:auto}
-.pxol-expand{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:0;border:1px solid transparent;border-radius:3px;background:none;color:#2271b1;cursor:pointer}
-.pxol-expand[hidden]{display:none}
-.pxol-expand:hover{color:#135e96;border-color:#c3c4c7;background:#f6f7f7}
-.pxol-expand:focus{outline:2px solid transparent;box-shadow:0 0 0 2px #2271b1}
+.pxol-icon-button{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:0;border:1px solid transparent;border-radius:3px;background:none;color:#2271b1;cursor:pointer}
+.pxol-icon-button[hidden]{display:none}
+.pxol-icon-button:hover{color:#135e96;border-color:#c3c4c7;background:#f6f7f7}
+.pxol-icon-button:focus{outline:2px solid transparent;box-shadow:0 0 0 2px #2271b1}
 .pxol-scroll{--pxol-rows:400px;overflow:auto;max-height:calc(var(--pxol-rows) + var(--pxol-head,41px));border:1px solid #c3c4c7;background:#fff}
 .pxol-scroll.is-fixed{height:calc(var(--pxol-rows) + var(--pxol-head,41px))}
 .pxol-scroll:focus{outline:2px solid transparent;box-shadow:0 0 0 2px #2271b1}
@@ -186,4 +185,44 @@ th[aria-sort="ascending"] .pxol-sort .dashicons,th[aria-sort="descending"] .pxol
 .pxol-ray-short{display:inline;white-space:nowrap}
 .pxol-ray-full{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .pxol-latest td.pxol-nowrap{white-space:normal}
+}
+/* Fixed columns: a very long path wraps instead of pushing the later columns out of view. */
+.pxol-latest{table-layout:fixed}
+.pxol-latest td{overflow-wrap:anywhere}
+/* At most five lines of a path; the Ray ID window has all of it. */
+.pxol-latest .pxol-request{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden;word-break:break-all}
+.pxol-latest .pxol-request code{padding-left:0;padding-right:0;background:none}
+.pxol-latest .pxol-col-when{width:8.5em}
+.pxol-latest .pxol-col-country{width:9em}
+.pxol-latest .pxol-col-ray{width:11.5em}
+.pxol-latest-tools label{flex:0 1 auto;min-width:0}
+.pxol-latest-tools select{max-width:15em}
+#pxol-latest{scroll-margin-top:48px}
+#pxol-latest:focus{outline:none}
+.pxol-latest-place{display:none;word-break:normal}
+.pxol-latest td>.pxol-small{word-break:normal}
+.pxol-scroll-head:has(#pxol-latest){margin-top:28px}
+.pxol-csv{margin:0}
+.pxol-filters+.pxol-csv{margin:0 0 12px}
+.pxol-csv-button .dashicons{vertical-align:text-bottom}
+.pxol-scroll-about{margin:0 0 8px}
+.pxol-show-latest{text-decoration:none}
+.pxol-show-latest:hover,.pxol-show-latest:focus{text-decoration:underline}
+.pxol-two-thirds{grid-column:span 2}
+.pxol-all-thirds{grid-column:1/-1}
+@media (max-width:1100px){.pxol-two-thirds{grid-column:auto}}
+.pxol-top-lists{align-items:stretch}
+.pxol-top-lists .pxol-scroll-section:not(.is-expanded){display:flex;flex-direction:column}
+.pxol-top-lists .pxol-scroll-section .pxol-scroll{margin-top:auto}
+#pxol-list-rules{grid-column:1/-1}
+.pxol-num{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pxol-features{width:min(720px,calc(100vw - 40px));max-height:calc(100vh - 80px);box-sizing:border-box;padding:12px 20px 20px;border:0;border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,.3)}
+.pxol-features::backdrop{background:rgba(0,0,0,.5)}
+@media (max-width:782px){
+.pxol-latest .pxol-col-country{display:none}
+.pxol-latest .pxol-latest-place{display:block}
+.pxol-latest .pxol-col-when{width:66px}
+.pxol-latest th,.pxol-latest td{padding:8px 6px}
+.pxol-latest .pxol-col-ray{width:62px}
+.pxol-latest .pxol-sort .dashicons{width:12px;font-size:14px}
 }

@@ -25,7 +25,7 @@ $pxol_browser   = Probe::observe( $_SERVER ); // phpcs:ignore WordPress.Security
 $pxol_options   = Guide::options();
 $pxol_modes     = array(
 	Settings::MODE_OFF     => array( __( 'Off', 'pixelated-origin-lock' ), 'pxol-badge-off' ),
-	Settings::MODE_MONITOR => array( __( 'Monitor only', 'pixelated-origin-lock' ), 'pxol-badge-warn' ),
+	Settings::MODE_MONITOR => array( __( 'Monitor mode', 'pixelated-origin-lock' ), 'pxol-badge-warn' ),
 	Settings::MODE_ENFORCE => array( __( 'Blocking', 'pixelated-origin-lock' ), 'pxol-badge-good' ),
 );
 ?>
@@ -43,7 +43,7 @@ $pxol_modes     = array(
 		<?php endif; ?>
 		<table class="widefat striped pxol-table"><tbody>
 			<tr><th><?php esc_html_e( 'Method', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'method_' . $pxol_settings['method'] ]['title'] ); ?></td></tr>
-			<tr><th><?php esc_html_e( 'Blocking in', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'layer_' . $pxol_settings['layer'] ]['title'] ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'Blocking location', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( $pxol_options[ 'layer_' . $pxol_settings['layer'] ]['title'] ); ?></td></tr>
 			<?php if ( Settings::uses_key( (string) $pxol_settings['method'] ) ) : ?>
 				<tr><th><?php esc_html_e( 'Key', 'pixelated-origin-lock' ); ?></th><td><?php echo esc_html( KeyManager::has_key() ? $pxol_options[ 'source_' . $pxol_settings['key_source'] ]['title'] : __( 'Not created yet', 'pixelated-origin-lock' ) ); ?></td></tr>
 			<?php endif; ?>
@@ -129,7 +129,7 @@ $pxol_modes     = array(
 <?php endif; ?>
 
 <div class="pxol-card pxol-wide">
-	<h2><?php esc_html_e( 'Recent activity', 'pixelated-origin-lock' ); ?></h2>
+	<h2><?php esc_html_e( 'Recent log entries', 'pixelated-origin-lock' ); ?></h2>
 	<?php
 	$pxol_recent = Logger::query( array( 'per_page' => 8 ) );
 	if ( ! $pxol_recent['items'] ) {
@@ -148,7 +148,7 @@ $pxol_modes     = array(
 		echo '</tbody></table>';
 	}
 	?>
-	<p><a href="<?php echo esc_url( Admin::url( Admin::PAGE_LOGS ) ); ?>"><?php esc_html_e( 'View all logs', 'pixelated-origin-lock' ); ?></a></p>
+	<p><a href="<?php echo esc_url( Admin::url( Admin::PAGE_LOGS ) ); ?>"><?php esc_html_e( 'View the log', 'pixelated-origin-lock' ); ?></a></p>
 </div>
 
 <?php View::changelog_card(); ?>
@@ -157,7 +157,7 @@ $pxol_modes     = array(
 	<h2><?php esc_html_e( 'If you ever get locked out', 'pixelated-origin-lock' ); ?></h2>
 	<ol>
 		<li><?php esc_html_e( 'Add this line to wp-config.php (above "That\'s all, stop editing"):', 'pixelated-origin-lock' ); ?> <code>define( 'PXOL_EMERGENCY_DISABLE', true );</code></li>
-		<li><?php esc_html_e( 'If .htaccess blocking was on, also delete the block between "# BEGIN force all traffic through Cloudflare®" and "# END force all traffic through Cloudflare®" in .htaccess, using FTP or your host\'s file manager.', 'pixelated-origin-lock' ); ?></li>
+		<li><?php esc_html_e( 'If .htaccess blocking was on, also delete everything from "# BEGIN force all traffic through Cloudflare" to "# END force all traffic through Cloudflare" in .htaccess, including those two lines, using FTP or your host\'s file manager.', 'pixelated-origin-lock' ); ?></li>
 		<li><?php esc_html_e( 'With WP-CLI you can run:', 'pixelated-origin-lock' ); ?> <code>wp origin-lock off</code></li>
 	</ol>
 </div>

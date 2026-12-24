@@ -49,10 +49,10 @@ final class TokenPermissions {
 		// Each permission as Cloudflare's token form shows it: the section, the row and the box to tick.
 		$list = array(
 			array( 'zone', 'DNS & Zones', 'Zone', 'Read', true, __( 'Finds this domain in your Cloudflare® account.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
-			array( 'zone_transform_rules', 'Rules & Configuration', 'Transform Rules', 'Edit', true, __( 'Puts the secret key in the Cloudflare® rule that adds it to every request, and replaces it when the key changes.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
+			array( 'zone_transform_rules', 'Rules & Configuration', 'Transform Rules', 'Edit', true, __( 'Puts the key in the header rule in Cloudflare® that adds it to every request, and replaces it when the key changes.', 'pixelated-origin-lock' ), $connected ? self::OK : self::UNKNOWN ),
 			array( 'zone_settings', 'DNS & Zones', 'Zone Settings', 'Read', false, __( 'Reads the SSL/TLS mode and the HTTPS settings for the connection card and the security checks.', 'pixelated-origin-lock' ), $settings ? self::status( (string) reset( $settings ) ) : self::UNKNOWN ),
 			array( 'analytics', 'Analytics & Logs', 'Analytics', 'Read', false, __( 'Shows what Cloudflare® blocked (Cloudflare® activity) and looks up Ray ID™ values.', 'pixelated-origin-lock' ), $activity ? self::status( (string) ( $activity['error'] ?? '' ) ) : self::UNKNOWN ),
-			array( 'zone_waf', 'App Security', 'Zone WAF', 'Read', false, __( 'Checks whether a custom security rule protects the WordPress login page.', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['rules_error'] ?? '' ) ) : self::UNKNOWN ),
+			array( 'zone_waf', 'App Security', 'Zone WAF', 'Read', false, __( 'Checks whether a custom rule protects the WordPress login page.', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['rules_error'] ?? '' ) ) : self::UNKNOWN ),
 			array( 'zone_security_center_insights', 'App Security', 'Zone Security Center Insights', 'Read', false, __( 'Reads the security findings Cloudflare® has for the domain (Security Insights).', 'pixelated-origin-lock' ), $security && empty( $security['error'] ) ? self::status( (string) ( $security['insights_error'] ?? '' ) ) : self::UNKNOWN ),
 		);
 		return array_map(

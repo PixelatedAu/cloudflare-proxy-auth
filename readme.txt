@@ -12,18 +12,18 @@ Only allow requests that come through Cloudflare®. Everything else gets a 403.
 
 == Description ==
 
-If someone finds your server's real IP address, they can skip the Cloudflare® firewall, bot protection and DDoS protection entirely. This plugin closes that gap: requests that did not come through your Cloudflare® setup are refused.
+If someone finds your server's real IP address, they can bypass the Cloudflare® firewall, bot protection and DDoS protection entirely. This plugin closes that gap: requests that did not come through your Cloudflare® setup are blocked.
 
 * Recognise Cloudflare® traffic by a secret header, by the Cloudflare® IP ranges, or both together (recommended).
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
-* Optional automatic key management and rotation through the Cloudflare® API, every day by default or at an interval you choose.
+* Optional automatic key management through the Cloudflare® API: the key is changed every day by default, or at an interval you choose.
 * Cloudflare® activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
 * Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
 * Hardening checks: whether your other security plugins see visitors' own addresses behind Cloudflare®, and which outside tools connect to the site.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
-* Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
-* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
+* Plain-language explanations for every error, a detailed log that deletes old entries automatically, and per-user access control.
+* On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, change the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
 
 Cloudflare®, Ray ID™, API Shield® and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. This plugin is not made, endorsed or supported by Cloudflare, Inc.
 
@@ -35,7 +35,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
 * **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare® API** (https://api.cloudflare.com): only if you enable automatic key management. Your API token, zone ID, site hostnames and the generated key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics Read permission, the plugin also reads your domain's request counts and security events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, address, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional Zone WAF Read and Zone Security Center Insights Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom security rules mention WordPress's login addresses (the rules themselves are not stored).
+* **Cloudflare® API** (https://api.cloudflare.com): only if you turn on automatic key management. Your API token, zone ID, site hostnames and the key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics & Logs > Analytics > Read permission, the plugin also reads your domain's request counts and Security Events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, path, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional App Security > Zone WAF > Read and App Security > Zone Security Center Insights > Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom rules mention WordPress's login paths (the rules themselves are not stored).
 
 Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -43,33 +43,33 @@ Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy
 
 = I locked myself out. What now? =
 
-Add `define( 'PXOL_EMERGENCY_DISABLE', true );` to wp-config.php. If .htaccess blocking was on, also delete the block between `# BEGIN force all traffic through Cloudflare` and `# END force all traffic through Cloudflare` in .htaccess. With WP-CLI, run `wp origin-lock off`.
+Add `define( 'PXOL_EMERGENCY_DISABLE', true );` to wp-config.php. If .htaccess blocking was on, also delete everything from `# BEGIN force all traffic through Cloudflare` to `# END force all traffic through Cloudflare` in .htaccess, including those two lines. With WP-CLI, run `wp origin-lock off`.
 
 = What happens if something removes the .htaccess rules? =
 
-Once an hour the plugin checks that its rules are in place. If they were removed or edited, it puts them back, shows a notice and emails the people who manage the plugin (at most once every six hours per problem). To turn protection off on purpose, use "Turn off" on the dashboard rather than editing the file.
+Once an hour the plugin checks that its rules are in place. If they were removed or edited, it puts them back, shows a notice and emails the people who manage the plugin (at most once every six hours per problem). To turn protection off on purpose, choose "Off" under "Change mode" on the Origin Lock dashboard rather than editing the file.
 
 To find out what keeps changing the file, turn on ".htaccess debug mode" (Settings > .htaccess). The next email includes a copy of the file as it was before the fix, with Origin Lock's keys removed. The copy can hold other sensitive settings, so turn the mode off once you have found the cause; it turns itself off after 7 days.
 
 = How do I remove everything? =
 
-Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the Cloudflare® rule it created. If something is left that only you can remove (a header rule you created in Cloudflare® by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
+Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the header rule it created in Cloudflare®. If something is left that only you can remove (a header rule you created in Cloudflare® by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
 
 = I need to troubleshoot. Do I have to deactivate the plugin? =
 
 No. Pause blocking from the Origin Lock dashboard (or from the dialog that appears when you click Deactivate) for 10 minutes up to 24 hours, or until you resume it. Blocking turns itself back on when the time is up.
 
-= Can another administrator switch it off? =
+= Can another administrator turn it off? =
 
 If you choose who can manage Origin Lock (Settings > Access), other administrators cannot see its pages. They still see it on the Plugins screen, with "Managed by" and the people or roles you chose, but cannot deactivate, update, replace or edit it. Turn on automatic updates on the same tab so new versions still arrive when none of those people are around. This works inside WordPress: someone with access to the server's files, the database or WP-CLI can still change the plugin.
 
 = Can an AI assistant check or manage it? =
 
-Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, rotate the key, and turn automatic updates on or off. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
+Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordPress Abilities API: get the status, run the checks, read the log, pause or resume blocking, change the key, and turn automatic updates on or off. An assistant connected through the WordPress MCP Adapter can use them, but only while signed in as someone allowed to manage the plugin. Pausing is marked as destructive, so assistants ask before doing it. To turn the abilities off, add `add_filter( 'pxol_abilities_enabled', '__return_false' );` to a small plugin or your theme's functions.php.
 
 = Does it work with LiteSpeed's "Use Client IP in Header"? =
 
-Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
+Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and when the blocking location is .htaccess, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
 
@@ -78,6 +78,16 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 * **New:** the same page lists the outside tools connected to this site (ManageWP, MainWP and Jetpack), what each relies on, and how many people have application passwords. It also warns when requests reach WordPress from the server itself, as with Cloudflare Tunnel™ or a local proxy, because Origin Lock cannot tell visitors apart in that setup.
 * New for developers: other plugins can add their own checks with the pxol_integrations filter.
 * New ability: get-hardening (read-only), the same checks for AI assistants.
+
+= 0.9.4 =
+* **Fix:** very long paths, common in attacks, pushed the "What and why" and "Ray ID™" columns of "Latest" out of view on Origin Lock > Cloudflare® activity. Long paths now wrap.
+* **New:** choose a kind, path, country, rule or Cloudflare® feature on Cloudflare® activity to see its requests under "Latest". "Latest" can now also be filtered by path, country, what happened, feature, rule and kind, and has a Country column.
+* **New:** download the tables on Cloudflare® activity, and the logs, as CSV files. Filters apply to the download, and the lists are complete rather than the top ten.
+* **Changed:** "Which Cloudflare® features stopped requests" is now a pie chart next to "Why was this blocked?". Choose it for the breakdown.
+* **Changed:** under "Top rules", the link to more about a rule now follows its explanation, as the name shows its requests.
+* Each table on Cloudflare® activity explains what it shows, and "Top addresses" is now "Top paths".
+* **Changed:** clearer, consistent wording throughout. For example, the key is "changed" rather than "rotated", "Where to block" and "Blocking in" are now "Blocking location", and the lines in .htaccess are "the Origin Lock rules". Instructions name the exact page or button to use.
+* The get-cloudflare-activity ability also returns the top Cloudflare® features.
 
 = 0.9.3 =
 * **Fix:** some plugins and tools change the spacing in .htaccess when they save the file (All-In-One Security removes the indentation, for example). Origin Lock took that for a change to its rules, put them back and sent an email. It now sees that the rules are the same, leaves them alone and notes it once in the log.

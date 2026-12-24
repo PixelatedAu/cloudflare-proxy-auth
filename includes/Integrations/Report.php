@@ -178,7 +178,7 @@ final class Report {
 		if ( VisitorAddress::arrives_locally( $server ) ) {
 			$first = __( 'First make sure nobody can reach the server without Cloudflare® (see "Requests reach WordPress from the server itself" above). Until then, attackers could make up an address.', 'pixelated-origin-lock' );
 		} elseif ( ! $site->blocking ) {
-			$first = __( 'First turn on blocking in Origin Lock. Until then, attackers who skip Cloudflare® could make up an address.', 'pixelated-origin-lock' );
+			$first = __( 'First turn on blocking in Origin Lock. Until then, attackers who bypass Cloudflare® could make up an address.', 'pixelated-origin-lock' );
 		}
 		return '' === $first ? $fix : new Fix( $first . ' ' . $fix->text, $fix->page, $fix->label, $fix->network );
 	}
@@ -223,7 +223,7 @@ final class Report {
 				'arrives-locally',
 				self::LOOK,
 				__( 'Requests reach WordPress from the server itself', 'pixelated-origin-lock' ),
-				__( 'This happens with Cloudflare Tunnel™, or a proxy such as nginx on the same server. Origin Lock lets the server\'s own requests through, so in this setup it cannot tell visitors who skipped Cloudflare® apart. With a tunnel, make sure the server\'s firewall accepts no web traffic from outside. With a local proxy, ask your host to pass on the address each connection came from.', 'pixelated-origin-lock' )
+				__( 'This happens with Cloudflare Tunnel™, or a proxy such as nginx on the same server. Origin Lock lets the server\'s own requests through, so in this setup it cannot tell visitors who bypassed Cloudflare® apart. With a tunnel, make sure the server\'s firewall accepts no web traffic from outside. With a local proxy, ask your host to pass on the address each connection came from.', 'pixelated-origin-lock' )
 			);
 		}
 		$remote = IpUtils::normalize( (string) ( $server['REMOTE_ADDR'] ?? '' ) );

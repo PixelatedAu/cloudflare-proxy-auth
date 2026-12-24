@@ -32,7 +32,7 @@ $pxol_pages  = (int) ceil( $pxol_result['total'] / $pxol_filter['per_page'] );
 	echo esc_html(
 		sprintf(
 			/* translators: 1: number of entries, 2: days */
-			__( '%1$d entries. Entries older than %2$d days are deleted automatically (change this under Settings, Logging).', 'pixelated-origin-lock' ),
+			__( '%1$d entries. Entries older than %2$d days are deleted automatically (change this under Settings > Logging).', 'pixelated-origin-lock' ),
 			$pxol_result['total'],
 			(int) Settings::get( 'log_retention_days' )
 		)
@@ -54,9 +54,22 @@ $pxol_pages  = (int) ceil( $pxol_result['total'] / $pxol_filter['per_page'] );
 			<option value="<?php echo esc_attr( $pxol_channel ); ?>" <?php selected( $pxol_filter['channel'], $pxol_channel ); ?>><?php echo esc_html( $pxol_label ); ?></option>
 		<?php endforeach; ?>
 	</select>
-	<input type="search" name="s" value="<?php echo esc_attr( $pxol_filter['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search messages, IPs, URLs', 'pixelated-origin-lock' ); ?>">
+	<input type="search" name="s" value="<?php echo esc_attr( $pxol_filter['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search messages, IP addresses, URLs', 'pixelated-origin-lock' ); ?>">
 	<?php submit_button( __( 'Filter', 'pixelated-origin-lock' ), 'secondary', '', false ); ?>
 </form>
+<?php
+if ( $pxol_result['total'] ) {
+	CsvExport::form(
+		'logs',
+		'',
+		array(
+			'level'   => $pxol_filter['level'],
+			'channel' => $pxol_filter['channel'],
+			's'       => $pxol_filter['search'],
+		)
+	);
+}
+?>
 
 <table class="widefat striped pxol-log">
 	<thead><tr>

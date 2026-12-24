@@ -190,7 +190,7 @@ final class Actions {
 			$recommended = array_column( array_filter( $result['server_ips'], static fn( $c ) => $c['recommended'] ), 'ip' );
 			Settings::update( array( 'server_ips' => $recommended ) );
 		}
-		Notices::flash( 'success', __( 'Detection finished. The results are below.', 'pixelated-origin-lock' ) );
+		Notices::flash( 'success', __( 'Checks finished. The results are below.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -235,7 +235,7 @@ final class Actions {
 			$changes['rotate_every'] = (int) $every;
 		}
 		if ( Settings::MODE_OFF !== $before['mode'] && isset( $changes['header_name'] ) && $changes['header_name'] !== $before['header_name'] && Settings::KEY_SOURCE_MANUAL === $before['key_source'] ) {
-			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare® would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the rule in Cloudflare®, then turn protection back on.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The header name was not changed: Cloudflare® would still be sending the old name and every visitor would be blocked. Turn protection off, change the name, update the header rule in Cloudflare®, then turn protection back on.', 'pixelated-origin-lock' ) );
 			unset( $changes['header_name'] );
 		}
 
@@ -376,7 +376,7 @@ final class Actions {
 	 */
 	private static function generate_key(): void {
 		KeyManager::create_pending();
-		Notices::flash( 'success', __( 'A new key was created. Copy it into your Cloudflare® rule. Until Cloudflare® starts sending it, any existing key keeps working.', 'pixelated-origin-lock' ) );
+		Notices::flash( 'success', __( 'A new key was created. Copy it into the header rule in Cloudflare®. Until Cloudflare® starts sending it, any existing key keeps working.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -434,7 +434,7 @@ final class Actions {
 		ApiClient::forget_token();
 		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_MANUAL ) );
 		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare® API token deleted; switched to manual keys.' );
-		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the rule in Cloudflare® was left as it is.', 'pixelated-origin-lock' ) );
+		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the header rule in Cloudflare® was left as it is.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -458,11 +458,11 @@ final class Actions {
 		}
 		$status = ( new TransformRule( $api ) )->status( KeyManager::active() );
 		if ( ! $status['exists'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare® yet. Press "Create key in Cloudflare®".', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the header rule does not exist in Cloudflare® yet. Press "Create key in Cloudflare®" or "Update header rule in Cloudflare®", whichever is shown.', 'pixelated-origin-lock' ) );
 		} elseif ( ! $status['enabled'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the header rule is switched off in Cloudflare®.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the header rule is turned off in Cloudflare®.', 'pixelated-origin-lock' ) );
 		} elseif ( ! $status['matches_key'] ) {
-			Notices::flash( 'warning', __( 'The token works, but the rule in Cloudflare® holds a different key. Press "Create key in Cloudflare®" to update it.', 'pixelated-origin-lock' ) );
+			Notices::flash( 'warning', __( 'The token works, but the header rule in Cloudflare® holds a different key. Press "Update header rule in Cloudflare®" to correct it.', 'pixelated-origin-lock' ) );
 		} else {
 			Notices::flash( 'success', __( 'Everything matches: the token works and Cloudflare® is sending the current key.', 'pixelated-origin-lock' ) );
 		}

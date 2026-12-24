@@ -378,57 +378,75 @@ final class Activity {
 	}
 
 	/**
-	 * Shares by kind and the top paths, rules and countries, from the
-	 * sampled events that stopped a request. Each event counts as many
-	 * requests as Cloudflare's sample stands for.
+	 * The name of the rule that stopped a request, or of the Cloudflare
+	 * feature when the event names no rule.
+	 *
+	 * @param array<string, mixed> $event Stored event.
+	 */
+	public static function rule_name( array $event ): string {
+		return '' !== (string) $event['rule'] ? (string) $event['rule'] : BlockExplainer::source_name( (string) $event['source'] );
+	}
+
+	/**
+	 * Shares by kind and the top paths, rules, countries and features, from
+	 * the sampled events that stopped a request. Each event counts as many
+	 * requests as Cloudflare's sample stands for. A row's "challenged" is
+	 * the part of its weight that was challenged; the rest was blocked.
 	 *
 	 * @param array<int, array<string, mixed>> $events Stored events.
-	 * @return array{weight: int, sampled: int, kinds: array<string, int>, paths: array<int, array{key: string, weight: int}>, rules: array<int, array{key: string, weight: int, source: string}>, countries: array<int, array{key: string, weight: int}>, sources: array<int, array{key: string, weight: int}>, latest: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
+	 * @param int                              $n      Rows in each list.
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, kind_rows: array<int, array{key: string, weight: int, challenged: int}>, paths: array<int, array{key: string, weight: int, challenged: int}>, rules: array<int, array{key: string, weight: int, challenged: int, source: string}>, countries: array<int, array{key: string, weight: int, challenged: int}>, sources: array<int, array{key: string, weight: int, challenged: int, source: string}>, latest: array<int, array<string, mixed>>, stopped: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
 	 */
-	public static function summary( array $events ): array {
-		$stopped = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
-		$kinds   = array_fill_keys( array_keys( BlockExplainer::kinds() ), 0 );
-		$paths   = array();
-		$rules   = array();
-		$places  = array();
-		$sources = array();
-		$from    = array(); // Rule => source and weight, one per source a name was seen with.
-		$weight  = 0;
+	public static function summary( array $events, int $n = 10 ): array {
+		$stopped    = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
+		$lists      = array_fill_keys( array( 'kind', 'path', 'rule', 'country', 'feature' ), array() );
+		$challenged = $lists;
+		$from       = array(); // Rule => source => weight, as a name can come from several sources.
+		$weight     = 0;
 		foreach ( $stopped as $event ) {
-			$w               = (int) $event['weight'];
-			$weight         += $w;
-			$kind            = BlockExplainer::kind( (string) $event['path'], (string) $event['rule'] );
-			$kinds[ $kind ] += $w;
-			$rule            = '' !== $event['rule'] ? (string) $event['rule'] : BlockExplainer::source_name( (string) $event['source'] );
-			self::tally( $paths, (string) $event['path'], $w );
-			self::tally( $rules, $rule, $w );
-			$from[ $rule ]                              = $from[ $rule ] ?? array();
-			$from[ $rule ][ (string) $event['source'] ] = ( $from[ $rule ][ (string) $event['source'] ] ?? 0 ) + $w;
-			self::tally( $places, (string) $event['country'], $w );
-			self::tally( $sources, BlockExplainer::source_name( (string) $event['source'] ), $w );
+			$w       = (int) $event['weight'];
+			$weight += $w;
+			$source  = (string) $event['source'];
+			$values  = EventFilter::values( $event );
+			foreach ( array_keys( $lists ) as $list ) {
+				self::tally( $lists[ $list ], $values[ $list ], $w );
+				if ( 'challenged' === $values['action'] ) {
+					self::tally( $challenged[ $list ], $values[ $list ], $w );
+				}
+			}
+			$from[ $values['rule'] ][ $source ] = ( $from[ $values['rule'] ][ $source ] ?? 0 ) + $w;
 		}
+		$top = static fn( string $name ): array => array_map(
+			static fn( $row ) => $row + array( 'challenged' => $challenged[ $name ][ $row['key'] ] ?? 0 ),
+			self::top( $lists[ $name ], $n )
+		);
 		return array(
 			'weight'    => $weight,
 			'sampled'   => count( $stopped ),
-			'kinds'     => $kinds,
-			'paths'     => self::top( $paths ),
+			'kinds'     => array_merge( array_fill_keys( array_keys( BlockExplainer::kinds() ), 0 ), $lists['kind'] ),
+			'kind_rows' => $top( 'kind' ),
+			'paths'     => $top( 'path' ),
 			'rules'     => array_map(
-				static function ( $row ) use ( $from ) {
-					$seen = $from[ $row['key'] ];
-					return $row + array( 'source' => (string) array_search( max( $seen ), $seen, true ) );
-				},
-				self::top( $rules )
+				static fn( $row ) => $row + array( 'source' => (string) array_search( max( $from[ $row['key'] ] ), $from[ $row['key'] ], true ) ),
+				$top( 'rule' )
 			),
-			'countries' => self::top( $places ),
-			'sources'   => self::top( $sources ),
+			'countries' => $top( 'country' ),
+			'sources'   => array_map(
+				static fn( $row ) => array(
+					'key'    => BlockExplainer::source_name( $row['key'] ),
+					'source' => $row['key'],
+				) + $row,
+				$top( 'feature' )
+			),
 			'latest'    => array_slice( $stopped, 0, 25 ),
+			'stopped'   => $stopped,
 			'repeats'   => self::repeats( $stopped ),
 		);
 	}
 
 	/**
 	 * The latest blocks with repeats folded together: the same request
-	 * (method, address, country) stopped the same way by the same rule,
+	 * (method, path, country) stopped the same way by the same rule,
 	 * each within GROUP_GAP of the one before. Scanners usually send an
 	 * attack two or three times in a row. Newest first.
 	 *
@@ -526,7 +544,7 @@ final class Activity {
 					'to'   => self::iso( $now - $window[0] * DAY_IN_SECONDS ),
 					'ray'  => $ray,
 				),
-				'look up a Ray ID'
+				'look up a Ray ID™'
 			);
 			$found   = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$event   = $found['event'][0] ?? null;
@@ -588,7 +606,7 @@ final class Activity {
 			/* translators: 1: what happened (e.g. "Blocked"), 2: Cloudflare feature */
 			$out['headline'] = sprintf( __( '%1$s by %2$s.', 'pixelated-origin-lock' ), BlockExplainer::action_text( $action ), self::in_sentence( BlockExplainer::source_name( $source ) ) );
 			$out['advice']   = BlockExplainer::is_probe( $out['path'] )
-				? __( 'The address is a private file no WordPress site serves, so this was almost certainly a scanner. Nothing to do.', 'pixelated-origin-lock' )
+				? __( 'The path is a private file no WordPress site serves, so this was almost certainly a scanner. Nothing to do.', 'pixelated-origin-lock' )
 				: BlockExplainer::source_fix( $source );
 			return $out;
 		}
@@ -603,8 +621,8 @@ final class Activity {
 			$out['headline'] = sprintf( __( 'Not blocked by Cloudflare®: the site answered with an error (HTTP %d).', 'pixelated-origin-lock' ), $status );
 			$out['advice']   = __( 'Errors in the 500s come from this server or from the Cloudflare® connection to it, not from a security rule. Check the server\'s error log for that time.', 'pixelated-origin-lock' );
 		} elseif ( 403 === $status ) {
-			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site refused it (HTTP 403).', 'pixelated-origin-lock' );
-			$out['advice']   = __( 'Something on this server refused the request, such as a security plugin or a rule in .htaccess. Origin Lock only refuses requests that skip Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
+			$out['headline'] = __( 'Not blocked by Cloudflare®: Cloudflare® passed the request on, and this site blocked it (HTTP 403).', 'pixelated-origin-lock' );
+			$out['advice']   = __( 'Something on this server blocked the request, such as a security plugin or a rule in .htaccess. Origin Lock only blocks requests that bypass Cloudflare®, so it was not Origin Lock.', 'pixelated-origin-lock' );
 		} else {
 			/* translators: %d: HTTP status code */
 			$out['headline'] = sprintf( __( 'Not blocked: Cloudflare® passed the request on, and the site answered with HTTP %d.', 'pixelated-origin-lock' ), $status );

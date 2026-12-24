@@ -34,7 +34,7 @@ final class Health {
 		}
 
 		if ( Guard::bypassed() ) {
-			return self::result( false, true, __( 'Protection is switched off in wp-config.php (the emergency switch is on).', 'pixelated-origin-lock' ), $problems );
+			return self::result( false, true, __( 'Protection is turned off in wp-config.php (the emergency switch is on).', 'pixelated-origin-lock' ), $problems );
 		}
 		if ( Settings::MODE_OFF === $settings['mode'] ) {
 			$message = $settings['wizard_completed']
@@ -53,7 +53,7 @@ final class Health {
 			$problems[] = __( 'There is no key, so Cloudflare® traffic cannot be recognised.', 'pixelated-origin-lock' );
 		}
 		if ( Settings::LAYER_HTACCESS === $settings['layer'] && ! Htaccess::status()['has_block'] ) {
-			$problems[] = __( 'The blocking rules are missing from .htaccess.', 'pixelated-origin-lock' );
+			$problems[] = __( 'The Origin Lock rules are missing from .htaccess.', 'pixelated-origin-lock' );
 		}
 		if ( $problems ) {
 			return self::result( false, false, __( 'Protection is on, but something needs attention.', 'pixelated-origin-lock' ), $problems );

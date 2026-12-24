@@ -209,17 +209,17 @@ final class OriginCertificate {
 		if ( ! empty( $result['mismatch'] ) ) {
 			return sprintf(
 				/* translators: 1: hostname, 2: names on the certificate that was found */
-				__( 'When the plugin connected to this server directly, it was given a certificate for %2$s rather than %1$s. That is usually the server\'s default certificate, not the one your site uses: many servers only hand out a site\'s certificate on the address Cloudflare® connects to. So this is not a problem with your site. If your site loads normally with the Cloudflare® SSL/TLS encryption set to "Full (strict)", Cloudflare® is receiving a valid certificate.', 'pixelated-origin-lock' ),
+				__( 'When the plugin connected to this server directly, it was given a certificate for %2$s rather than %1$s. That is usually the server\'s default certificate, not the one your site uses: many servers only hand out a site\'s certificate on the address Cloudflare® connects to. So this is not a problem with your site. If your site loads normally with the Cloudflare® SSL/TLS mode set to "Full (strict)", Cloudflare® is receiving a valid certificate.', 'pixelated-origin-lock' ),
 				$host,
 				$result['names'] ? implode( ', ', (array) $result['names'] ) : __( 'another name', 'pixelated-origin-lock' )
 			);
 		}
 		if ( $result['expires'] && $result['expires'] < time() ) {
-			return __( 'The certificate has expired. If the Cloudflare® SSL/TLS encryption is set to "Full (strict)", Cloudflare® will refuse it and visitors will see an error page (error 526). Renew it, or replace it with a Cloudflare® Origin Certificate.', 'pixelated-origin-lock' );
+			return __( 'The certificate has expired. If the Cloudflare® SSL/TLS mode is set to "Full (strict)", Cloudflare® will refuse it and visitors will see an error page (error 526). Renew it, or replace it with a Cloudflare® Origin Certificate.', 'pixelated-origin-lock' );
 		}
 		switch ( $result['type'] ) {
 			case self::CLOUDFLARE:
-				return __( 'This server uses a Cloudflare® Origin Certificate, so the connection between Cloudflare® and this server is encrypted and verified. In Cloudflare®, set SSL/TLS encryption to "Full (strict)". Browsers do not trust this certificate directly, which is fine while all traffic goes through Cloudflare® (as this plugin makes sure it does).', 'pixelated-origin-lock' );
+				return __( 'This server uses a Cloudflare® Origin Certificate, so the connection between Cloudflare® and this server is encrypted and verified. In Cloudflare®, set the SSL/TLS mode to "Full (strict)". Browsers do not trust this certificate directly, which is fine while all traffic goes through Cloudflare® (as this plugin makes sure it does).', 'pixelated-origin-lock' );
 			case self::PUBLIC:
 				/* translators: %s: issuer */
 				return sprintf( __( 'This server uses a publicly trusted certificate (from %s), which works with the Cloudflare® recommended "Full (strict)" mode. A Cloudflare® Origin Certificate is an alternative that lasts up to 15 years, so there is nothing to renew.', 'pixelated-origin-lock' ), $result['issuer'] ? $result['issuer'] : __( 'a certificate authority', 'pixelated-origin-lock' ) );

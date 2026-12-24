@@ -163,7 +163,7 @@ final class DashboardLinks {
 			self::OVERVIEW        => __( 'Open the domain in Cloudflare®', 'pixelated-origin-lock' ),
 			self::SSL_TLS         => __( 'Open SSL/TLS settings in Cloudflare®', 'pixelated-origin-lock' ),
 			self::ORIGIN_CERTS    => __( 'Create an Origin Certificate in Cloudflare®', 'pixelated-origin-lock' ),
-			self::SSL_TLS_CONFIG  => __( 'Open the SSL/TLS encryption mode in Cloudflare®', 'pixelated-origin-lock' ),
+			self::SSL_TLS_CONFIG  => __( 'Open the SSL/TLS mode in Cloudflare®', 'pixelated-origin-lock' ),
 			self::SECURITY_EVENTS => __( 'Open Security Events in Cloudflare®', 'pixelated-origin-lock' ),
 			self::SECURITY        => __( 'Open Security in Cloudflare®', 'pixelated-origin-lock' ),
 			self::SECURITY_RULES  => __( 'Open Security rules in Cloudflare®', 'pixelated-origin-lock' ),
