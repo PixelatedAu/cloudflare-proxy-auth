@@ -16,6 +16,7 @@ use Pixelated\OriginLock\Cloudflare\ApiClient;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
+use Pixelated\OriginLock\Cloudflare\EventFilter;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
@@ -423,35 +424,47 @@ final class View {
 	}
 
 	/**
-	 * A rule under "Top rules": its name, linking to the most useful page
-	 * about it, and what it is about.
+	 * A rule under "Top rules": its name, linking to its requests under
+	 * "Latest", then what it is about and a link to the most useful page
+	 * about it.
 	 *
 	 * @param string                                                                    $rule    Rule name.
 	 * @param array{text: string, cves: array<string, string>, docs: string, own: bool} $context From RuleContext::of().
 	 * @param bool                                                                      $manager Whether to link into the Cloudflare dashboard.
 	 */
 	public static function rule( string $rule, array $context, bool $manager ): void {
-		$cves = array();
+		$links = array();
 		foreach ( $context['cves'] as $cve => $url ) {
 			/* translators: %s: CVE number */
-			$cves[] = array( $url, sprintf( __( 'About %s', 'pixelated-origin-lock' ), $cve ) );
+			$links[] = array( $url, sprintf( __( 'About %s', 'pixelated-origin-lock' ), $cve ) );
 		}
-		$link = array_shift( $cves );
 		if ( $context['own'] && $manager ) {
-			$link = array( DashboardLinks::url( DashboardLinks::SECURITY_RULES ), __( 'See your rules in Cloudflare®', 'pixelated-origin-lock' ) );
-		} elseif ( ! $link && '' !== $context['docs'] ) {
-			$link = array( $context['docs'], __( 'Cloudflare® documentation', 'pixelated-origin-lock' ) );
+			$links = array( array( DashboardLinks::url( DashboardLinks::SECURITY_RULES ), __( 'See your rules in Cloudflare®', 'pixelated-origin-lock' ) ) );
+		} elseif ( ! $links && '' !== $context['docs'] ) {
+			$links[] = array( $context['docs'], __( 'Cloudflare® documentation', 'pixelated-origin-lock' ) );
 		}
-		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- external_link() escapes its parts.
-		echo $link && '' !== $link[0] ? self::external_link( $link[0], $rule, $link[1] ) : esc_html( $rule );
-		if ( '' !== $context['text'] ) {
-			echo '<span class="pxol-rule-note">' . esc_html( $context['text'] ) . '</span>';
+		$links = array_filter( $links, static fn( $link ) => '' !== $link[0] );
+		self::latest_link( array( 'rule' => $rule ), $rule );
+		if ( '' !== $context['text'] || $links ) {
+			echo '<span class="pxol-rule-note">' . esc_html( $context['text'] );
+			foreach ( $links as $link ) {
+				echo ' ' . self::external_link( $link[0], $link[1] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- external_link() escapes its parts.
+			}
+			echo '</span>';
 		}
-		// The name links to the first CVE; a rule for several lists the others.
-		foreach ( $cves as $more ) {
-			echo '<span class="pxol-rule-note">' . self::external_link( $more[0], $more[1] ) . '</span>';
-		}
-		// phpcs:enable
+	}
+
+	/**
+	 * A link that shows matching requests under "Latest" on Cloudflare
+	 * activity. admin.js sets the filters in place; without it, the page
+	 * reloads with them.
+	 *
+	 * @param array<string, string> $fields EventFilter fields.
+	 * @param string                $label  Text.
+	 * @param bool                  $code   Whether the text is code, such as a path.
+	 */
+	public static function latest_link( array $fields, string $label, bool $code = false ): void {
+		echo '<a class="pxol-show-latest" href="' . esc_url( LatestTable::url( new EventFilter( $fields ) ) ) . '" title="' . esc_attr__( 'Show these requests under "Latest"', 'pixelated-origin-lock' ) . '">' . ( $code ? '<code>' : '' ) . esc_html( $label ) . ( $code ? '</code>' : '' ) . '</a>';
 	}
 
 	/**
@@ -459,10 +472,9 @@ final class View {
 	 *
 	 * @param string $url   Address.
 	 * @param string $label Text.
-	 * @param string $where Where it goes, when the text does not say: shown on hover and read by screen readers.
 	 */
-	private static function external_link( string $url, string $label, string $where = '' ): string {
-		return '<a class="pxol-cf-link pxol-rule-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer"' . ( '' !== $where ? ' title="' . esc_attr( $where ) . '"' : '' ) . '>' . esc_html( $label ) . '&nbsp;<span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html( trim( $where . ' ' . __( '(opens in a new tab)', 'pixelated-origin-lock' ) ) ) . '</span></a>';
+	private static function external_link( string $url, string $label ): string {
+		return '<a class="pxol-cf-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '&nbsp;<span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
 	}
 
 	/**

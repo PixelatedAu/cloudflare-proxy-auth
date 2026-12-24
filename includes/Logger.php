@@ -360,6 +360,10 @@ final class Logger {
 			$params[] = $like;
 			$params[] = $like;
 		}
+		if ( ! empty( $args['before'] ) ) {
+			$where[]  = 'id < %d';
+			$params[] = (int) $args['before'];
+		}
 		$per_page = max( 1, min( 200, (int) ( $args['per_page'] ?? 50 ) ) );
 		$page     = max( 1, (int) ( $args['page'] ?? 1 ) );
 		$offset   = ( $page - 1 ) * $per_page;

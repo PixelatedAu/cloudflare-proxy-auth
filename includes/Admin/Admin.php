@@ -62,6 +62,7 @@ final class Admin {
 		add_action( 'admin_footer-plugins.php', array( DeactivateDialog::class, 'render' ) );
 		PluginsScreen::register();
 		Actions::register();
+		CsvExport::register();
 		DashboardWidget::register();
 	}
 

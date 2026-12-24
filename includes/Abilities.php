@@ -255,6 +255,7 @@ final class Abilities {
 						'top_paths'     => $share_list( 'path' ),
 						'top_rules'     => $rule_list,
 						'top_countries' => $share_list( 'country' ),
+						'top_features'  => $share_list( 'feature' ),
 						'latest'        => array(
 							'type'  => 'array',
 							'items' => array(
@@ -738,6 +739,7 @@ final class Abilities {
 				$summary['rules']
 			),
 			'top_countries' => $list( $summary['countries'], 'country' ),
+			'top_features'  => $list( $summary['sources'], 'feature' ),
 			'latest'        => array_map(
 				static fn( $e ) => array(
 					'time'    => gmdate( 'c', (int) $e['time'] ),

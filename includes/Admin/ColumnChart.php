@@ -151,17 +151,22 @@ final class ColumnChart {
 		'pxol-s2' => '#f47230',
 		'pxol-s3' => '#8b5cf6',
 		'pxol-s4' => '#c3c4c7',
+		'pxol-s5' => '#1baf7a',
+		'pxol-s6' => '#eda100',
+		'pxol-s7' => '#e87ba4',
 	);
 
 	/**
 	 * Print a pie chart of the parts of a whole, with a legend giving each
 	 * part's number and share (the legend carries the values; the pie is
-	 * hidden from screen readers).
+	 * hidden from screen readers). With $details, the pie is a button that
+	 * opens a popover.
 	 *
 	 * @param array<int, array{label: string, class: string, value: int}> $parts       Parts, clockwise from the top.
 	 * @param string                                                      $labelled_by Id of the heading that names it.
+	 * @param string                                                      $details     Id of the popover the pie opens, or ''.
 	 */
-	public static function pie( array $parts, string $labelled_by ): void {
+	public static function pie( array $parts, string $labelled_by, string $details = '' ): void {
 		$whole = array_sum( array_map( static fn( $p ) => (int) $p['value'], $parts ) );
 		if ( $whole < 1 ) {
 			return;
@@ -177,7 +182,12 @@ final class ColumnChart {
 			$from    = $to;
 		}
 		echo '<figure class="pxol-pie-chart" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
-		echo '<div class="pxol-pie" aria-hidden="true" style="background:conic-gradient(' . esc_attr( implode( ',', $stops ) ) . ')"></div>';
+		$style = 'background:conic-gradient(' . implode( ',', $stops ) . ')';
+		if ( '' !== $details ) {
+			echo '<button type="button" class="pxol-pie" popovertarget="' . esc_attr( $details ) . '" title="' . esc_attr__( 'Show the breakdown', 'pixelated-origin-lock' ) . '" aria-label="' . esc_attr__( 'Show the breakdown', 'pixelated-origin-lock' ) . '" style="' . esc_attr( $style ) . '"></button>';
+		} else {
+			echo '<div class="pxol-pie" aria-hidden="true" style="' . esc_attr( $style ) . '"></div>';
+		}
 		echo '<ul class="pxol-chart-legend pxol-pie-legend">';
 		foreach ( $parts as $part ) {
 			$share = 100 * $part['value'] / $whole;
@@ -198,7 +208,7 @@ final class ColumnChart {
 			. '.pxol-chart-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px}'
 			. '.pxol-chart-legend li{display:flex;align-items:center;gap:6px;margin:0}'
 			. '.pxol-chart-swatch{width:10px;height:10px;border-radius:2px;display:inline-block}'
-			. '.pxol-s1{background:#257de0}.pxol-s2{background:#f47230}.pxol-s3{background:#8b5cf6}.pxol-s4{background:#c3c4c7}'
+			. '.pxol-s1{background:#257de0}.pxol-s2{background:#f47230}.pxol-s3{background:#8b5cf6}.pxol-s4{background:#c3c4c7}.pxol-s5{background:#1baf7a}.pxol-s6{background:#eda100}.pxol-s7{background:#e87ba4}'
 			. '.pxol-chart-plot{display:flex;gap:6px;height:130px}'
 			. '.pxol-chart-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:11px;color:#646970;padding-bottom:18px;line-height:1;min-width:24px}'
 			. '.pxol-chart-axis span{transform:translateY(-1px)}'
@@ -227,6 +237,9 @@ final class ColumnChart {
 			. 'th.pxol-share-col,td.pxol-share-col{width:1%;white-space:nowrap}'
 			. '.pxol-pie-chart{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin:12px 0 4px}'
 			. '.pxol-pie{width:150px;height:150px;border-radius:50%;flex:none}'
+			. 'button.pxol-pie{border:0;padding:0;cursor:pointer}'
+			. 'button.pxol-pie:hover{filter:brightness(1.08)}'
+			. 'button.pxol-pie:focus-visible{outline:2px solid #2271b1;outline-offset:3px}'
 			. '.pxol-pie-legend{flex-direction:column;margin:0}'
 			. '@media (forced-colors:active){.pxol-chart-seg,.pxol-share-track span{border:1px solid CanvasText}.pxol-pie{forced-color-adjust:none}}';
 	}

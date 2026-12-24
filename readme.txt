@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.3
+Stable tag: 0.9.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -71,6 +71,15 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.9.4 =
+* **Fix:** very long paths, common in attacks, pushed the "What and why" and "Ray ID™" columns of "Latest" out of view on Origin Lock > Cloudflare® activity. Long paths now wrap.
+* **New:** choose a kind, path, country, rule or Cloudflare® feature on Cloudflare® activity to see its requests under "Latest". "Latest" can now also be filtered by path, country, what happened, feature, rule and kind, and has a Country column.
+* **New:** download the tables on Cloudflare® activity, and the logs, as CSV files. Filters apply to the download, and the lists are complete rather than the top ten.
+* **Changed:** "Which Cloudflare® features stopped requests" is now a pie chart next to "Why was this blocked?". Choose it for the breakdown.
+* **Changed:** under "Top rules", the link to more about a rule now follows its explanation, as the name shows its requests.
+* Each table on Cloudflare® activity explains what it shows, and "Top addresses" is now "Top paths".
+* The get-cloudflare-activity ability also returns the top Cloudflare® features.
 
 = 0.9.3 =
 * **Fix:** some plugins and tools change the spacing in .htaccess when they save the file (All-In-One Security removes the indentation, for example). Origin Lock took that for a change to its rules, put them back and sent an email. It now sees that the rules are the same, leaves them alone and notes it once in the log.

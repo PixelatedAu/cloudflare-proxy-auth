@@ -57,6 +57,19 @@ $pxol_pages  = (int) ceil( $pxol_result['total'] / $pxol_filter['per_page'] );
 	<input type="search" name="s" value="<?php echo esc_attr( $pxol_filter['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search messages, IPs, URLs', 'pixelated-origin-lock' ); ?>">
 	<?php submit_button( __( 'Filter', 'pixelated-origin-lock' ), 'secondary', '', false ); ?>
 </form>
+<?php
+if ( $pxol_result['total'] ) {
+	CsvExport::form(
+		'logs',
+		'',
+		array(
+			'level'   => $pxol_filter['level'],
+			'channel' => $pxol_filter['channel'],
+			's'       => $pxol_filter['search'],
+		)
+	);
+}
+?>
 
 <table class="widefat striped pxol-log">
 	<thead><tr>
