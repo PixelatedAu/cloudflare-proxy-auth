@@ -99,4 +99,17 @@ class HtaccessTest extends TestCase {
 		$this->assertSame( '444', substr( sprintf( '%o', fileperms( Htaccess::path() ) ), -3 ) );
 		$this->assertTrue( Htaccess::has_block( file_get_contents( Htaccess::path() ) ) );
 	}
+
+	/**
+	 * Lines without their indentation (as All-In-One Security leaves them) are the same rules.
+	 */
+	public function test_indentation_is_not_a_change(): void {
+		$block    = "# BEGIN x\n<IfModule a>\n\t<RequireAny>\n\t\tRequire ip 192.0.2.1\n\t</RequireAny>\n</IfModule>\n# END x";
+		$stripped = str_replace( "\t", '', $block );
+		$this->assertNotSame( $block, $stripped );
+		$this->assertTrue( Htaccess::contains_rules( "Options -Indexes\n" . $stripped . "\n", $block ) );
+		$this->assertFalse( Htaccess::contains_rules( str_replace( '# BEGIN', '  # BEGIN', $stripped ), $block ), 'An indented marker could not be removed again.' );
+		$this->assertFalse( Htaccess::contains_rules( str_replace( '192.0.2.1', '192.0.2.2', $stripped ), $block ) );
+		$this->assertFalse( Htaccess::contains_rules( str_replace( "Require ip 192.0.2.1\n", '', $stripped ), $block ) );
+	}
 }
