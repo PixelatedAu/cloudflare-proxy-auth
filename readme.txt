@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.2
+Stable tag: 0.10.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -20,6 +20,7 @@ If someone finds your server's real IP address, they can skip the Cloudflare® f
 * Optional automatic key management and rotation through the Cloudflare® API, every day by default or at an interval you choose.
 * Cloudflare® activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
 * Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
+* Hardening checks: whether your other security plugins see visitors' own addresses behind Cloudflare®, and which outside tools connect to the site.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, detailed logs with automatic purging, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, rotate the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
@@ -71,6 +72,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its connection checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and with the .htaccess layer, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.10.0 =
+* **New:** Settings > Hardening checks how Origin Lock works with your other security plugins: Wordfence, Kadence Security, Limit Login Attempts Reloaded, All-In-One Security (AIOS) and Really Simple Security. The main check is whether each one sees your visitors' own addresses. Behind Cloudflare® many see a shared Cloudflare® address instead, so blocking one attacker can lock out real visitors. Each problem comes with directions and a link to the right setting. Origin Lock only reads; it changes nothing in other plugins.
+* **New:** the same page lists the outside tools connected to this site (ManageWP, MainWP and Jetpack), what each relies on, and how many people have application passwords. It also warns when requests reach WordPress from the server itself, as with Cloudflare Tunnel™ or a local proxy, because Origin Lock cannot tell visitors apart in that setup.
+* **Fix:** All-In-One Security (AIOS) removes the indentation in .htaccess when it saves the file. Origin Lock took that for a change to its rules, put them back and sent an email. It no longer does.
+* New for developers: other plugins can add their own checks with the pxol_integrations filter.
+* New ability: get-hardening (read-only), the same checks for AI assistants.
 
 = 0.9.2 =
 * **Removed:** the optional Account WAF Read permission and the tags it added under Top rules. It gave the token access to your whole Cloudflare® account for very little extra detail. If you added it to your API token for Origin Lock, you can take it off again. The explanations and links under Top rules stay.

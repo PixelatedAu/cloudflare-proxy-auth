@@ -25,6 +25,7 @@ use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TokenPermissions;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
+use Pixelated\OriginLock\Integrations\Report;
 
 /**
  * Registers the plugin's abilities.
@@ -44,6 +45,7 @@ final class Abilities {
 	public const GET_ACTIVITY   = 'pixelated-origin-lock/get-cloudflare-activity';
 	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
 	public const GET_CHECKS     = 'pixelated-origin-lock/get-security-checks';
+	public const GET_HARDENING  = 'pixelated-origin-lock/get-hardening';
 	public const EXPORT         = 'pixelated-origin-lock/export-settings';
 
 	/**
@@ -320,6 +322,21 @@ final class Abilities {
 						'rule'    => array( 'type' => 'string' ),
 					),
 				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::GET_HARDENING,
+			array(
+				'label'            => __( 'Get Origin Lock hardening report', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the other security plugins on this site (Wordfence, Kadence Security, Limit Login Attempts Reloaded, AIOS, Really Simple Security) and outside tools (ManageWP, MainWP, Jetpack) work with Origin Lock and Cloudflare®: whether each records visitors\' own addresses rather than Cloudflare® ones, whether the login page was moved, conflicts with a fix, and what each tool relies on. Each item has a status: look (needs a look), info, ok or not_checked. The addresses are compared for the request that runs this ability and never returned; verified is false when that request did not verifiably come through Cloudflare®. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'hardening' ),
+				'output_schema'    => self::hardening_schema(),
 				'annotations'      => array(
 					'readonly'    => true,
 					'destructive' => false,
@@ -654,6 +671,83 @@ final class Abilities {
 		return array(
 			'total'   => (int) $result['total'],
 			'entries' => $entries,
+		);
+	}
+
+	/**
+	 * Hardening report.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function hardening(): array {
+		return Report::build( $_SERVER ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only; addresses are validated and compared, never returned.
+	}
+
+	/**
+	 * Schema of the hardening report.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function hardening_schema(): array {
+		$text  = array( 'type' => 'string' );
+		$items = array(
+			'type'  => 'array',
+			'items' => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'        => $text,
+					'status'    => array(
+						'type' => 'string',
+						'enum' => array( Report::LOOK, Report::INFO, Report::OK, Report::NOT_CHECKED ),
+					),
+					'title'     => $text,
+					'meaning'   => $text,
+					'fix'       => $text,
+					'url'       => $text,
+					'url_label' => $text,
+				),
+			),
+		);
+		return array(
+			'type'       => 'object',
+			'properties' => array(
+				'verified'              => array( 'type' => 'boolean' ),
+				'server'                => $items,
+				'plugins'               => array(
+					'type'  => 'array',
+					'items' => array(
+						'type'       => 'object',
+						'properties' => array(
+							'id'        => $text,
+							'name'      => $text,
+							'kind'      => $text,
+							'version'   => $text,
+							'connected' => array( 'type' => array( 'boolean', 'null' ) ),
+							'login_url' => $text,
+							'items'     => $items,
+							'needs'     => array(
+								'type'  => 'array',
+								'items' => array(
+									'type'       => 'object',
+									'properties' => array(
+										'way'    => $text,
+										'label'  => $text,
+										'reason' => $text,
+									),
+								),
+							),
+						),
+					),
+				),
+				'application_passwords' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'available' => array( 'type' => 'boolean' ),
+						'supported' => array( 'type' => 'boolean' ),
+						'people'    => array( 'type' => 'integer' ),
+					),
+				),
+			),
 		);
 	}
 

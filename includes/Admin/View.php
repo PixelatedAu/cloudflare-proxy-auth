@@ -127,6 +127,9 @@ final class View {
 	public static function place_links( string $html ): string {
 		$places = array(
 			'Token permissions (Settings > Key and Cloudflare®)' => TokenPermissions::url(),
+			'Settings > Server addresses'        => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'server' ) ),
+			'Settings > Method'                  => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'method' ) ),
+			'Settings > Hardening'               => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'hardening' ) ),
 			'Settings > Key and Cloudflare®'     => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'key' ) ),
 			'Origin Lock > Cloudflare® activity' => Admin::url( Admin::PAGE_ACTIVITY ),
 		);
