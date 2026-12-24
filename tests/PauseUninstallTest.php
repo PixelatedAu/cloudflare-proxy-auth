@@ -86,6 +86,28 @@ class PauseUninstallTest extends TestCase {
 	}
 
 	/**
+	 * Another plugin changing the layout causes no repair, notice or email, and one log entry.
+	 */
+	public function test_reformatted_rules_are_left_alone() {
+		$this->enforce_htaccess();
+		$tidied = (string) preg_replace( '/^\t+/m', '', $this->file() );
+		$this->assertNotSame( $this->file(), $tidied );
+		file_put_contents( Htaccess::path(), $tidied );
+		reset_phpmailer_instance();
+		Scheduler::repair_htaccess();
+		Scheduler::repair_htaccess();
+		Configurator::refresh_htaccess();
+		$this->assertSame( $tidied, $this->file() );
+		$this->assertArrayNotHasKey( 'htaccess_repaired', Notices::all() );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertSame( 1, (int) \Pixelated\OriginLock\Logger::query( array( 'search' => 'changed the spacing' ) )['total'] );
+
+		file_put_contents( Htaccess::path(), str_replace( 'Rewrite', '#Rewrite', str_replace( 'Require', '#Require', $tidied ) ) );
+		Scheduler::repair_htaccess();
+		$this->assertArrayHasKey( 'htaccess_repaired', Notices::all() );
+	}
+
+	/**
 	 * Pausing removes the rules, stops repairs, and resuming puts them back.
 	 */
 	public function test_pause_and_resume() {

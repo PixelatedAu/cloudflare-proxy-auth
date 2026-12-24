@@ -99,4 +99,72 @@ class HtaccessTest extends TestCase {
 		$this->assertSame( '444', substr( sprintf( '%o', fileperms( Htaccess::path() ) ), -3 ) );
 		$this->assertTrue( Htaccess::has_block( file_get_contents( Htaccess::path() ) ) );
 	}
+
+	/**
+	 * Ways other tools change the layout of the file without changing the rules.
+	 *
+	 * @return array<string, array{callable}>
+	 */
+	public static function layouts(): array {
+		$each = static fn( callable $line ) => static fn( string $t ) => implode( "\n", array_map( $line, explode( "\n", $t ) ) );
+		return array(
+			'indentation removed (AIOS)' => array( $each( 'ltrim' ) ),
+			'spaces for tabs'            => array( static fn( string $t ) => str_replace( "\t", '    ', $t ) ),
+			'everything indented'        => array( $each( static fn( $l ) => "\t" . $l ) ),
+			'trailing spaces'            => array( $each( static fn( $l ) => $l . ' ' ) ),
+			'blank lines added'          => array( static fn( string $t ) => str_replace( "\n", "\n\n", $t ) ),
+			'blank lines removed'        => array( static fn( string $t ) => (string) preg_replace( "/\n+/", "\n", $t ) ),
+			'Windows line endings'       => array( static fn( string $t ) => str_replace( "\n", "\r\n", $t ) ),
+			'no final newline'           => array( 'rtrim' ),
+		);
+	}
+
+	/**
+	 * A new layout is not a change, and the block can still be read and removed.
+	 *
+	 * @dataProvider layouts
+	 * @param callable $layout Changes the layout.
+	 */
+	public function test_layout_is_not_a_change( callable $layout ): void {
+		$block = Rules::htaccess_ip( array( '104.16.0.0/13' ), array( '2606:4700::/32' ), array( '192.0.2.1' ) );
+		$other = "# BEGIN WordPress\nRewriteEngine On\n# END WordPress\n";
+		$file  = $layout( Htaccess::insert( $other, Htaccess::stamp( $block ) ) );
+		$this->assertTrue( Htaccess::contains_rules( $file, $block ) );
+		$this->assertTrue( Htaccess::has_block( $file ) );
+		$this->assertNotNull( Htaccess::current_block( $file ) );
+		$this->assertNotSame( '', Htaccess::last_updated( $file ) );
+		$this->assertStringNotContainsString( 'force all traffic', Htaccess::strip( $file ) );
+		$this->assertStringNotContainsString( 'Require', Htaccess::strip( $file ) );
+		$this->assertStringContainsString( '# BEGIN WordPress', Htaccess::strip( $file ) );
+		$this->assertStringContainsString( '# END WordPress', Htaccess::strip( $file ) );
+
+		// The same layout with a real change in it is still caught.
+		foreach ( array(
+			array( '192.0.2.1', '192.0.2.2' ),
+			array( 'Require ip 104', 'Require all granted' . "\n" . 'Require ip 104' ),
+			array( 'Require ip 104', '#Require ip 104' ),
+			array( 'Require ip 104', "# note \\\nRequire ip 104" ),
+			array( 'Require ip 104', "# note\rRequire ip 104" ), // Apache does not end a line here.
+		) as $change ) {
+			$tampered = str_replace( $change[0], $change[1], $file );
+			$this->assertNotSame( $file, $tampered );
+			$this->assertFalse( Htaccess::contains_rules( $tampered, $block ), $change[1] );
+		}
+	}
+
+	/**
+	 * Removing never claims success while rules without an end are left.
+	 */
+	public function test_a_block_without_its_end_is_reported(): void {
+		$block = Rules::htaccess_ip( array( '104.16.0.0/13' ), array(), array() );
+		file_put_contents( Htaccess::path(), str_replace( '# END ', '# ', $block ) . "\n# BEGIN WordPress\n" );
+		$before = file_get_contents( Htaccess::path() );
+		try {
+			Htaccess::remove_block();
+			$this->fail( 'Expected an error.' );
+		} catch ( \Pixelated\OriginLock\Errors\OriginLockException $e ) {
+			$this->assertSame( 'htaccess_block_incomplete', $e->error_code() );
+		}
+		$this->assertSame( $before, file_get_contents( Htaccess::path() ), 'Nothing is guessed at.' );
+	}
 }

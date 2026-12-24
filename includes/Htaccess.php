@@ -86,7 +86,7 @@ final class Htaccess {
 
 		// Same rules already at the top: leave the file (and its timestamp) alone.
 		$current = self::current_block( $original );
-		if ( null !== $current && self::normalize( $current ) === self::normalize( $block ) && self::insert( $original, $current ) === $original ) {
+		if ( null !== $current && self::canonical( $current ) === self::canonical( $block ) && self::insert( $original, $current ) === $original ) {
 			return;
 		}
 
@@ -107,7 +107,7 @@ final class Htaccess {
 	 * Remove the plugin's block, leaving the rest of the file untouched.
 	 *
 	 * @return bool Whether a block was removed.
-	 * @throws OriginLockException When the file cannot be written.
+	 * @throws OriginLockException When the file cannot be written, or the block has no end.
 	 */
 	public static function remove_block(): bool {
 		$path = self::path();
@@ -119,7 +119,14 @@ final class Htaccess {
 			return false;
 		}
 		self::save_backup( $original, true );
-		self::put( $path, self::strip( $original ) );
+		$updated = self::strip( $original );
+		if ( $updated !== $original ) {
+			self::put( $path, $updated );
+		}
+		if ( self::has_block( $updated ) ) {
+			// Its END line is gone, so there is no telling where the rules stop.
+			throw new OriginLockException( 'htaccess_block_incomplete', array( 'file' => $path ) );
+		}
 		Logger::log( Logger::INFO, Logger::CH_HTACCESS, 'Removed the protection rules from .htaccess.', array( 'file' => $path ) );
 		return true;
 	}
@@ -179,8 +186,8 @@ final class Htaccess {
 	}
 
 	/**
-	 * Text without the "Last updated" line, and with Unix line endings, for
-	 * comparing rules.
+	 * Text without the "Last updated" line, and with Unix line endings. To
+	 * compare rules, use contains_rules().
 	 *
 	 * @param string $text Block or file contents.
 	 */
@@ -196,8 +203,7 @@ final class Htaccess {
 	 * @param string $contents File contents.
 	 */
 	public static function current_block( string $contents ): ?string {
-		$pattern = '/^# BEGIN ' . preg_quote( Rules::MARKER, '/' ) . '\R.*?^# END ' . preg_quote( Rules::MARKER, '/' ) . '[ \t]*$/ims';
-		return preg_match( $pattern, $contents, $match ) ? $match[0] : null;
+		return preg_match( '/' . self::block_pattern() . '(?=\R|\z)/ims', $contents, $match ) ? $match[0] : null;
 	}
 
 	/**
@@ -207,17 +213,51 @@ final class Htaccess {
 	 */
 	public static function last_updated( string $contents ): string {
 		$block = (string) self::current_block( $contents );
-		return preg_match( '/^' . preg_quote( self::STAMP_PREFIX, '/' ) . '(.+)$/m', $block, $match ) ? trim( $match[1] ) : '';
+		return preg_match( '/^[ \t]*' . preg_quote( self::STAMP_PREFIX, '/' ) . '(.+)$/m', $block, $match ) ? trim( $match[1] ) : '';
 	}
 
 	/**
-	 * Whether some contents hold exactly the given rules (ignoring the timestamp).
+	 * What matters in some contents: the lines, without the timestamp and the
+	 * layout that Apache ignores (line endings, blank lines, and spaces or
+	 * tabs around a line). Other plugins change these when they save the
+	 * file: All-In-One Security strips the indentation from every line.
+	 *
+	 * @param string $text Block or file contents.
+	 */
+	public static function canonical( string $text ): string {
+		$lines = array_map( static fn( string $line ): string => trim( $line, " \t" ), explode( "\n", str_replace( "\r\n", "\n", $text ) ) );
+		$lines = array_filter( $lines, static fn( string $line ): bool => '' !== $line && ! str_starts_with( $line, self::STAMP_PREFIX ) );
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Whether some contents hold the given rules, whatever their layout.
 	 *
 	 * @param string $contents File contents.
 	 * @param string $block    Expected block.
 	 */
 	public static function contains_rules( string $contents, string $block ): bool {
-		return false !== strpos( self::normalize( $contents ), $block );
+		return str_contains( "\n" . self::canonical( $contents ) . "\n", "\n" . self::canonical( $block ) . "\n" );
+	}
+
+	/**
+	 * Whether some contents hold the given rules in a different layout:
+	 * something else has saved the file.
+	 *
+	 * @param string $contents File contents.
+	 * @param string $block    Expected block.
+	 */
+	public static function reformatted( string $contents, string $block ): bool {
+		return self::contains_rules( $contents, $block ) && ! str_contains( self::normalize( $contents ), $block );
+	}
+
+	/**
+	 * Pattern for the plugin's whole block, markers included. Allows spaces
+	 * around the markers: a block that is recognised must also be removable.
+	 */
+	private static function block_pattern(): string {
+		$marker = preg_quote( Rules::MARKER, '/' );
+		return '^[ \t]*# BEGIN ' . $marker . '[ \t]*\R.*?^[ \t]*# END ' . $marker . '[ \t]*';
 	}
 
 	/**
@@ -226,10 +266,8 @@ final class Htaccess {
 	 * @param string $contents File contents.
 	 */
 	public static function strip( string $contents ): string {
-		$pattern = '/^# BEGIN ' . preg_quote( Rules::MARKER, '/' ) . '\R.*?^# END ' . preg_quote( Rules::MARKER, '/' ) . '[ \t]*\R?/ims';
-		$out     = preg_replace( $pattern, '', $contents );
-		$out     = null === $out ? $contents : $out;
-		return ltrim( $out, "\r\n" ) === $out ? $out : ltrim( $out, "\r\n" );
+		$out = preg_replace( '/' . self::block_pattern() . '(?:\R|\z)/ims', '', $contents );
+		return ltrim( null === $out ? $contents : $out, "\r\n" );
 	}
 
 	/**
@@ -238,7 +276,7 @@ final class Htaccess {
 	 * @param string $contents File contents.
 	 */
 	public static function has_block( string $contents ): bool {
-		return (bool) preg_match( '/^# BEGIN ' . preg_quote( Rules::MARKER, '/' ) . '\s*$/im', $contents );
+		return (bool) preg_match( '/^\s*# BEGIN ' . preg_quote( Rules::MARKER, '/' ) . '\s*$/im', $contents );
 	}
 
 	/**
