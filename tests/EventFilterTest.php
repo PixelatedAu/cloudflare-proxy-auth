@@ -119,6 +119,7 @@ class EventFilterTest extends TestCase {
 		$this->assertStringContainsString( '26–30 of 30', $html );
 		$this->assertStringContainsString( 'pxol_filter%5Bcountry%5D=AU', $html );
 		$this->assertStringContainsString( 'data-pxol-remove="country"', $html, 'A chip that removes the filter' );
+		$this->assertMatchesRegularExpression( '/data-pxol-clear href="[^"?]*\?page=[a-z-]+(&#038;|&amp;)tab=activity#pxol-latest"/', $html, 'Clear all works without JavaScript' );
 		$this->assertMatchesRegularExpression( '/name="pxol_filter\[country\]"[^>]*value="AU"/', $html, 'The CSV follows the filter' );
 		$this->assertMatchesRegularExpression( '/<option value="country:AU" *selected/', $html );
 	}

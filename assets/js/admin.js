@@ -919,7 +919,7 @@
 		} );
 		latestSelects.forEach( comboBox );
 		syncSelects();
-		latestButton.hidden = false;
+		latestButton.parentNode.hidden = false;
 		latestButton.addEventListener( 'click', function () {
 			latestRow.hidden = ! latestRow.hidden;
 			latestButton.setAttribute( 'aria-expanded', latestRow.hidden ? 'false' : 'true' );
@@ -939,13 +939,20 @@
 			}
 			filterLatest();
 		} );
-		latestRow.querySelector( '.pxol-latest-clear' ).addEventListener( 'click', function () {
+		var clearLatest = function ( event ) {
+			if ( ! event.target.closest( '[data-pxol-clear]' ) ) {
+				return;
+			}
+			event.preventDefault();
 			filtersOn().forEach( function ( name ) {
 				latestFields[ name ].value = '';
 			} );
 			syncSelects();
 			filterLatest();
-		} );
+			latestButton.focus( { preventScroll: true } );
+		};
+		latestRow.addEventListener( 'click', clearLatest );
+		latestChips.addEventListener( 'click', clearLatest );
 		latestChips.addEventListener( 'click', function ( event ) {
 			var remove = event.target.closest( '[data-pxol-remove]' );
 			if ( ! remove ) {

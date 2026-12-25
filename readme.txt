@@ -74,7 +74,7 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 
 = 0.9.5 =
 * **Changed:** the dashboard has tabs: Overview, Activity, Trends, Checks and Help. The Cloudflare® activity page is now part of it: single requests are on Origin Lock > Activity, charts and top lists on Origin Lock > Trends. Old links still work.
-* **Changed:** the filters of "Latest" sit below the column they belong to, behind a Filters button. Each is a box to choose from or type in, and the filters in use are listed above the table with a button to remove each one.
+* **Changed:** the filters of "Latest" sit below the column they belong to, behind a Filters button. Each is a box to choose from or type in, and the filters in use are listed above the table with a button to remove each one and "Clear all".
 * **Changed:** on phones and other narrow screens, "Latest" shows each request as a card with everything on it.
 * **New:** with a filter on, "Latest" sums up what the requests have in common. Choose a path, rule, country or feature there to narrow them further.
 * **New:** "Original Cloudflare® values", under each request and Ray ID™ lookup, shows what Cloudflare® recorded in its own words, to search for: the action, feature, rule and rule ID, response status, network name and browser user agent. The last four are read from now on.

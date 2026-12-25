@@ -176,6 +176,10 @@ body.pxol-table-full{overflow:hidden}
 .pxol-latest-section{container:pxol-latest/inline-size;margin:16px 0;border:1px solid #c3c4c7;border-radius:4px;background:#fff}
 .pxol-latest-top{padding:12px 20px}
 .pxol-latest-top .description{margin:0 0 4px}
+.pxol-latest-bar{padding:10px;border-top:1px solid #c3c4c7}
+.pxol-latest-bar[hidden]{display:none}
+.pxol-chips a{padding:4px 0}
+.pxol-chips .pxol-back{margin-left:auto}
 .pxol-filters-button .dashicons{vertical-align:text-bottom}
 .pxol-chips{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px}
 .pxol-chips[hidden],.pxol-latest-summary[hidden]{display:none}

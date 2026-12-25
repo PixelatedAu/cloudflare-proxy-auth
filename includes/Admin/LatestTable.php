@@ -126,8 +126,6 @@ final class LatestTable {
 
 		echo '<div class="pxol-latest-section">';
 		echo '<div class="pxol-latest-top"><div class="pxol-scroll-head"><h2 id="pxol-latest" tabindex="-1">' . esc_html__( 'Latest', 'pixelated-origin-lock' ) . '</h2>';
-		// Shown by admin.js, which applies the filters.
-		echo '<button type="button" class="button pxol-filters-button" aria-expanded="false" aria-controls="pxol-latest-filters" hidden><span class="dashicons dashicons-filter" aria-hidden="true"></span> ' . esc_html__( 'Filters', 'pixelated-origin-lock' ) . '</button>';
 		CsvExport::form( 'latest' );
 		echo '</div>';
 		echo '<p class="description">' . esc_html__( 'Every request Cloudflare® stopped and listed in the last 7 days. Choose a Ray ID™ to see why, then use the arrows to step through the others. Repeats of a request within a few minutes share a row; the CSV has a line for each.', 'pixelated-origin-lock' ) . '</p>';
@@ -138,6 +136,8 @@ final class LatestTable {
 		self::chips( $filter );
 		echo '</div>';
 		echo '<div class="pxol-latest-summary" hidden></div>';
+		// Right above the row it opens. Shown by admin.js, which applies the filters.
+		echo '<div class="pxol-latest-bar" hidden><button type="button" class="button pxol-filters-button" aria-expanded="false" aria-controls="pxol-latest-filters"><span class="dashicons dashicons-filter" aria-hidden="true"></span> ' . esc_html__( 'Filters', 'pixelated-origin-lock' ) . '</button></div>';
 
 		// Roles are written out, because small screens show the rows as cards and changing display drops them in some browsers.
 		echo '<table role="table" class="widefat pxol-latest" aria-labelledby="pxol-latest" data-pxol-per-page="' . esc_attr( (string) $per ) . '"><thead role="rowgroup"><tr role="row" class="pxol-heads">';
@@ -167,7 +167,7 @@ final class LatestTable {
 		self::filter( 'country', $heads['country'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'country', '', $options['country'] ) ), $filter );
 		self::filter( 'what', $heads['what'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'action', '', $options['action'] ) ), $filter );
 		self::filter( 'why', $heads['why'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'feature', __( 'Cloudflare® features', 'pixelated-origin-lock' ), $options['feature'] ), array( 'rule', __( 'Rules', 'pixelated-origin-lock' ), $options['rule'] ) ), $filter );
-		echo '<td role="cell"><button type="button" class="button pxol-latest-clear">' . esc_html__( 'Clear', 'pixelated-origin-lock' ) . '</button></td>';
+		echo '<td role="cell"><button type="button" class="button" data-pxol-clear>' . esc_html__( 'Clear all', 'pixelated-origin-lock' ) . '</button></td>';
 		echo '</tr></thead><tbody role="rowgroup">';
 		$cell = static function ( string $name ) use ( $heads ): void {
 			echo '<td role="cell" class="pxol-col-' . esc_attr( $name ) . '"><span class="pxol-cell-label">' . esc_html( $heads[ $name ][0] ) . '</span><div>';
@@ -239,7 +239,8 @@ final class LatestTable {
 				/* translators: %s: filter, e.g. "Country: China" */
 				. esc_attr( sprintf( __( 'Remove the filter "%s"', 'pixelated-origin-lock' ), $names[ $name ] . ': ' . $text ) ) . '"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a></li>';
 		}
-		echo '</ul><a href="' . esc_url( Dashboard::url( Dashboard::TRENDS ) ) . '">' . esc_html__( 'Back to Trends', 'pixelated-origin-lock' ) . '</a></div>';
+		echo '</ul><a class="pxol-clear-all" data-pxol-clear href="' . esc_url( self::url( new EventFilter( array() ) ) ) . '">' . esc_html__( 'Clear all', 'pixelated-origin-lock' ) . '</a>';
+		echo '<a class="pxol-back" href="' . esc_url( Dashboard::url( Dashboard::TRENDS ) ) . '">' . esc_html__( 'Back to Trends', 'pixelated-origin-lock' ) . '</a></div>';
 	}
 
 	/**
