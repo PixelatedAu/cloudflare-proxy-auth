@@ -111,9 +111,25 @@ final class Activity {
 	}
 
 	/**
-	 * Forget the snapshot (on disconnect and uninstall).
+	 * Every event kept, up to the activity_days setting; the snapshot has
+	 * only the last 7 days. Newest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function history(): array {
+		$last = self::last();
+		if ( ! $last ) {
+			return array();
+		}
+		$kept = EventHistory::all();
+		return $kept ? $kept : (array) ( $last['events'] ?? array() );
+	}
+
+	/**
+	 * Forget the snapshot and the kept events (on disconnect and uninstall).
 	 */
 	public static function forget(): void {
+		EventHistory::clear();
 		Store::delete( self::OPTION );
 	}
 
@@ -158,6 +174,9 @@ final class Activity {
 		$zone_id  = (string) Settings::get( 'cf_zone_id' );
 		$now      = time();
 		$previous = self::last();
+		if ( null === $previous ) {
+			EventHistory::clear(); // What is kept belongs to another domain.
+		}
 		$snapshot = array(
 			'zone_id'         => $zone_id,
 			'zone'            => (string) Settings::get( 'cf_zone_name' ),
@@ -208,6 +227,7 @@ final class Activity {
 					'challenge_since' => $snapshot['challenge_since'] ? min( $snapshot['challenge_since'], $now - WEEK_IN_SECONDS ) : $now - WEEK_IN_SECONDS,
 				)
 			);
+			EventHistory::add( $snapshot['events'] );
 		} catch ( OriginLockException $e ) {
 			$snapshot['error']  = self::error_kind( $e->error_code() );
 			$snapshot['detail'] = (string) ( $e->context()['detail'] ?? $e->error_code() );

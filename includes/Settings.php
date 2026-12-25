@@ -78,6 +78,9 @@ final class Settings {
 			'log_level'            => Logger::INFO,
 			'log_retention_days'   => 30,
 			'log_blocked'          => true,
+			'activity_days'        => 30, // How long Cloudflare events are kept (EventHistory).
+			'log_logins'           => true,
+			'login_days'           => 30,
 			'email_alerts'         => true,
 			'htaccess_debug_until' => 0,
 			'on_deactivate'        => self::ON_DEACTIVATE_REMOVE,
@@ -161,6 +164,10 @@ final class Settings {
 
 		$days                      = (int) ( $input['log_retention_days'] ?? $defaults['log_retention_days'] );
 		$out['log_retention_days'] = max( 1, min( 3650, $days ) );
+
+		$out['activity_days'] = max( 7, min( 90, (int) ( $input['activity_days'] ?? $defaults['activity_days'] ) ) );
+		$out['login_days']    = max( 1, min( 365, (int) ( $input['login_days'] ?? $defaults['login_days'] ) ) );
+		$out['log_logins']    = ! empty( $input['log_logins'] );
 
 		$out['server_ips'] = self::sanitize_ips( (array) ( $input['server_ips'] ?? array() ) );
 

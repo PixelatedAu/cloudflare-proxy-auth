@@ -23,6 +23,7 @@ use Pixelated\OriginLock\Htaccess;
 use Pixelated\OriginLock\HtaccessDebug;
 use Pixelated\OriginLock\KeyManager;
 use Pixelated\OriginLock\Logger;
+use Pixelated\OriginLock\LoginRecord;
 use Pixelated\OriginLock\Notices;
 use Pixelated\OriginLock\Pause;
 use Pixelated\OriginLock\Scheduler;
@@ -65,6 +66,7 @@ final class Actions {
 		'pxol_htaccess_debug'    => 'htaccess_debug',
 		'pxol_refresh_activity'  => 'refresh_activity',
 		'pxol_check_visibility'  => 'check_visibility',
+		'pxol_event_visibility'  => 'event_visibility',
 		'pxol_check_permissions' => 'check_permissions',
 		'pxol_export'            => 'export',
 		'pxol_import_review'     => 'import_review',
@@ -85,6 +87,8 @@ final class Actions {
 		add_action( 'wp_ajax_pxol_connect', array( self::class, 'connect_ajax' ) );
 		add_action( 'wp_ajax_pxol_hint', array( self::class, 'hint_ajax' ) );
 		add_action( 'wp_ajax_pxol_check_visibility', array( self::class, 'check_visibility_ajax' ) );
+		add_action( 'wp_ajax_pxol_event_visibility', array( self::class, 'event_visibility_ajax' ) );
+		add_action( 'wp_ajax_pxol_event_rule', array( self::class, 'event_rule_ajax' ) );
 		add_action( 'wp_ajax_pxol_lookup_ray', array( self::class, 'lookup_ray_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
@@ -146,6 +150,17 @@ final class Actions {
 		$hide = ! empty( $_POST['pxol_hide'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in dispatch().
 		\Pixelated\OriginLock\Cloudflare\SecurityChecks::set_hidden( $id, $hide );
 		Notices::flash( 'success', $hide ? __( 'The check is hidden. You can show it again under "Hidden checks".', 'pixelated-origin-lock' ) : __( 'The check is shown again.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Hide a notable event and ones like it, or show it again.
+	 */
+	private static function event_visibility(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in dispatch() or event_visibility_ajax().
+		$id   = isset( $_POST['pxol_event'] ) ? sanitize_key( wp_unslash( $_POST['pxol_event'] ) ) : '';
+		$hide = ! empty( $_POST['pxol_hide'] );
+		// phpcs:enable
+		\Pixelated\OriginLock\Cloudflare\NotableEvents::set_hidden( $id, $hide );
 	}
 
 	/**
@@ -241,6 +256,10 @@ final class Actions {
 
 		$after = Settings::update( $changes );
 		Logger::log( Logger::INFO, Logger::CH_SETUP, 'Settings saved.', array( 'changed' => array_keys( array_diff_assoc( array_map( 'wp_json_encode', $after ), array_map( 'wp_json_encode', $before ) ) ) ) );
+
+		if ( $before['log_logins'] && ! $after['log_logins'] ) {
+			LoginRecord::clear();
+		}
 
 		$protection_changed = false;
 		foreach ( self::PROTECTION_FIELDS as $field ) {
@@ -684,6 +703,38 @@ final class Actions {
 		ob_start();
 		View::security_checks_card();
 		wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
+	}
+
+	/**
+	 * AJAX version of event_visibility(); answers with the card as it now looks.
+	 */
+	public static function event_visibility_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_event_visibility', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		self::event_visibility();
+		ob_start();
+		NotableCard::render();
+		wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
+	}
+
+	/**
+	 * Read a notable event's rule from Cloudflare and answer with it as HTML.
+	 * Only managers: a rule can hold addresses and secrets.
+	 */
+	public static function event_rule_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_event_rule', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$id = isset( $_POST['pxol_event'] ) ? sanitize_key( wp_unslash( $_POST['pxol_event'] ) ) : '';
+		foreach ( \Pixelated\OriginLock\Cloudflare\NotableEvents::all() as $item ) {
+			if ( $item['id'] === $id ) {
+				ob_start();
+				NotableCard::rule( $item['event'] );
+				wp_send_json_success( array( 'html' => (string) ob_get_clean() ) );
+			}
+		}
+		wp_send_json_error( null, 404 );
 	}
 
 	/**

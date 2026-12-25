@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
 
 $pxol_snapshot = Activity::available() ? Activity::refresh_if_stale() : null;
 if ( ! Dashboard::available( $pxol_snapshot ) ) {
+	LoginsTable::render();
 	return;
 }
-$pxol_summary = Activity::summary( (array) ( $pxol_snapshot['events'] ?? array() ) );
+$pxol_summary = Activity::summary( Activity::history() );
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only lookup.
 $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET['ray'] ) ) : '';
@@ -55,15 +56,20 @@ $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET
 	<div class="pxol-ray-dialog-body" aria-live="polite"></div>
 </dialog>
 
-<?php if ( ! isset( $pxol_snapshot['events'] ) ) : ?>
-	<?php return; ?>
-<?php elseif ( ! $pxol_summary['sampled'] ) : ?>
+<?php
+if ( ! isset( $pxol_snapshot['events'] ) ) {
+	LoginsTable::render();
+	return;
+}
+?>
+<?php if ( ! $pxol_summary['sampled'] ) : ?>
 	<div class="pxol-card pxol-wide">
 		<h2><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h2>
-		<p><?php esc_html_e( 'Cloudflare® Security Events has no blocked or challenged requests for this domain in the last 7 days.', 'pixelated-origin-lock' ); ?></p>
+		<p><?php esc_html_e( 'Cloudflare® Security Events has listed no blocked or challenged requests for this domain.', 'pixelated-origin-lock' ); ?></p>
 	</div>
 <?php else : ?>
 	<?php
+	NotableCard::render( isset( $_GET[ NotableCard::RULE_PARAM ] ) ? sanitize_key( wp_unslash( $_GET[ NotableCard::RULE_PARAM ] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
 	LatestTable::render(
 		$pxol_summary['repeats'],
 		absint( wp_unslash( $_GET['latest'] ?? 1 ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Page number for display; absint().
@@ -72,4 +78,5 @@ $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET
 	?>
 <?php endif; ?>
 
+<?php LoginsTable::render(); ?>
 <?php Dashboard::updated( $pxol_snapshot, $pxol_summary ); ?>

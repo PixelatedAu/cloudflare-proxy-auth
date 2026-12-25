@@ -414,7 +414,7 @@ final class View {
 			echo '</tbody></table>';
 			if ( $hidden ) {
 				/* translators: %d: number of hidden checks */
-				echo '<details class="pxol-details"><summary>' . esc_html( sprintf( _n( 'Hidden checks (%d)', 'Hidden checks (%d)', count( $hidden ), 'pixelated-origin-lock' ), count( $hidden ) ) ) . '</summary><table class="widefat striped pxol-checks"><tbody>';
+				echo '<details class="pxol-details" data-pxol-hidden><summary>' . esc_html( sprintf( _n( 'Hidden checks (%d)', 'Hidden checks (%d)', count( $hidden ), 'pixelated-origin-lock' ), count( $hidden ) ) ) . '</summary><table class="widefat striped pxol-checks"><tbody>';
 				foreach ( $hidden as $check ) {
 					$row( $check, true );
 				}
@@ -467,6 +467,7 @@ final class View {
 	 * @param bool                  $code   Whether the text is code, such as a path.
 	 */
 	public static function latest_link( array $fields, string $label, bool $code = false ): void {
+		$fields += array( 'when' => (string) WEEK_IN_SECONDS ); // The lists cover 7 days, "Latest" more.
 		echo '<a class="pxol-show-latest" href="' . esc_url( LatestTable::url( new EventFilter( $fields ) ) ) . '" title="' . esc_attr__( 'Show these requests under "Latest"', 'pixelated-origin-lock' ) . '">' . ( $code ? '<code>' : '' ) . esc_html( $label ) . ( $code ? '</code>' : '' ) . '</a>';
 	}
 

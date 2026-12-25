@@ -19,6 +19,8 @@ use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\DashboardLinks;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Admin\NotableCard;
+use Pixelated\OriginLock\Cloudflare\NotableEvents;
 use Pixelated\OriginLock\Cloudflare\RuleContext;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
@@ -42,6 +44,7 @@ final class Abilities {
 	public const AUTO_UPDATES   = 'pixelated-origin-lock/set-auto-updates';
 	public const HTACCESS_DEBUG = 'pixelated-origin-lock/set-htaccess-debug';
 	public const GET_ACTIVITY   = 'pixelated-origin-lock/get-cloudflare-activity';
+	public const GET_NOTABLE    = 'pixelated-origin-lock/get-notable-events';
 	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
 	public const GET_CHECKS     = 'pixelated-origin-lock/get-security-checks';
 	public const EXPORT         = 'pixelated-origin-lock/export-settings';
@@ -271,6 +274,55 @@ final class Abilities {
 									'rule'    => array( 'type' => 'string' ),
 									'country' => array( 'type' => 'string' ),
 									'ray_id'  => array( 'type' => 'string' ),
+								),
+							),
+						),
+					),
+				),
+				'annotations'      => array(
+					'readonly'    => true,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+			)
+		);
+
+		self::add(
+			self::GET_NOTABLE,
+			array(
+				'label'            => __( 'Get notable events', 'pixelated-origin-lock' ),
+				'description'      => __( 'Requests Cloudflare® stopped in the last 7 days that may have been a mistake: a real person, or a service the site uses. Each comes with the signs behind that guess, what to check and how to fix it. Events hidden on the Activity tab are left out. Reads stored data only; never includes IP addresses or usernames. Read-only.', 'pixelated-origin-lock' ),
+				'execute_callback' => array( self::class, 'notable' ),
+				'output_schema'    => array(
+					'type'       => 'object',
+					'properties' => array(
+						'events' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'title'    => array( 'type' => 'string' ),
+									'verdict'  => array( 'type' => 'string' ),
+									'why'      => array( 'type' => 'string' ),
+									'rule'     => array( 'type' => 'string' ),
+									'signs'    => array(
+										'type'  => 'array',
+										'items' => array( 'type' => 'string' ),
+									),
+									'check'    => array(
+										'type'  => 'array',
+										'items' => array( 'type' => 'string' ),
+									),
+									'fix'      => array( 'type' => 'string' ),
+									'method'   => array( 'type' => 'string' ),
+									'path'     => array( 'type' => 'string' ),
+									'country'  => array( 'type' => 'string' ),
+									'requests' => array( 'type' => 'integer' ),
+									'last'     => array(
+										'type'   => 'string',
+										'format' => 'date-time',
+									),
+									'ray_id'   => array( 'type' => 'string' ),
 								),
 							),
 						),
@@ -753,6 +805,43 @@ final class Abilities {
 				array_slice( $summary['latest'], 0, 10 )
 			),
 		);
+	}
+
+	/**
+	 * Notable events that are not hidden.
+	 *
+	 * @return array{events: array<int, array<string, mixed>>}
+	 */
+	public static function notable(): array {
+		$out = array();
+		foreach ( NotableEvents::all() as $item ) {
+			if ( $item['hidden'] ) {
+				continue;
+			}
+			$event   = $item['event'];
+			$explain = Activity::explain(
+				array(
+					'found' => true,
+					'event' => $event,
+				)
+			);
+			$out[]   = array(
+				'title'    => NotableCard::title( $event ),
+				'verdict'  => NotableCard::verdict_label( $item ),
+				'why'      => $explain['headline'],
+				'rule'     => $explain['rule'],
+				'signs'    => array_values( array_map( static fn( $texts ) => $texts[0], array_intersect_key( NotableCard::signs(), array_filter( $item['signs'] ) ) ) ),
+				'check'    => NotableCard::checks( $item ),
+				'fix'      => BlockExplainer::source_fix( (string) $event['source'] ),
+				'method'   => (string) $event['method'],
+				'path'     => (string) $event['path'],
+				'country'  => (string) $event['country'],
+				'requests' => $item['count'],
+				'last'     => gmdate( 'c', $item['last'] ),
+				'ray_id'   => (string) $event['ray'],
+			);
+		}
+		return array( 'events' => $out );
 	}
 
 	/**
