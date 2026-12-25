@@ -34,6 +34,7 @@ final class Plugin {
 		Guard::run();
 
 		Access::register();
+		LoginRecord::register();
 		add_action( Scheduler::HOOK, array( Scheduler::class, 'tick' ) );
 		add_action( Pause::HOOK, array( Pause::class, 'maybe_expire' ) );
 		add_action( 'pxol_keys_changed', array( Configurator::class, 'refresh_htaccess' ) );

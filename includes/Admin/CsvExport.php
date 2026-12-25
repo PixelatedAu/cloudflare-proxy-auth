@@ -51,7 +51,7 @@ final class CsvExport {
 		if ( in_array( $table, self::ACTIVITY_TABLES, true ) ) {
 			return Access::current_user_can() || Access::viewer();
 		}
-		return 'logs' === $table && Access::current_user_can();
+		return in_array( $table, array( 'logs', 'logins' ), true ) && Access::current_user_can();
 	}
 
 	/**
@@ -102,10 +102,12 @@ final class CsvExport {
 					'search'  => isset( $_POST['s'] ) ? sanitize_text_field( wp_unslash( $_POST['s'] ) ) : '',
 				)
 			);
+		} elseif ( 'logins' === $table ) {
+			$rows = LoginsTable::csv();
 		} else {
 			$snapshot = Activity::last();
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned by EventFilter.
-			$rows = self::activity_rows( $table, (array) ( $snapshot['events'] ?? array() ), new EventFilter( wp_unslash( $_POST[ EventFilter::PARAM ] ?? array() ) ) );
+			$rows = self::activity_rows( $table, 'latest' === $table ? Activity::history() : (array) ( $snapshot['events'] ?? array() ), new EventFilter( wp_unslash( $_POST[ EventFilter::PARAM ] ?? array() ) ) );
 		}
 		self::write( $out, $rows );
 		exit;

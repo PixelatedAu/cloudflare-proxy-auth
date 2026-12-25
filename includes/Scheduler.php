@@ -146,6 +146,8 @@ final class Scheduler {
 			return;
 		}
 		self::set_state( 'last_purge', time() );
+		LoginRecord::purge();
+		Cloudflare\EventHistory::prune();
 		$deleted = Logger::purge();
 		if ( $deleted ) {
 			Logger::log( Logger::DEBUG, Logger::CH_SYSTEM, sprintf( 'Deleted %d old log entries.', $deleted ) );

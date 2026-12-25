@@ -34,7 +34,7 @@ final class EventFilter {
 	 * How far back "when" may reach, in seconds. It can also name one of the
 	 * site's days ("2026-12-24") or an hour of it ("2026-12-24 14").
 	 */
-	public const PERIODS = array( HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS, DAY_IN_SECONDS, 3 * DAY_IN_SECONDS );
+	public const PERIODS = array( HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS, DAY_IN_SECONDS, 3 * DAY_IN_SECONDS, WEEK_IN_SECONDS, 2 * WEEK_IN_SECONDS );
 
 	/**
 	 * The filters in use: field => value, without empty ones.
@@ -90,6 +90,8 @@ final class EventFilter {
 			6 * HOUR_IN_SECONDS => __( 'Last 6 hours', 'pixelated-origin-lock' ),
 			DAY_IN_SECONDS      => __( 'Last 24 hours', 'pixelated-origin-lock' ),
 			3 * DAY_IN_SECONDS  => __( 'Last 3 days', 'pixelated-origin-lock' ),
+			WEEK_IN_SECONDS     => __( 'Last 7 days', 'pixelated-origin-lock' ),
+			2 * WEEK_IN_SECONDS => __( 'Last 14 days', 'pixelated-origin-lock' ),
 		);
 		if ( isset( $periods[ $value ] ) ) {
 			return $periods[ $value ];

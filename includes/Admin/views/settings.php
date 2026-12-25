@@ -134,7 +134,7 @@ if ( 'hardening' === $pxol_tab ) {
 <?php if ( 'logging' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'Logging', 'pixelated-origin-lock' ); ?></h2>
-	<?php View::form_open( 'pxol_save_settings', array( 'log_level', 'log_retention_days', 'log_blocked' ) ); ?>
+	<?php View::form_open( 'pxol_save_settings', array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'log_logins', 'login_days' ) ); ?>
 		<table class="form-table" role="presentation"><tbody>
 			<tr>
 				<th scope="row"><label for="pxol-log-level"><?php esc_html_e( 'Detail level', 'pixelated-origin-lock' ); ?></label></th>
@@ -144,7 +144,7 @@ if ( 'hardening' === $pxol_tab ) {
 						$pxol_levels = array(
 							Logger::DEBUG   => __( 'Everything (debug, very verbose)', 'pixelated-origin-lock' ),
 							Logger::INFO    => __( 'Normal (recommended)', 'pixelated-origin-lock' ),
-							Logger::NOTICE  => __( 'Notable events and blocked requests', 'pixelated-origin-lock' ),
+							Logger::NOTICE  => __( 'Important changes and blocked requests', 'pixelated-origin-lock' ),
 							Logger::WARNING => __( 'Warnings and errors only', 'pixelated-origin-lock' ),
 							Logger::ERROR   => __( 'Errors only', 'pixelated-origin-lock' ),
 						);
@@ -162,6 +162,21 @@ if ( 'hardening' === $pxol_tab ) {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Blocked requests', 'pixelated-origin-lock' ); ?></th>
 				<td><label><input type="checkbox" name="pxol[log_blocked]" value="1" <?php checked( $pxol_settings['log_blocked'] ); ?>> <?php echo esc_html( sprintf( /* translators: %d: number per minute */ __( 'Log blocked requests (repeats within a minute are combined, and at most %d new entries a minute, so an attack cannot fill the database; the charts count every blocked request either way)', 'pixelated-origin-lock' ), Logger::BLOCKED_PER_MINUTE ) ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pxol-activity-days"><?php esc_html_e( 'Keep Cloudflare® requests for', 'pixelated-origin-lock' ); ?></label></th>
+				<td><input type="number" min="7" max="90" id="pxol-activity-days" name="pxol[activity_days]" value="<?php echo esc_attr( (string) $pxol_settings['activity_days'] ); ?>" class="small-text" aria-describedby="pxol-activity-days-help"> <?php esc_html_e( 'days', 'pixelated-origin-lock' ); ?>
+					<?php /* translators: %s: number of requests */ ?>
+					<p class="description" id="pxol-activity-days-help"><?php echo esc_html( sprintf( __( 'The requests under "Latest" on the Activity tab (7 to 90 days). At most the newest %s are kept, so an attack cannot fill the database.', 'pixelated-origin-lock' ), number_format_i18n( \Pixelated\OriginLock\Cloudflare\EventHistory::LIMIT ) ) ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Logins', 'pixelated-origin-lock' ); ?></th>
+				<td><label><input type="checkbox" name="pxol[log_logins]" value="1" <?php checked( $pxol_settings['log_logins'] ); ?>> <?php esc_html_e( 'Record logins to accounts on this site: the time, account, country and whether it worked', 'pixelated-origin-lock' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Helps "Notable events" on the Activity tab tell your own people from attackers. IP addresses are never recorded, nor names that are not an account here. Turning this off deletes the record.', 'pixelated-origin-lock' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pxol-login-days"><?php esc_html_e( 'Keep login records for', 'pixelated-origin-lock' ); ?></label></th>
+				<td><input type="number" min="1" max="365" id="pxol-login-days" name="pxol[login_days]" value="<?php echo esc_attr( (string) $pxol_settings['login_days'] ); ?>" class="small-text"> <?php esc_html_e( 'days', 'pixelated-origin-lock' ); ?></td>
 			</tr>
 		</tbody></table>
 		<?php submit_button( __( 'Save logging settings', 'pixelated-origin-lock' ) ); ?>
