@@ -419,7 +419,7 @@ final class ErrorCatalog {
 				'explanation' => __( 'After adding the rules, the plugin tested your site through Cloudflare® and got "{status}" back instead of a normal page. To keep your site online, the original .htaccess was put back straight away.', 'pixelated-origin-lock' ),
 				'fix'         => array(
 					__( 'For the secret header method: check that the Cloudflare® header rule is deployed and that the header name and key match exactly.', 'pixelated-origin-lock' ),
-					__( 'For the IP address method: press "Check now" on the Origin Lock dashboard; your server may be replacing the Cloudflare® address with the visitor\'s.', 'pixelated-origin-lock' ),
+					__( 'For the IP address method: press "Check now" under Origin Lock > Checks; your server may be replacing the Cloudflare® address with the visitor\'s.', 'pixelated-origin-lock' ),
 					__( 'Try monitor mode first: it logs what would be blocked without blocking anything.', 'pixelated-origin-lock' ),
 				),
 			),
@@ -636,7 +636,7 @@ final class ErrorCatalog {
 				'title'       => __( 'Origin Lock was updated to version {version}', 'pixelated-origin-lock' ),
 				'explanation' => __( 'Here is what changed. Highlighted items are the ones most likely to affect you.', 'pixelated-origin-lock' ),
 				'fix'         => array(
-					__( 'Read the changes, then dismiss this message. The full changelog stays on the Origin Lock dashboard.', 'pixelated-origin-lock' ),
+					__( 'Read the changes, then dismiss this message. The full changelog stays under Origin Lock > Help.', 'pixelated-origin-lock' ),
 				),
 			),
 			'rotation_interval_invalid'    => array(

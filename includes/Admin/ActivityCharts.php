@@ -9,147 +9,136 @@
 
 namespace Pixelated\OriginLock\Admin;
 
-use Pixelated\OriginLock\Cloudflare\Activity;
+use Pixelated\OriginLock\Cloudflare\EventFilter;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Settings;
 
 /**
- * Blocks by hour, blocked and challenged by day, and the share of all
- * requests stopped. Exact counts from the activity snapshot and the log;
- * the shares on the rest of the page come from the sampled security log.
+ * Requests stopped by hour (exact counts from the activity snapshot and the
+ * log) and by feature (shares from the sampled Security Events).
  */
 final class ActivityCharts {
 
-	public const HOURS = 7 * 24;
+	/**
+	 * Rows of the heat map: the last 7 days of the site's calendar, today included.
+	 */
+	public const HEAT_DAYS = 7;
 
 	/**
-	 * Blocked requests in each of the last HOURS hours: what Cloudflare®
-	 * blocked and what Origin Lock blocked itself.
+	 * Requests stopped in each hour of the last HEAT_DAYS days: what
+	 * Cloudflare® blocked or challenged, and what bypassed it.
 	 *
-	 * @param array<string, mixed> $snapshot Activity snapshot.
-	 * @param int|null             $now      Current time (tests).
-	 * @return array<string, mixed> A ColumnChart chart without its heading.
+	 * Each hour is keyed as EventFilter writes it, so a cell can link to its
+	 * requests. Hours to come, and hours before counting began, are null.
+	 *
+	 * @param array<string, mixed>|null $snapshot Activity snapshot.
+	 * @param int|null                  $now      Current time (tests).
+	 * @return array<string, array<string, array{stopped: int|null, bypassed: int|null}>> Day (Y-m-d) => hour (two digits) => counts, oldest day first.
 	 */
-	public static function hourly( array $snapshot, ?int $now = null ): array {
-		$now   = $now ?? time();
-		$last  = $now - $now % HOUR_IN_SECONDS;
-		$first = $last - ( self::HOURS - 1 ) * HOUR_IN_SECONDS;
-		$since = (int) ( $snapshot['since'] ?? 0 );
-		$cf    = (array) ( $snapshot['hours'] ?? array() );
-
-		$retention = max( 1, (int) Settings::get( 'log_retention_days' ) );
-		$kept_from = $now - $retention * DAY_IN_SECONDS;
-		$origin    = Logger::blocked_hourly( $first );
-
-		$columns = array();
-		$values  = array(
-			'cloudflare' => array(),
-			'origin'     => array(),
+	public static function heat( ?array $snapshot, ?int $now = null ): array {
+		$now     = $now ?? time();
+		$today   = ( new \DateTimeImmutable( '@' . $now ) )->setTimezone( wp_timezone() )->setTime( 0, 0 );
+		$first   = $today->modify( '-' . ( self::HEAT_DAYS - 1 ) . ' days' );
+		$start   = $first->getTimestamp();
+		$counts  = array(
+			array( (array) ( $snapshot['hours'] ?? array() ), (int) ( $snapshot['since'] ?? 0 ) ),
+			array( (array) ( $snapshot['challenge_hours'] ?? array() ), (int) ( $snapshot['challenge_since'] ?? 0 ) ),
 		);
-		$day     = '';
-		for ( $hour = $first; $hour <= $last; $hour += HOUR_IN_SECONDS ) {
-			$date                          = (string) wp_date( 'Y-m-d', $hour );
-			$columns[ $hour ]              = array(
-				/* translators: 1: date, 2: hour range, e.g. "14:00–15:00" */
-				'name' => sprintf( __( '%1$s, %2$s', 'pixelated-origin-lock' ), (string) wp_date( 'D j M', $hour ), wp_date( 'H:i', $hour ) . '–' . wp_date( 'H:i', $hour + HOUR_IN_SECONDS ) ),
-				// Name each day at its first hour; a part day at the start goes unnamed.
-				'x'    => $date !== $day && ( '' !== $day || '0' === wp_date( 'G', $hour ) ) ? (string) wp_date( 'D', $hour ) : '',
-			);
-			$day                           = $date;
-			$values['cloudflare'][ $hour ] = $hour + HOUR_IN_SECONDS <= $since ? null : (int) ( $cf[ $hour ] ?? 0 );
-			$values['origin'][ $hour ]     = $hour + HOUR_IN_SECONDS <= $kept_from ? null : (int) ( $origin[ $hour ] ?? 0 );
+		$origin  = Logger::blocked_hourly( $start );
+		$kept    = $now - max( 1, (int) Settings::get( 'log_retention_days' ) ) * DAY_IN_SECONDS;
+		$heat    = array();
+		$nothing = array(
+			'stopped'  => null,
+			'bypassed' => null,
+		);
+		for ( $day = 0; $day < self::HEAT_DAYS; $day++ ) {
+			for ( $hour = 0; $hour < 24; $hour++ ) {
+				$heat[ $first->modify( "+$day days" )->format( 'Y-m-d' ) ][ sprintf( '%02d', $hour ) ] = $nothing;
+			}
 		}
-
-		$series = array();
-		if ( $since ) {
-			$series['cloudflare'] = array(
-				'label'  => __( 'Blocked by Cloudflare®', 'pixelated-origin-lock' ),
-				'class'  => 'pxol-s1',
-				'values' => $values['cloudflare'],
-			);
+		// Cloudflare counts by the hour in UTC, which can start at half past here.
+		for ( $time = $start - $start % HOUR_IN_SECONDS; $time <= $now; $time += HOUR_IN_SECONDS ) {
+			list( $date, $hour ) = explode( ' ', EventFilter::hour( $time ) );
+			if ( ! isset( $heat[ $date ] ) ) {
+				continue;
+			}
+			$cell = &$heat[ $date ][ $hour ]; // Two hours share one when the clocks go back.
+			foreach ( $counts as list( $hours, $since ) ) {
+				if ( $since && $time + HOUR_IN_SECONDS > $since ) {
+					$cell['stopped'] = (int) $cell['stopped'] + (int) ( $hours[ $time ] ?? 0 );
+				}
+			}
+			if ( $time + HOUR_IN_SECONDS > $kept ) {
+				$cell['bypassed'] = (int) $cell['bypassed'] + (int) ( $origin[ $time ] ?? 0 );
+			}
+			unset( $cell );
 		}
-		$series['origin'] = array(
-			'label'  => BlocksChart::origin_label(),
-			'class'  => 'pxol-s2',
-			'values' => $values['origin'],
-		);
-		return array(
-			'series'        => $series,
-			'columns'       => $columns,
-			'table_caption' => __( 'Blocked requests per hour', 'pixelated-origin-lock' ),
-			'table_head'    => __( 'Hour', 'pixelated-origin-lock' ),
-			'dense'         => true,
-		);
+		return $heat;
 	}
 
 	/**
-	 * What Cloudflare® blocked and challenged on each of the last 14 days.
+	 * How dark a cell of the heat map is: 0 for none, then 1 to 4. By the
+	 * square root of its share of the busiest hour, so that one burst does
+	 * not make every other hour look empty.
 	 *
-	 * @return array<string, mixed>|null A ColumnChart chart without its heading; null without a snapshot.
+	 * @param int $count Requests in the hour.
+	 * @param int $most  Requests in the busiest hour.
 	 */
-	public static function daily_actions(): ?array {
-		$blocked    = Activity::daily_blocks( BlocksChart::DAYS );
-		$challenged = Activity::daily_challenges( BlocksChart::DAYS );
-		if ( null === $blocked || null === $challenged ) {
-			return null;
-		}
-		$columns = array();
-		$count   = count( $blocked );
-		$i       = 0;
-		foreach ( array_keys( $blocked ) as $date ) {
-			$time             = (int) strtotime( $date . ' 12:00:00' );
-			$columns[ $date ] = array(
-				'name' => (string) wp_date( get_option( 'date_format' ), $time, new \DateTimeZone( 'UTC' ) ),
-				'x'    => 0 === $i % 2 || $count - 1 === $i ? (string) wp_date( 'j', $time, new \DateTimeZone( 'UTC' ) ) : '',
-			);
-			++$i;
-		}
-		return array(
-			'series'        => array(
-				'blocked'    => array(
-					'label'  => __( 'Blocked', 'pixelated-origin-lock' ),
-					'class'  => 'pxol-s1',
-					'values' => $blocked,
-				),
-				'challenged' => array(
-					'label'  => __( 'Challenged', 'pixelated-origin-lock' ),
-					'class'  => 'pxol-s3',
-					'values' => $challenged,
-				),
-			),
-			'columns'       => $columns,
-			'table_caption' => __( 'Requests Cloudflare® blocked or challenged per day', 'pixelated-origin-lock' ),
-			'table_head'    => __( 'Date', 'pixelated-origin-lock' ),
-		);
+	public static function heat_level( int $count, int $most ): int {
+		return $count < 1 || $most < 1 ? 0 : (int) min( 4, max( 1, ceil( 4 * sqrt( $count / $most ) ) ) );
 	}
 
 	/**
-	 * All requests in the last 7 days, split into blocked, challenged and
-	 * let through.
+	 * Print the heat map: a table whose cells link to that hour's requests.
+	 * admin.js makes it one tab stop moved through with the arrow keys, and
+	 * writes the cell under the pointer or focus on the line below.
 	 *
-	 * @param array<string, int> $week Activity::counts() for the week.
-	 * @return array<int, array{label: string, class: string, value: int}>
+	 * @param array<string, array<string, array{stopped: int|null, bypassed: int|null}>> $heat From heat().
 	 */
-	public static function traffic_parts( array $week ): array {
-		$blocked    = (int) ( $week['blocked'] ?? 0 );
-		$challenged = (int) ( $week['challenged'] ?? 0 );
-		return array(
-			array(
-				'label' => __( 'Blocked', 'pixelated-origin-lock' ),
-				'class' => 'pxol-s1',
-				'value' => $blocked,
-			),
-			array(
-				'label' => __( 'Challenged', 'pixelated-origin-lock' ),
-				'class' => 'pxol-s3',
-				'value' => $challenged,
-			),
-			array(
-				'label' => __( 'Let through', 'pixelated-origin-lock' ),
-				'class' => 'pxol-s4',
-				'value' => max( 0, (int) ( $week['total'] ?? 0 ) - $blocked - $challenged ),
-			),
-		);
+	public static function render_heat( array $heat ): void {
+		$most = 0;
+		foreach ( $heat as $hours ) {
+			$most = max( $most, ...array_map( static fn( $cell ) => (int) $cell['stopped'], array_values( $hours ) ) );
+		}
+		echo '<a class="screen-reader-text pxol-skip" href="#pxol-heat-end">' . esc_html__( 'Skip the hours', 'pixelated-origin-lock' ) . '</a>';
+		echo '<div class="pxol-heat-box"><table class="pxol-heat" aria-labelledby="pxol-heat-title"><thead><tr><td></td>';
+		foreach ( array_keys( reset( $heat ) ) as $hour ) {
+			echo '<th scope="col">' . esc_html( sprintf( '%02d', $hour ) ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $heat as $date => $hours ) {
+			echo '<tr><th scope="row">' . esc_html( EventFilter::when_label( $date ) ) . '</th>';
+			foreach ( $hours as $hour => $cell ) {
+				$when  = $date . ' ' . sprintf( '%02d', $hour );
+				$count = $cell['stopped'];
+				if ( null === $count && ! $cell['bypassed'] ) {
+					echo '<td class="is-unknown"><span class="screen-reader-text">' . esc_html__( 'Not known', 'pixelated-origin-lock' ) . '</span></td>';
+					continue;
+				}
+				$tip = EventFilter::when_label( $when ) . ': '
+					/* translators: %s: number of requests */
+					. sprintf( _n( '%s request stopped', '%s requests stopped', (int) $count, 'pixelated-origin-lock' ), number_format_i18n( (int) $count ) );
+				if ( $cell['bypassed'] ) {
+					/* translators: %s: number of requests */
+					$tip .= ', ' . sprintf( __( '%s bypassed Cloudflare®*', 'pixelated-origin-lock' ), number_format_i18n( $cell['bypassed'] ) );
+				}
+				$text = $count >= 1000 ? number_format_i18n( $count / 1000 ) . 'k' : number_format_i18n( (int) $count );
+				echo '<td class="pxol-heat-' . esc_attr( (string) self::heat_level( (int) $count, $most ) ) . ( $cell['bypassed'] ? ' has-bypassed' : '' ) . '" data-pxol-tip="' . esc_attr( $tip ) . '">';
+				if ( $count ) {
+					echo '<a href="' . esc_url( LatestTable::url( new EventFilter( array( 'when' => $when ) ) ) ) . '" aria-label="' . esc_attr( $tip ) . '">' . esc_html( $text ) . '</a>';
+				} else {
+					echo '<span>' . esc_html( $text ) . '</span>';
+				}
+				echo '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table></div>';
+		echo '<div class="pxol-heat-foot" id="pxol-heat-end"><span class="pxol-heat-tip" aria-hidden="true"></span><span class="pxol-heat-ramp" aria-hidden="true">' . esc_html__( 'Fewer', 'pixelated-origin-lock' );
+		foreach ( range( 0, 4 ) as $level ) {
+			echo ' <i class="pxol-heat-' . esc_attr( (string) $level ) . '"></i>';
+		}
+		echo ' ' . esc_html__( 'More', 'pixelated-origin-lock' ) . '</span></div>';
 	}
 
 	/**

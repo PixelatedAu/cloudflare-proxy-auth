@@ -72,13 +72,13 @@ final class Admin {
 	public static function menu(): void {
 		if ( ! Access::current_user_can() ) {
 			if ( Access::viewer() ) {
-				// Other administrators: Cloudflare activity, read-only, as the only item.
+				// Other administrators: the dashboard's Activity and Trends tabs, read-only, as the only item.
 				add_menu_page(
-					__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . ' ‹ ' . __( 'Origin Lock', 'pixelated-origin-lock' ),
+					__( 'Origin Lock', 'pixelated-origin-lock' ),
 					__( 'Origin Lock', 'pixelated-origin-lock' ),
 					'manage_options',
 					self::PAGE_ACTIVITY,
-					array( self::class, 'render_activity' ),
+					array( self::class, 'render_dashboard' ),
 					self::menu_icon(),
 					81
 				);
@@ -96,7 +96,6 @@ final class Admin {
 		);
 		$pages = array(
 			self::PAGE_DASHBOARD => array( __( 'Dashboard', 'pixelated-origin-lock' ), 'render_dashboard' ),
-			self::PAGE_ACTIVITY  => array( __( 'Cloudflare® activity', 'pixelated-origin-lock' ), 'render_activity' ),
 			self::PAGE_WIZARD    => array( __( 'Setup Wizard', 'pixelated-origin-lock' ), 'render_wizard' ),
 			self::PAGE_SETTINGS  => array( __( 'Settings', 'pixelated-origin-lock' ), 'render_settings' ),
 			self::PAGE_LOGS      => array( __( 'Logs', 'pixelated-origin-lock' ), 'render_logs' ),
@@ -116,6 +115,11 @@ final class Admin {
 					}
 				);
 			}
+		}
+		// Cloudflare activity had its own page until 0.9.5: keep its address working.
+		$hook = add_submenu_page( '', __( 'Origin Lock', 'pixelated-origin-lock' ), '', Access::CAP, self::PAGE_ACTIVITY, array( self::class, 'render_dashboard' ) );
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( Dashboard::class, 'redirect_activity' ) );
 		}
 		self::add_count_bubble();
 	}
@@ -252,6 +256,24 @@ final class Admin {
 				'latestNone'    => __( 'None of %s match these filters.', 'pixelated-origin-lock' ),
 				'first'         => __( 'First', 'pixelated-origin-lock' ),
 				'last'          => __( 'Last', 'pixelated-origin-lock' ),
+				'filters'       => __( 'Filters', 'pixelated-origin-lock' ),
+				/* translators: %s: text a request has to contain */
+				'contains'      => __( 'Contains "%s"', 'pixelated-origin-lock' ),
+				/* translators: %s: number of choices in a list, 2 or more */
+				'options'       => __( '%s choices', 'pixelated-origin-lock' ),
+				'oneOption'     => __( '1 choice', 'pixelated-origin-lock' ),
+				'noOptions'     => __( 'No choices match', 'pixelated-origin-lock' ),
+				/* translators: %s: filter, e.g. "Country: China" */
+				'removeFilter'  => __( 'Remove the filter "%s"', 'pixelated-origin-lock' ),
+				/* translators: %s: number of requests, 2 or more */
+				'about'         => __( 'About these %s requests', 'pixelated-origin-lock' ),
+				'aboutOne'      => __( 'About this request', 'pixelated-origin-lock' ),
+				'summary'       => array(
+					'path'    => __( 'What they asked for', 'pixelated-origin-lock' ),
+					'rule'    => __( 'Which rules stopped them', 'pixelated-origin-lock' ),
+					'country' => __( 'Where they came from', 'pixelated-origin-lock' ),
+					'feature' => __( 'Which features stopped them', 'pixelated-origin-lock' ),
+				),
 			)
 		);
 	}
@@ -317,13 +339,6 @@ final class Admin {
 	}
 
 	/**
-	 * Cloudflare activity page.
-	 */
-	public static function render_activity(): void {
-		self::render( 'activity' );
-	}
-
-	/**
 	 * Wizard page.
 	 */
 	public static function render_wizard(): void {
@@ -351,7 +366,7 @@ final class Admin {
 	 * @param string $view View name.
 	 */
 	private static function render( string $view ): void {
-		if ( ! Access::current_user_can() && ! ( 'activity' === $view && Access::viewer() ) ) {
+		if ( ! Access::current_user_can() && ! ( 'dashboard' === $view && Access::viewer() ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage Origin Lock.', 'pixelated-origin-lock' ), 403 );
 		}
 		echo '<div class="wrap pxol-wrap">';
