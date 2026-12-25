@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.4
+Stable tag: 0.9.5
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -18,7 +18,7 @@ If someone finds your server's real IP address, they can bypass the Cloudflare®
 * Block in .htaccess (Apache, LiteSpeed) or inside WordPress (any server).
 * Setup wizard with server detection and recommendations.
 * Optional automatic key management through the Cloudflare® API: the key is changed every day by default, or at an interval you choose.
-* Cloudflare® activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
+* Activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
 * Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, a detailed log that deletes old entries automatically, and per-user access control.
@@ -34,7 +34,7 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
 * **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare® API** (https://api.cloudflare.com): only if you turn on automatic key management. Your API token, zone ID, site hostnames and the key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics & Logs > Analytics > Read permission, the plugin also reads your domain's request counts and Security Events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Cloudflare® activity page, at most every 15 minutes and when you look up a Ray ID™. It reads only time, path, method, country and rule, never visitors' IP addresses, and keeps the latest copy in your site's database. With the optional App Security > Zone WAF > Read and App Security > Zone Security Center Insights > Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom rules mention WordPress's login paths (the rules themselves are not stored).
+* **Cloudflare® API** (https://api.cloudflare.com): only if you turn on automatic key management. Your API token, zone ID, site hostnames and the key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics & Logs > Analytics > Read permission, the plugin also reads your domain's request counts and Security Events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Activity and Trends tabs, at most every 15 minutes and when you look up a Ray ID™. It reads only the time, path, method, country, action, Cloudflare® feature, rule, response status, the name of the visitor's network and their browser's user agent, never visitors' IP addresses or query strings, and keeps the latest copy in your site's database. With the optional App Security > Zone WAF > Read and App Security > Zone Security Center Insights > Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom rules mention WordPress's login paths (the rules themselves are not stored).
 
 Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -71,6 +71,16 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and when the blocking location is .htaccess, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.9.5 =
+* **Changed:** the dashboard has tabs: Overview, Activity, Trends, Checks and Help. The Cloudflare® activity page is now part of it: single requests are on Origin Lock > Activity, charts and top lists on Origin Lock > Trends. Old links still work.
+* **Changed:** the filters of "Latest" sit below the column they belong to, behind a Filters button. Each is a box to choose from or type in, and the filters in use are listed above the table with a button to remove each one and "Clear all".
+* **Changed:** on phones and other narrow screens, "Latest" shows each request as a card with everything on it.
+* **New:** with a filter on, "Latest" sums up what the requests have in common. Choose a path, rule, country or feature there to narrow them further.
+* **New:** "Original Cloudflare® values", under each request and Ray ID™ lookup, shows what Cloudflare® recorded in its own words, to search for: the action, feature, rule and rule ID, response status, network name and browser user agent. The last four are read from now on.
+* **New:** a map of requests stopped by hour on Origin Lock > Trends. Choose an hour to see its requests.
+* **New:** the numbers for the last 7 days are compared with the 7 days before.
+* The two daily charts are now one, the chart by hour is replaced by the map, and the "All requests" pie is now a percentage.
 
 = 0.9.4 =
 * **Fix:** very long paths, common in attacks, pushed the "What and why" and "Ray ID™" columns of "Latest" out of view on Origin Lock > Cloudflare® activity. Long paths now wrap.

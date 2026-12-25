@@ -292,7 +292,7 @@ final class SecurityChecks {
 				'editor-blocks',
 				$editor ? self::LOOK : self::OK,
 				$editor ? __( 'Cloudflare® blocked requests to the WordPress admin or media uploads', 'pixelated-origin-lock' ) : __( 'No blocks on the WordPress admin or media uploads', 'pixelated-origin-lock' ),
-				$editor ? __( 'Blocks there are often mistakes that stop you or your editors, for example when uploading an image. Check them on Cloudflare® activity and look up their Ray ID™ values.', 'pixelated-origin-lock' ) : __( 'In the last 7 days of Cloudflare® Security Events, nothing in the WordPress admin or media uploads was blocked.', 'pixelated-origin-lock' ),
+				$editor ? __( 'Blocks there are often mistakes that stop you or your editors, for example when uploading an image. Check them under Origin Lock > Activity and look up their Ray ID™ values.', 'pixelated-origin-lock' ) : __( 'In the last 7 days of Cloudflare® Security Events, nothing in the WordPress admin or media uploads was blocked.', 'pixelated-origin-lock' ),
 				'',
 				'activity'
 			);

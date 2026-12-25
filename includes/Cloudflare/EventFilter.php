@@ -31,9 +31,10 @@ final class EventFilter {
 	public const EXACT = array( 'action', 'kind', 'feature', 'rule', 'path', 'country' );
 
 	/**
-	 * How far back "since" may reach, in seconds.
+	 * How far back "when" may reach, in seconds. It can also name one of the
+	 * site's days ("2026-12-24") or an hour of it ("2026-12-24 14").
 	 */
-	public const SINCE = array( HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS, DAY_IN_SECONDS, 3 * DAY_IN_SECONDS );
+	public const PERIODS = array( HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS, DAY_IN_SECONDS, 3 * DAY_IN_SECONDS );
 
 	/**
 	 * The filters in use: field => value, without empty ones.
@@ -49,14 +50,62 @@ final class EventFilter {
 	 */
 	public function __construct( $fields = array() ) {
 		$clean = array();
-		foreach ( array_merge( self::EXACT, array( 'request', 'since' ) ) as $name ) {
+		foreach ( array_merge( self::EXACT, array( 'request', 'when' ) ) as $name ) {
 			$value = is_array( $fields ) && is_scalar( $fields[ $name ] ?? null ) ? self::plain( (string) $fields[ $name ] ) : '';
-			if ( '' === $value || ( 'since' === $name && ! in_array( (int) $value, self::SINCE, true ) ) ) {
+			if ( '' === $value || ( 'when' === $name && ! self::valid_when( $value ) ) ) {
 				continue;
 			}
 			$clean[ $name ] = $value;
 		}
 		$this->fields = $clean;
+	}
+
+	/**
+	 * Whether a value of "when" is one of PERIODS, a day or an hour.
+	 *
+	 * @param string $value Value.
+	 */
+	private static function valid_when( string $value ): bool {
+		return in_array( $value, array_map( 'strval', self::PERIODS ), true ) || 1 === preg_match( '/^\d{4}-\d{2}-\d{2}( \d{2})?$/', $value );
+	}
+
+	/**
+	 * The hour a time belongs to, as "when" writes it. Cloudflare counts by
+	 * the hour in UTC; in a time zone half an hour off, "14" starts at 14:30.
+	 *
+	 * @param int $time Unix time.
+	 */
+	public static function hour( int $time ): string {
+		return (string) wp_date( 'Y-m-d H', $time - $time % HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * How a value of "when" reads.
+	 *
+	 * @param string $value Value.
+	 */
+	public static function when_label( string $value ): string {
+		$periods = array(
+			HOUR_IN_SECONDS     => __( 'Last hour', 'pixelated-origin-lock' ),
+			6 * HOUR_IN_SECONDS => __( 'Last 6 hours', 'pixelated-origin-lock' ),
+			DAY_IN_SECONDS      => __( 'Last 24 hours', 'pixelated-origin-lock' ),
+			3 * DAY_IN_SECONDS  => __( 'Last 3 days', 'pixelated-origin-lock' ),
+		);
+		if ( isset( $periods[ $value ] ) ) {
+			return $periods[ $value ];
+		}
+		$start = \DateTimeImmutable::createFromFormat( '!Y-m-d H', substr( $value . ' 00', 0, 13 ), wp_timezone() );
+		if ( ! $start ) {
+			return $value;
+		}
+		$time = $start->getTimestamp();
+		$day  = (string) wp_date( 'D j M', $time );
+		if ( 10 === strlen( $value ) ) {
+			return $day;
+		}
+		$from = $time + ( HOUR_IN_SECONDS - $time % HOUR_IN_SECONDS ) % HOUR_IN_SECONDS;
+		/* translators: 1: date, 2: hour range, e.g. "14:00–15:00" */
+		return sprintf( __( '%1$s, %2$s', 'pixelated-origin-lock' ), $day, wp_date( 'H:i', $from ) . '–' . wp_date( 'H:i', $from + HOUR_IN_SECONDS ) );
 	}
 
 	/**
@@ -110,7 +159,8 @@ final class EventFilter {
 				return false;
 			}
 		}
-		if ( isset( $this->fields['since'] ) && (int) $event['time'] < ( $now ?? time() ) - (int) $this->fields['since'] ) {
+		$when = $this->fields['when'] ?? '';
+		if ( ctype_digit( $when ) ? (int) $event['time'] < ( $now ?? time() ) - (int) $when : ! str_starts_with( self::hour( (int) $event['time'] ), $when ) ) {
 			return false;
 		}
 		return ! isset( $this->fields['request'] ) || false !== mb_stripos( trim( $event['method'] . ' ' . $event['path'] ), $this->fields['request'] );

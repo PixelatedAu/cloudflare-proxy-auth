@@ -567,6 +567,84 @@ class ActivityTest extends TestCase {
 	}
 
 	/**
+	 * A tab of the Origin Lock dashboard, as HTML.
+	 *
+	 * @param string $tab Tab.
+	 */
+	private static function tab( string $tab ): string {
+		$_GET['tab'] = $tab;
+		ob_start();
+		\Pixelated\OriginLock\Admin\Admin::render_dashboard();
+		unset( $_GET['tab'] );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * An account that may not read one of the extra fields still gets its
+	 * events, and the fields are left out for a week.
+	 */
+	public function test_extra_fields_refused() {
+		$this->connect();
+		$this->mock_http(
+			fn( $url, $args ) => str_contains( (string) $args['body'], 'userAgent' )
+				? self::graphql( array(), array( array( 'message' => 'unknown field "userAgent"' ) ) )
+				: self::graphql( array( 'events' => array( self::row( '/.env' ) ) ) )
+		);
+		$snapshot = Activity::refresh();
+		$this->assertSame( '', $snapshot['error'] );
+		$this->assertSame( '/.env', $snapshot['events'][0]['path'] );
+		$this->assertCount( 2, $this->requests );
+		Activity::refresh();
+		$this->assertCount( 3, $this->requests, 'Not asked for again' );
+	}
+
+	/**
+	 * The 7 days before the last 7 are known once the history reaches them.
+	 */
+	public function test_week_before() {
+		$now  = 1766200000;
+		$hour = $now - $now % HOUR_IN_SECONDS;
+		$snap = array(
+			'hours'           => array(
+				$hour - DAY_IN_SECONDS      => 5,
+				$hour - 8 * DAY_IN_SECONDS  => 30,
+				$hour - 15 * DAY_IN_SECONDS => 99,
+			),
+			'since'           => $now - 2 * WEEK_IN_SECONDS,
+			'challenge_hours' => array( $hour - 8 * DAY_IN_SECONDS => 3 ),
+			'challenge_since' => $now - WEEK_IN_SECONDS,
+		);
+		$this->assertSame(
+			array(
+				'blocked'    => 30,
+				'challenged' => null,
+			),
+			Activity::week_before( $snap, $now )
+		);
+		$this->assertStringContainsString( '10% more', \Pixelated\OriginLock\Admin\Dashboard::compared( 33, 30 ) );
+		$this->assertStringContainsString( '50% fewer', \Pixelated\OriginLock\Admin\Dashboard::compared( 15, 30 ) );
+		$this->assertStringContainsString( 'same', \Pixelated\OriginLock\Admin\Dashboard::compared( 30, 30 ) );
+	}
+
+	/**
+	 * Every tab opens for people who manage the plugin, connected or not,
+	 * and Overview never asks Cloudflare.
+	 */
+	public function test_tabs() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( 'overview', 'activity', 'trends', 'checks', 'help', 'nonsense' ) as $tab ) {
+			$html = self::tab( $tab );
+			$this->assertStringNotContainsString( 'Something went wrong', $html, $tab );
+			$this->assertSame( 1, substr_count( $html, 'aria-current="page"' ), $tab );
+		}
+		$this->assertStringContainsString( 'Not available', self::tab( 'overview' ) );
+		$this->assertStringContainsString( 'Connect to Cloudflare', self::tab( 'activity' ) );
+		$this->connect();
+		self::tab( 'overview' );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
 	 * The page renders counts, kinds and a lookup without errors.
 	 */
 	public function test_page_renders() {
@@ -598,11 +676,9 @@ class ActivityTest extends TestCase {
 			)
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		\Pixelated\OriginLock\Admin\Admin::render_activity();
-		$html = (string) ob_get_clean();
+		$html = self::tab( 'activity' ) . self::tab( 'trends' );
 
-		$this->assertStringContainsString( 'Blocked, last 7 days', $html );
+		$this->assertStringContainsString( 'Blocked by Cloudflare®, last 7 days', $html );
 		$this->assertStringContainsString( '235', $html );
 		$this->assertStringContainsString( 'Probes for private files', $html );
 		$this->assertStringContainsString( '/wp-config.php', $html );
@@ -700,24 +776,21 @@ class ActivityTest extends TestCase {
 
 		// The page.
 		wp_set_current_user( $other );
-		ob_start();
-		\Pixelated\OriginLock\Admin\Admin::render_activity();
-		$html = (string) ob_get_clean();
+		$html = self::tab( 'activity' ) . self::tab( 'trends' );
 		$this->assertStringContainsString( 'Origin Lock is managed by Jane Citizen.', $html );
 		$this->assertStringContainsString( '235', $html );
-		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'Blocked and challenged, last 14 days', $html );
+		$this->assertStringNotContainsString( 'tab=checks', $html );
 		$this->assertStringContainsString( 'class="pxol-ray-link"', $html );
 		$this->assertStringNotContainsString( 'pxol_refresh_activity', $html );
 		$this->assertStringNotContainsString( 'Security Events in Cloudflare', $html );
 
 		wp_set_current_user( $manager );
-		ob_start();
-		\Pixelated\OriginLock\Admin\Admin::render_activity();
-		$html = (string) ob_get_clean();
+		$html = self::tab( 'activity' ) . self::tab( 'trends' );
 		$this->assertStringNotContainsString( 'is managed by', $html );
 		$this->assertStringContainsString( 'pxol_refresh_activity', $html );
 		$this->assertStringContainsString( 'Security Events in Cloudflare', $html );
-		$this->assertStringContainsString( 'Blocked requests, last 14 days', $html );
+		$this->assertStringContainsString( 'Blocked and challenged, last 14 days', $html );
 
 		// The menu: one item, the activity page.
 		global $menu, $submenu;
@@ -756,45 +829,26 @@ class ActivityTest extends TestCase {
 	}
 
 	/**
-	 * The activity page's charts: blocks by hour, blocked and challenged by
-	 * day, the split of all requests, and the features that stopped them.
+	 * The parts charts are made of: pies, shares, hours added up, features.
 	 */
 	public function test_activity_charts() {
-		$now   = 1766200000; // A fixed time, so the hours line up.
-		$hour  = $now - $now % HOUR_IN_SECONDS;
-		$snap  = array(
-			'hours' => array(
-				$hour                         => 5,
-				$hour - 10 * HOUR_IN_SECONDS  => 40,
-				$hour - 200 * HOUR_IN_SECONDS => 99,
-			),
-			'since' => $hour - 100 * HOUR_IN_SECONDS,
-		);
-		$chart = \Pixelated\OriginLock\Admin\ActivityCharts::hourly( $snap, $now );
-		$this->assertCount( 168, $chart['columns'] );
-		$this->assertSame( array( 'cloudflare', 'origin' ), array_keys( $chart['series'] ) );
-		$cf = $chart['series']['cloudflare']['values'];
-		$this->assertSame( 5, $cf[ $hour ] );
-		$this->assertSame( 40, $cf[ $hour - 10 * HOUR_IN_SECONDS ] );
-		$this->assertNull( $cf[ $hour - 167 * HOUR_IN_SECONDS ], 'Before the history: unknown' );
-		$this->assertSame( 0, $cf[ $hour - 50 * HOUR_IN_SECONDS ] );
-		$this->assertTrue( $chart['dense'] );
-
-		ob_start();
-		\Pixelated\OriginLock\Admin\ColumnChart::render( $chart + array( 'labelled_by' => 'x' ) );
-		$html = (string) ob_get_clean();
-		$this->assertSame( 168, preg_match_all( '/class="pxol-chart-col[ "]/', $html ) );
-		$this->assertStringContainsString( 'pxol-chart is-dense', $html );
-		$this->assertStringContainsString( '<div class="screen-reader-text"><table>', $html );
-
-		$parts = \Pixelated\OriginLock\Admin\ActivityCharts::traffic_parts(
+		$parts = array(
 			array(
-				'blocked'    => 10,
-				'challenged' => 5,
-				'total'      => 1000,
-			)
+				'label' => 'A',
+				'class' => 'pxol-s1',
+				'value' => 10,
+			),
+			array(
+				'label' => 'B',
+				'class' => 'pxol-s3',
+				'value' => 5,
+			),
+			array(
+				'label' => 'C',
+				'class' => 'pxol-s4',
+				'value' => 985,
+			),
 		);
-		$this->assertSame( array( 10, 5, 985 ), array_column( $parts, 'value' ) );
 		ob_start();
 		\Pixelated\OriginLock\Admin\ColumnChart::pie( $parts, 'y' );
 		$html = (string) ob_get_clean();
