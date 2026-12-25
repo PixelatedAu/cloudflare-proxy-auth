@@ -41,7 +41,7 @@ final class Transfer {
 		'key'          => array( 'header_name', 'rotate_daily', 'rotate_every', 'rotate_unit', 'ip_auto_refresh' ),
 		'access'       => array( 'roles', 'users' ),
 		'alerts'       => array( 'email_alerts' ),
-		'logging'      => array( 'log_level', 'log_retention_days', 'log_blocked' ),
+		'logging'      => array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'log_logins', 'login_days' ),
 		'deactivation' => array( 'on_deactivate' ),
 	);
 
@@ -104,6 +104,9 @@ final class Transfer {
 					'log_level'          => (string) $s['log_level'],
 					'log_retention_days' => (int) $s['log_retention_days'],
 					'log_blocked'        => (bool) $s['log_blocked'],
+					'activity_days'      => (int) $s['activity_days'],
+					'log_logins'         => (bool) $s['log_logins'],
+					'login_days'         => (int) $s['login_days'],
 				),
 				'deactivation' => array(
 					'on_deactivate' => (string) $s['on_deactivate'],
@@ -230,11 +233,16 @@ final class Transfer {
 			case 'ip_auto_refresh':
 			case 'email_alerts':
 			case 'log_blocked':
+			case 'log_logins':
 				return is_bool( $value );
 			case 'log_level':
 				return in_array( $value, Logger::levels(), true );
 			case 'log_retention_days':
 				return is_int( $value ) && $value >= 1 && $value <= 3650;
+			case 'activity_days':
+				return is_int( $value ) && $value >= 7 && $value <= 90;
+			case 'login_days':
+				return is_int( $value ) && $value >= 1 && $value <= 365;
 			case 'on_deactivate':
 				return in_array( $value, array( Settings::ON_DEACTIVATE_REMOVE, Settings::ON_DEACTIVATE_KEEP ), true );
 			case 'roles':
@@ -453,6 +461,9 @@ final class Transfer {
 			'log_level'          => __( 'Detail level', 'pixelated-origin-lock' ),
 			'log_retention_days' => __( 'Keep logs for', 'pixelated-origin-lock' ),
 			'log_blocked'        => __( 'Log blocked requests', 'pixelated-origin-lock' ),
+			'activity_days'      => __( 'Keep Cloudflare® requests for', 'pixelated-origin-lock' ),
+			'log_logins'         => __( 'Record logins', 'pixelated-origin-lock' ),
+			'login_days'         => __( 'Keep login records for', 'pixelated-origin-lock' ),
 			'on_deactivate'      => __( 'When the plugin is deactivated', 'pixelated-origin-lock' ),
 		);
 	}
@@ -485,7 +496,7 @@ final class Transfer {
 		if ( isset( $words[ $key ][ $value ] ) ) {
 			return $words[ $key ][ $value ];
 		}
-		if ( 'log_retention_days' === $key ) {
+		if ( in_array( $key, array( 'log_retention_days', 'activity_days', 'login_days' ), true ) ) {
 			/* translators: %d: number of days */
 			return sprintf( _n( '%d day', '%d days', (int) $value, 'pixelated-origin-lock' ), (int) $value );
 		}

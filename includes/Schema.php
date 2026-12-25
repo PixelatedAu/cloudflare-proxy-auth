@@ -12,11 +12,11 @@ namespace Pixelated\OriginLock;
 use Pixelated\OriginLock\Support\Store;
 
 /**
- * Creates and upgrades the plugin's database table.
+ * Creates and upgrades the plugin's database tables.
  */
 final class Schema {
 
-	public const VERSION = 2;
+	public const VERSION = 3;
 
 	/**
 	 * Create or upgrade the table if the stored version is behind.
@@ -33,7 +33,7 @@ final class Schema {
 	}
 
 	/**
-	 * Create the log and counts tables with dbDelta.
+	 * Create the tables with dbDelta.
 	 *
 	 * Log entries carry a fold key (unique while set, NULL for everything
 	 * but blocked requests) and a repeat count; the counts table holds blocked
@@ -75,6 +75,31 @@ final class Schema {
 			) {$charset};"
 		);
 
+		// Cloudflare events kept for "Latest" (EventHistory).
+		$events = Cloudflare\EventHistory::table();
+		dbDelta(
+			"CREATE TABLE {$events} (
+				event_key char(32) NOT NULL,
+				time int(10) unsigned NOT NULL,
+				data text NOT NULL,
+				PRIMARY KEY  (event_key),
+				KEY time (time)
+			) {$charset};"
+		);
+		// Logins by minute, account, result and country (LoginRecord).
+		$logins = LoginRecord::table();
+		dbDelta(
+			"CREATE TABLE {$logins} (
+				minute int(10) unsigned NOT NULL,
+				user_id bigint(20) unsigned NOT NULL,
+				success tinyint(1) unsigned NOT NULL,
+				country char(2) NOT NULL DEFAULT '',
+				times int(10) unsigned NOT NULL DEFAULT 1,
+				PRIMARY KEY  (minute, user_id, success, country),
+				KEY user_id (user_id)
+			) {$charset};"
+		);
+
 		Store::set( 'pxol_db_version', self::VERSION, true );
 	}
 
@@ -95,9 +120,8 @@ final class Schema {
 	 */
 	public static function drop(): void {
 		global $wpdb;
-		$table = Logger::table();
-		$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall of the plugin's own table.
-		$counts = Logger::counts_table();
-		$wpdb->query( "DROP TABLE IF EXISTS {$counts}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall of the plugin's own table.
+		foreach ( array( Logger::table(), Logger::counts_table(), Cloudflare\EventHistory::table(), LoginRecord::table() ) as $table ) {
+			$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall of the plugin's own tables.
+		}
 	}
 }

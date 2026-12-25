@@ -114,7 +114,7 @@ final class LatestTable {
 		}
 		foreach ( $options as $name => $list ) {
 			unset( $options[ $name ][''] );
-			// A link can name something that has since dropped out of the last 7 days.
+			// A link can name something that has since dropped out of the list.
 			$chosen = $filter->fields[ $name ] ?? '';
 			if ( '' !== $chosen ) {
 				$options[ $name ][ $chosen ] = self::option_label( $name, $chosen );
@@ -128,7 +128,7 @@ final class LatestTable {
 		echo '<div class="pxol-latest-top"><div class="pxol-scroll-head"><h2 id="pxol-latest" tabindex="-1">' . esc_html__( 'Latest', 'pixelated-origin-lock' ) . '</h2>';
 		CsvExport::form( 'latest' );
 		echo '</div>';
-		echo '<p class="description">' . esc_html__( 'Every request Cloudflare® stopped and listed in the last 7 days. Choose a Ray ID™ to see why, then use the arrows to step through the others. Repeats of a request within a few minutes share a row; the CSV has a line for each.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p class="description">' . esc_html( self::about() ) . '</p>';
 		// The filters in use belong to the CSV form, so a download has the same ones.
 		foreach ( self::names() as $name => $label ) {
 			echo '<input type="hidden" form="pxol-csv-latest" autocomplete="off" name="' . esc_attr( EventFilter::PARAM . '[' . $name . ']' ) . '" data-pxol-filter="' . esc_attr( $name ) . '" data-pxol-name="' . esc_attr( $label ) . '" value="' . esc_attr( $filter->fields[ $name ] ?? '' ) . '">';
@@ -222,6 +222,18 @@ final class LatestTable {
 		echo '<nav class="pxol-pager" aria-label="' . esc_attr__( 'Pages of the latest list', 'pixelated-origin-lock' ) . '"' . ( $total < 2 ? ' hidden' : '' ) . '>';
 		echo self::pager_links( $page, $total, $filter ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pager_links().
 		echo '</nav></div></div>';
+	}
+
+	/**
+	 * What the table shows.
+	 */
+	private static function about(): string {
+		$days = (int) \Pixelated\OriginLock\Settings::get( 'activity_days' );
+		/* translators: %d: number of days */
+		return sprintf( _n( 'Requests Cloudflare® stopped and listed, kept for %d day.', 'Requests Cloudflare® stopped and listed, kept for %d days.', $days, 'pixelated-origin-lock' ), $days )
+			/* translators: %s: number of requests */
+			. ' ' . sprintf( __( 'After an attack the list can go back less far: it holds the newest %s.', 'pixelated-origin-lock' ), number_format_i18n( \Pixelated\OriginLock\Cloudflare\EventHistory::LIMIT ) )
+			. ' ' . __( 'Choose a Ray ID™ to see why, then use the arrows to step through the others. Repeats of a request within a few minutes share a row; the CSV has a line for each.', 'pixelated-origin-lock' );
 	}
 
 	/**

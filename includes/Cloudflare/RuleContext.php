@@ -43,7 +43,7 @@ final class RuleContext {
 		}
 
 		$own  = array(
-			'firewallcustom' => __( 'Your own rule: someone with access to your Cloudflare® account wrote it. Its name is all Cloudflare® can say about it.', 'pixelated-origin-lock' ),
+			'firewallcustom' => __( 'Your own rule: someone with access to your Cloudflare® account wrote it.', 'pixelated-origin-lock' ),
 			'ratelimit'      => __( 'Your own rate limiting rule: a visitor sent more requests than it allows.', 'pixelated-origin-lock' ),
 			'ip'             => __( 'Your own IP Access rule matched the visitor.', 'pixelated-origin-lock' ),
 			'uablock'        => __( 'Your own rule against a browser or tool, by the name it gives itself.', 'pixelated-origin-lock' ),

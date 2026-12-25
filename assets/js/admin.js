@@ -166,17 +166,17 @@
 		}
 	} );
 
-	// Security checks: hide or show a check without reloading the page (the form still works without JavaScript).
+	// Security checks and notable events: hide or show one without reloading the page (the form still works without JavaScript).
 	document.addEventListener( 'submit', function ( event ) {
 		var form = event.target;
-		var card = form.closest( '.pxol-security-checks' );
-		if ( ! card || ! form.elements.action || 'pxol_check_visibility' !== form.elements.action.value || ! window.fetch || ! strings.ajaxUrl ) {
+		var card = form.closest( '.pxol-security-checks, .pxol-notable' );
+		if ( ! card || ! form.elements.action || ! /^pxol_(check|event)_visibility$/.test( form.elements.action.value ) || ! window.fetch || ! strings.ajaxUrl ) {
 			return;
 		}
 		event.preventDefault();
-		var folded = card.querySelector( '.pxol-checks-body details' );
+		var folded = card.querySelector( '[data-pxol-hidden]' );
 		var open = folded ? folded.open : false;
-		card.querySelectorAll( '.pxol-checks input[type="submit"]' ).forEach( function ( button ) {
+		card.querySelectorAll( 'form input[type="submit"]' ).forEach( function ( button ) {
 			button.disabled = true;
 		} );
 		window.fetch( strings.ajaxUrl, { method: 'POST', body: new FormData( form ), credentials: 'same-origin' } )
@@ -189,20 +189,53 @@
 				}
 				var holder = document.createElement( 'div' );
 				holder.innerHTML = json.data.html;
-				var fresh = holder.querySelector( '.pxol-security-checks' );
+				var fresh = holder.firstElementChild;
 				if ( ! fresh ) {
 					throw new Error( 'pxol' );
 				}
-				var details = fresh.querySelector( '.pxol-checks-body details' );
+				var details = fresh.querySelector( '[data-pxol-hidden]' );
 				if ( details && open ) {
 					details.open = true;
 				}
 				card.replaceWith( fresh );
+				var heading = fresh.querySelector( 'h2' );
+				if ( heading ) {
+					heading.tabIndex = -1;
+					heading.focus( { preventScroll: true } );
+				}
 			} )
 			.catch( function () {
 				HTMLFormElement.prototype.submit.call( form ); // Fall back to the normal form (its button is named "submit").
 			} );
 	} );
+
+	// Notable events: read the rule from Cloudflare when an event is opened ("toggle" does not bubble, so capture it).
+	document.addEventListener( 'toggle', function ( event ) {
+		var row = event.target;
+		var box = row.open && row.matches && row.matches( '.pxol-event' ) ? row.querySelector( '.pxol-live-rule' ) : null;
+		var link = box ? box.querySelector( ':scope > a' ) : null;
+		if ( ! link || ! window.fetch || ! strings.ajaxUrl ) {
+			return;
+		}
+		var data = new FormData();
+		data.set( 'action', 'pxol_event_rule' );
+		data.set( '_pxol_nonce', row.closest( '.pxol-notable' ).getAttribute( 'data-pxol-nonce' ) );
+		data.set( 'pxol_event', row.getAttribute( 'data-pxol-event' ) );
+		box.innerHTML = '<p class="pxol-ray-loading"><span class="spinner is-active"></span> ' + ( strings.rayLoading || '' ) + '</p>';
+		window.fetch( strings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' } )
+			.then( function ( response ) {
+				return response.json();
+			} )
+			.then( function ( json ) {
+				if ( ! json || ! json.success ) {
+					throw new Error( 'pxol' );
+				}
+				box.innerHTML = json.data.html;
+			} )
+			.catch( function () {
+				box.replaceChildren( link ); // The link reloads the page with the rule.
+			} );
+	}, true );
 
 	// Ray ID lookups in a pop-up on the Activity tab, with the arrows (or
 	// arrow keys) stepping through the "Latest" list. Without JavaScript the

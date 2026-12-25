@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.9.5
+Stable tag: 0.9.6
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,7 +34,9 @@ This plugin connects to Cloudflare, Inc. services:
 
 * **Cloudflare® IP list** (https://api.cloudflare.com/client/v4/ips, https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6): downloaded weekly to keep the list of Cloudflare® addresses current. No site data is sent.
 * **Cloudflare® trace** (https://www.cloudflare.com/cdn-cgi/trace): requested during setup checks to find your server's public outgoing IP address. No site data is sent.
-* **Cloudflare® API** (https://api.cloudflare.com): only if you turn on automatic key management. Your API token, zone ID, site hostnames and the key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics & Logs > Analytics > Read permission, the plugin also reads your domain's request counts and Security Events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Activity and Trends tabs, at most every 15 minutes and when you look up a Ray ID™. It reads only the time, path, method, country, action, Cloudflare® feature, rule, response status, the name of the visitor's network and their browser's user agent, never visitors' IP addresses or query strings, and keeps the latest copy in your site's database. With the optional App Security > Zone WAF > Read and App Security > Zone Security Center Insights > Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom rules mention WordPress's login paths (the rules themselves are not stored).
+* **Cloudflare® API** (https://api.cloudflare.com): only if you turn on automatic key management. Your API token, zone ID, site hostnames and the key are sent to create and update one Request Header Transform Rule in your account. If the token has the optional Analytics & Logs > Analytics > Read permission, the plugin also reads your domain's request counts and Security Events from the Cloudflare® GraphQL Analytics API (https://api.cloudflare.com/client/v4/graphql) for the Activity and Trends tabs, at most every 15 minutes and when you look up a Ray ID™. It reads only the time, path, method, country, action, Cloudflare® feature, rule, response status, the name of the visitor's network and their browser's user agent, never visitors' IP addresses or query strings, and keeps what it read in your site's database for 30 days (7 to 90, under Settings > Logging). With the optional App Security > Zone WAF > Read and App Security > Zone Security Center Insights > Read permissions it also reads, once a day and when you choose "Check now", your domain's security settings, the Cloudflare® Security Insights findings and whether your custom rules mention WordPress's login paths. When someone who manages the plugin opens a notable event on the Activity tab, the custom or rate limiting rule behind it is read and shown. Rules are never stored.
+
+The plugin also keeps its own login record, in your site's database only: the time, account, country (as Cloudflare® reports it) and result of each login to an account on your site, for 30 days (1 to 365). It never records IP addresses, or names that were tried and are not an account. Turn it off under Settings > Logging, which also deletes it.
 
 Cloudflare® terms: https://www.cloudflare.com/website-terms/ — Privacy policy: https://www.cloudflare.com/privacypolicy/
 
@@ -52,7 +54,7 @@ To find out what keeps changing the file, turn on ".htaccess debug mode" (Settin
 
 = How do I remove everything? =
 
-Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database table, settings, keys, stored token, scheduled tasks and the header rule it created in Cloudflare®. If something is left that only you can remove (a header rule you created in Cloudflare® by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
+Deactivate the plugin, then delete it from the Plugins screen. Deleting removes the .htaccess rules, its database tables, settings, keys, stored token, scheduled tasks and the header rule it created in Cloudflare®. If something is left that only you can remove (a header rule you created in Cloudflare® by hand, the API token used for automatic keys, lines in wp-config.php), deletion stops and lists the steps, with a button to finish once they are done.
 
 = I need to troubleshoot. Do I have to deactivate the plugin? =
 
@@ -71,6 +73,13 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and when the blocking location is .htaccess, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.9.6 =
+* **New:** Notable events, on Origin Lock > Activity: stopped requests that may have been a real person, or a service your site uses, instead of an attack. Open one to see why it was stopped, who it may have been and the signs behind that guess, what to check, and what to change if it was a mistake. Hide the ones that do not matter.
+* **New:** when one of your own custom or rate limiting rules stopped a request, opening the event shows that rule as it is in Cloudflare® now, with the common ones put into plain words. The rule is read each time and never stored. It needs the optional App Security > Zone WAF > Read permission.
+* **New:** a login record: the time, account, country and result of logins to accounts on your site. It never holds IP addresses, or names that are not an account. It helps tell your own people from attackers. Turn it off, or change how long it is kept, under Settings > Logging.
+* **New:** "Latest" keeps the requests Cloudflare® lists for 30 days instead of 7. The list builds up from the day you update. Change the number of days under Settings > Logging; at most the newest 1,500 are kept.
+* **Changed:** links from Trends to "Latest" show the last 7 days, like the lists they come from.
 
 = 0.9.5 =
 * **Changed:** the dashboard has tabs: Overview, Activity, Trends, Checks and Help. The Cloudflare® activity page is now part of it: single requests are on Origin Lock > Activity, charts and top lists on Origin Lock > Trends. Old links still work.
