@@ -12,6 +12,7 @@ namespace Pixelated\OriginLock\Tests;
 use Pixelated\OriginLock\Admin\ActivityCharts;
 use Pixelated\OriginLock\Admin\CsvExport;
 use Pixelated\OriginLock\Admin\LatestTable;
+use Pixelated\OriginLock\Admin\View;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\EventFilter;
 use Pixelated\OriginLock\Logger;
@@ -60,8 +61,10 @@ class EventFilterTest extends TestCase {
 			array( 'path' => self::ATTACK ),
 			array( 'kind' => 'attacks' ),
 			array( 'request' => 'get /INDEX' ),
-			array( 'since' => '3600' ),
-			array( 'since' => '5', 'other' => 'x', 'country' => array( 'US' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
+			array( 'when' => '3600' ),
+			array( 'when' => EventFilter::hour( time() ) ),
+			array( 'when' => substr( EventFilter::hour( time() ), 0, 10 ) ),
+			array( 'when' => '5', 'other' => 'x', 'country' => array( 'US' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
 		) as $fields ) {
 			$this->assertTrue( ( new EventFilter( $fields ) )->matches( $event ), (string) wp_json_encode( $fields ) );
 		}
@@ -73,10 +76,11 @@ class EventFilterTest extends TestCase {
 			'path'    => '/index.php/',
 			'kind'    => 'probes',
 			'request' => 'wp-login',
+			'when'    => '2020-01-01 10',
 		) as $name => $value ) {
 			$this->assertFalse( ( new EventFilter( array( $name => $value ) ) )->matches( $event ), $name );
 		}
-		$this->assertFalse( ( new EventFilter( array( 'since' => '3600' ) ) )->matches( self::event( array( 'time' => time() - 4000 ) ) ) );
+		$this->assertFalse( ( new EventFilter( array( 'when' => '3600' ) ) )->matches( self::event( array( 'time' => time() - 4000 ) ) ) );
 		$this->assertSame( array(), ( new EventFilter( 'nonsense' ) )->fields );
 	}
 
@@ -108,13 +112,16 @@ class EventFilterTest extends TestCase {
 			);
 		}
 		ob_start();
-		LatestTable::render( Activity::repeats( $rows ), 2, new EventFilter( array( 'country' => 'AU' ) ), static fn() => 'now' );
+		LatestTable::render( Activity::repeats( $rows ), 2, new EventFilter( array( 'country' => 'AU' ) ) );
 		$html = (string) ob_get_clean();
-		$this->assertSame( 60, substr_count( $html, '<tr data-time' ) );
-		$this->assertSame( 5, preg_match_all( '/<tr data-time[^>]*(class="alternate"|"US")?>/', (string) preg_replace( '/<tr data-time[^>]* hidden>/', '', $html ) ) );
+		$this->assertSame( 60, substr_count( $html, '<tr role="row" data-time' ) );
+		$this->assertSame( 5, preg_match_all( '/<tr role="row" data-time[^>]*(class="alternate"|"US")?>/', (string) preg_replace( '/<tr role="row" data-time[^>]* hidden>/', '', $html ) ) );
 		$this->assertStringContainsString( '26–30 of 30', $html );
 		$this->assertStringContainsString( 'pxol_filter%5Bcountry%5D=AU', $html );
-		$this->assertMatchesRegularExpression( '/<option value="AU" *selected/', $html );
+		$this->assertStringContainsString( 'data-pxol-remove="country"', $html, 'A chip that removes the filter' );
+		$this->assertMatchesRegularExpression( '/data-pxol-clear href="[^"?]*\?page=[a-z-]+(&#038;|&amp;)tab=activity#pxol-latest"/', $html, 'Clear all works without JavaScript' );
+		$this->assertMatchesRegularExpression( '/name="pxol_filter\[country\]"[^>]*value="AU"/', $html, 'The CSV follows the filter' );
+		$this->assertMatchesRegularExpression( '/<option value="country:AU" *selected/', $html );
 	}
 
 	/**
@@ -203,5 +210,78 @@ class EventFilterTest extends TestCase {
 		$this->assertFalse( CsvExport::allowed( 'logs' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertFalse( CsvExport::allowed( 'latest' ) );
+	}
+
+	/**
+	 * Hours follow the site's time zone, also one half an hour off UTC.
+	 */
+	public function test_when_in_the_sites_time_zone(): void {
+		update_option( 'timezone_string', 'Australia/Darwin' ); // UTC+9:30.
+		$time = (int) strtotime( '2026-12-24T04:45:00Z' );
+		$this->assertSame( '2026-12-24 13', EventFilter::hour( $time ), 'The hour from 13:30' );
+		$this->assertStringEndsWith( ', 13:30–14:30', EventFilter::when_label( '2026-12-24 13' ) );
+		$event = self::event( array( 'time' => $time ) );
+		$this->assertTrue( ( new EventFilter( array( 'when' => '2026-12-24' ) ) )->matches( $event ) );
+		$this->assertFalse( ( new EventFilter( array( 'when' => '2026-12-24 14' ) ) )->matches( $event ) );
+	}
+
+	/**
+	 * The heat map counts what was stopped and what bypassed Cloudflare®, by
+	 * the site's days and hours, and tells unknown from none.
+	 */
+	public function test_heat_map(): void {
+		update_option( 'timezone_string', 'Australia/Darwin' );
+		$now  = (int) strtotime( '2026-12-24T04:45:00Z' );
+		$hour = $now - $now % HOUR_IN_SECONDS;
+		$heat = ActivityCharts::heat(
+			array(
+				'hours'           => array( $hour => 5, $hour - DAY_IN_SECONDS => 40 ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
+				'since'           => $hour - 2 * DAY_IN_SECONDS,
+				'challenge_hours' => array( $hour => 2 ),
+				'challenge_since' => $hour - 2 * DAY_IN_SECONDS,
+			),
+			$now
+		);
+		$this->assertSame( array( '2026-12-18', '2026-12-24' ), array( array_key_first( $heat ), array_key_last( $heat ) ) );
+		$this->assertCount( 24, $heat['2026-12-24'] );
+		$this->assertSame( 7, $heat['2026-12-24']['13']['stopped'] );
+		$this->assertSame( 40, $heat['2026-12-23']['13']['stopped'] );
+		$this->assertSame( 0, $heat['2026-12-23']['12']['stopped'] );
+		$this->assertNull( $heat['2026-12-24']['14']['stopped'], 'Still to come' );
+		$this->assertNull( $heat['2026-12-19']['13']['stopped'], 'Before counting began' );
+		$this->assertSame( array( 0, 1, 2, 4 ), array( ActivityCharts::heat_level( 0, 40 ), ActivityCharts::heat_level( 1, 40 ), ActivityCharts::heat_level( 7, 40 ), ActivityCharts::heat_level( 40, 40 ) ) );
+
+		ob_start();
+		ActivityCharts::render_heat( $heat );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'pxol_filter%5Bwhen%5D=2026-12-24%2013', $html );
+		$this->assertStringContainsString( '7 requests stopped', $html );
+	}
+
+	/**
+	 * What Cloudflare® recorded is shown in its own words, escaped.
+	 */
+	public function test_original_values(): void {
+		$event = Activity::event(
+			array(
+				'action'               => 'managed_challenge',
+				'source'               => 'firewallCustom',
+				'description'          => 'Challenge logins',
+				'ruleId'               => 'abc123',
+				'edgeResponseStatus'   => 403,
+				'clientASNDescription' => 'EXAMPLE-NET',
+				'userAgent'            => 'Mozilla <script>' . str_repeat( 'x', 300 ),
+				'clientIP'             => '192.0.2.7',
+			)
+		);
+		$this->assertStringNotContainsString( '192.0.2.7', (string) wp_json_encode( $event ) );
+		$this->assertSame( 200, strlen( $event['agent'] ) );
+		ob_start();
+		View::original_values( $event );
+		$html = (string) ob_get_clean();
+		foreach ( array( 'managed_challenge', 'firewallCustom', 'abc123', 'EXAMPLE-NET', '403', 'Mozilla &lt;script&gt;' ) as $value ) {
+			$this->assertStringContainsString( '<code>' . $value, $html );
+		}
+		$this->assertCount( 3, Activity::original( self::event() ), 'Events stored before 0.9.5' );
 	}
 }

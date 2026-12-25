@@ -51,10 +51,23 @@ final class Activity {
 		challenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "challenge" }, limit: 200) { count dimensions { datetimeHour } }
 		jschallenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "jschallenge" }, limit: 200) { count dimensions { datetimeHour } }
 		events: firewallEventsAdaptive(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 500, orderBy: [datetime_DESC]) {
-			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval
+			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval /*more*/
 		}
 	} }
 }';
+
+	/**
+	 * More of what Cloudflare recorded about an event, shown as it was sent:
+	 * GraphQL field => stored name. Never clientIP or clientRequestQuery
+	 * (addresses can hold personal details). Asked for together with the
+	 * rest; an account that may not read one of them gets the event without.
+	 */
+	public const MORE_FIELDS = array(
+		'ruleId'               => 'rule_id',
+		'edgeResponseStatus'   => 'status',
+		'clientASNDescription' => 'network',
+		'userAgent'            => 'agent',
+	);
 
 	/**
 	 * Blocks of the same request this close together (seconds) show as one
@@ -68,7 +81,7 @@ final class Activity {
 	private const RAY_QUERY = 'query($zone: String!, $from: Time!, $to: Time!, $ray: String!) {
 	viewer { zones(filter: { zoneTag: $zone }) {
 		event: firewallEventsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 5, orderBy: [datetime_ASC]) {
-			datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName
+			datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName /*more*/
 		}
 		request: httpRequestsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 1) {
 			datetime securityAction securitySource edgeResponseStatus clientRequestHTTPMethodName clientRequestPath clientCountryName
@@ -160,10 +173,14 @@ final class Activity {
 			// Challenged requests per hour, kept like the blocked ones; counted since an update, so with their own start.
 			'challenge_hours' => $previous['challenge_hours'] ?? array(),
 			'challenge_since' => (int) ( $previous['challenge_since'] ?? 0 ),
+			// Until when to leave MORE_FIELDS out, after Cloudflare refused them.
+			'basic_until'     => (int) ( $previous['basic_until'] ?? 0 ),
 		);
 
 		try {
-			$data     = ApiClient::from_storage()->graphql(
+			$basic = $snapshot['basic_until'] > $now;
+			$data  = self::ask(
+				ApiClient::from_storage(),
 				self::QUERY,
 				array(
 					'zone' => $zone_id,
@@ -171,8 +188,12 @@ final class Activity {
 					'week' => self::iso( $now - WEEK_IN_SECONDS ),
 					'now'  => self::iso( $now ),
 				),
-				'read Cloudflare® activity'
+				'read Cloudflare® activity',
+				$basic
 			);
+			if ( $basic && $snapshot['basic_until'] <= $now ) {
+				$snapshot['basic_until'] = $now + WEEK_IN_SECONDS;
+			}
 			$zone     = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$snapshot = array_merge(
 				$snapshot,
@@ -195,6 +216,34 @@ final class Activity {
 
 		Store::set( self::OPTION, $snapshot );
 		return $snapshot;
+	}
+
+	/**
+	 * Run a query with MORE_FIELDS. When Cloudflare refuses it, run it once
+	 * more without them, so an account that may not read one of them loses
+	 * only that detail.
+	 *
+	 * @param ApiClient             $api       Client.
+	 * @param string                $query     Query with the marker for the fields.
+	 * @param array<string, string> $variables Variables.
+	 * @param string                $action    What is being done, for messages.
+	 * @param bool                  $basic     Whether to leave the fields out; set when they were refused.
+	 * @return array<string, mixed>
+	 * @throws OriginLockException When the query fails without them too.
+	 */
+	private static function ask( ApiClient $api, string $query, array $variables, string $action, bool &$basic ): array {
+		if ( ! $basic ) {
+			try {
+				return $api->graphql( str_replace( '/*more*/', implode( ' ', array_keys( self::MORE_FIELDS ) ), $query ), $variables, $action );
+			} catch ( OriginLockException $e ) {
+				if ( ! in_array( $e->error_code(), array( 'cf_api_error', 'cf_analytics_permission' ), true ) ) {
+					throw $e;
+				}
+			}
+		}
+		$data  = $api->graphql( str_replace( ' /*more*/', '', $query ), $variables, $action );
+		$basic = true; // Only the fields were the trouble.
+		return $data;
 	}
 
 	/**
@@ -345,10 +394,10 @@ final class Activity {
 	}
 
 	/**
-	 * One stored event, without anything that identifies the visitor.
+	 * One stored event: never the visitor's IP address or the query string.
 	 *
 	 * @param mixed $row firewallEventsAdaptive row.
-	 * @return array{ray: string, time: int, action: string, source: string, rule: string, method: string, path: string, country: string, weight: int}
+	 * @return array{ray: string, time: int, action: string, source: string, rule: string, method: string, path: string, country: string, weight: int, rule_id: string, status: string, network: string, agent: string}
 	 */
 	public static function event( $row ): array {
 		$row = is_array( $row ) ? $row : array();
@@ -362,6 +411,54 @@ final class Activity {
 			'path'    => substr( (string) ( $row['clientRequestPath'] ?? '' ), 0, 300 ),
 			'country' => substr( (string) ( $row['clientCountryName'] ?? '' ), 0, 60 ),
 			'weight'  => max( 1, (int) ( $row['sampleInterval'] ?? 1 ) ),
+			'rule_id' => substr( (string) ( $row['ruleId'] ?? '' ), 0, 64 ),
+			'status'  => substr( (string) ( $row['edgeResponseStatus'] ?? '' ), 0, 3 ),
+			'network' => mb_substr( (string) ( $row['clientASNDescription'] ?? '' ), 0, 100 ),
+			'agent'   => mb_substr( (string) ( $row['userAgent'] ?? '' ), 0, 200 ),
+		);
+	}
+
+	/**
+	 * What Cloudflare recorded about an event, in its own words and field
+	 * names, for people who want to look the values up.
+	 *
+	 * @param array<string, mixed> $event Stored event.
+	 * @return array<string, string> Field => value, without empty ones.
+	 */
+	public static function original( array $event ): array {
+		$fields = array(
+			'action'      => (string) ( $event['action'] ?? '' ),
+			'source'      => (string) ( $event['source'] ?? '' ),
+			'description' => (string) ( $event['rule'] ?? '' ),
+		);
+		foreach ( self::MORE_FIELDS as $field => $name ) {
+			$fields[ $field ] = (string) ( $event[ $name ] ?? '' ); // Events stored before 0.9.5 have none.
+		}
+		return array_filter( $fields, static fn( $value ) => '' !== $value && '0' !== $value );
+	}
+
+	/**
+	 * Blocked and challenged requests in the 7 days before the last 7, from
+	 * the hourly counts. Null while the history does not reach that far.
+	 *
+	 * @param array<string, mixed> $snapshot Snapshot.
+	 * @param int|null             $now      Current time (tests).
+	 * @return array{blocked: int|null, challenged: int|null}
+	 */
+	public static function week_before( array $snapshot, ?int $now = null ): array {
+		$now  = $now ?? time();
+		$to   = $now - WEEK_IN_SECONDS;
+		$from = $to - WEEK_IN_SECONDS;
+		$sum  = static function ( string $hours, string $since ) use ( $snapshot, $from, $to ): ?int {
+			$start = (int) ( $snapshot[ $since ] ?? 0 );
+			if ( ! $start || $start > $from + HOUR_IN_SECONDS ) {
+				return null;
+			}
+			return (int) array_sum( array_filter( (array) ( $snapshot[ $hours ] ?? array() ), static fn( $hour ) => $hour >= $from && $hour < $to, ARRAY_FILTER_USE_KEY ) );
+		};
+		return array(
+			'blocked'    => $sum( 'hours', 'since' ),
+			'challenged' => $sum( 'challenge_hours', 'challenge_since' ),
 		);
 	}
 
@@ -516,7 +613,7 @@ final class Activity {
 	 *
 	 * Short windows first: Cloudflare samples more coarsely over longer
 	 * periods, so one 30-day search can miss a request a 7-day one finds.
-	 * At most 3 GraphQL requests.
+	 * At most 3 GraphQL requests, or 4 when MORE_FIELDS are refused.
 	 *
 	 * @param string $input What was pasted.
 	 * @return array{ray: string, found: bool, event: array<string, mixed>|null, request: array<string, mixed>|null}
@@ -530,13 +627,15 @@ final class Activity {
 		if ( ! self::available() ) {
 			throw new OriginLockException( 'cf_token_missing' );
 		}
-		$api  = ApiClient::from_storage();
-		$zone = (string) Settings::get( 'cf_zone_id' );
-		$now  = time();
+		$api   = ApiClient::from_storage();
+		$zone  = (string) Settings::get( 'cf_zone_id' );
+		$now   = time();
+		$basic = (int) ( self::last()['basic_until'] ?? 0 ) > $now;
 		foreach ( array( array( 0, 7 ), array( 7, 21 ), array( 21, 30 ) ) as $window ) {
 			// Stay a few minutes inside Cloudflare's 30-day limit.
 			$from    = $now - $window[1] * DAY_IN_SECONDS + ( 30 === $window[1] ? 5 * MINUTE_IN_SECONDS : 0 );
-			$data    = $api->graphql(
+			$data    = self::ask(
+				$api,
 				self::RAY_QUERY,
 				array(
 					'zone' => $zone,
@@ -544,7 +643,8 @@ final class Activity {
 					'to'   => self::iso( $now - $window[0] * DAY_IN_SECONDS ),
 					'ray'  => $ray,
 				),
-				'look up a Ray ID™'
+				'look up a Ray ID™',
+				$basic
 			);
 			$found   = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$event   = $found['event'][0] ?? null;

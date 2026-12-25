@@ -84,7 +84,7 @@ final class View {
 			'warning'  => 'warning',
 			'info'     => 'info',
 		);
-		echo '<div class="notice notice-' . esc_attr( $class[ $entry['severity'] ] ?? 'error' ) . ' pxol-problem">';
+		echo '<div class="notice notice-' . esc_attr( $class[ $entry['severity'] ] ?? 'error' ) . ' inline pxol-problem">';
 		echo '<p><strong>' . esc_html( $entry['title'] ) . '</strong></p>';
 		echo '<p>' . esc_html( $entry['explanation'] ) . '</p>';
 		if ( ! empty( $entry['fix'] ) ) {
@@ -132,9 +132,14 @@ final class View {
 			'Settings > Method'                  => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'method' ) ),
 			'Settings > Hardening'               => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'hardening' ) ),
 			'Settings > Key and Cloudflare®'     => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'key' ) ),
-			'Origin Lock > Cloudflare® activity' => Admin::url( Admin::PAGE_ACTIVITY ),
+			'Origin Lock > Activity'             => Dashboard::url( Dashboard::ACTIVITY ),
+			'Origin Lock > Trends'               => Dashboard::url( Dashboard::TRENDS ),
+			'Origin Lock > Checks'               => Dashboard::url( Dashboard::CHECKS ),
+			'Origin Lock > Help'                 => Dashboard::url( Dashboard::HELP ),
+			// The page's name until 0.9.5, in older changelog items.
+			'Origin Lock > Cloudflare® activity' => Dashboard::url( Dashboard::ACTIVITY ),
 		);
-		$parts  = array();
+		$parts = array();
 		foreach ( $places as $place => $url ) {
 			$key           = "\x00" . count( $parts ) . "\x00";
 			$parts[ $key ] = '<a href="' . esc_url( $url ) . '">' . esc_html( $place ) . '</a>';
@@ -166,12 +171,12 @@ final class View {
 	public static function top_messages(): void {
 		foreach ( Admin::top_messages() as $entry ) {
 			if ( 'setup' === $entry ) {
-				echo '<div class="notice notice-info pxol-cta"><p><strong>' . esc_html__( 'Not set up yet.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The setup wizard checks your server, recommends the best options and turns protection on safely, step by step.', 'pixelated-origin-lock' ) . '</p>';
+				echo '<div class="notice notice-info inline pxol-cta"><p><strong>' . esc_html__( 'Not set up yet.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'The setup wizard checks your server, recommends the best options and turns protection on safely, step by step.', 'pixelated-origin-lock' ) . '</p>';
 				echo '<p><a class="button button-primary" href="' . esc_url( Admin::url( Admin::PAGE_WIZARD ) ) . '">' . esc_html__( 'Start the setup wizard', 'pixelated-origin-lock' ) . '</a></p></div>';
 				continue;
 			}
 			if ( 'emergency' === $entry ) {
-				echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Emergency switch is on.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'PXOL_EMERGENCY_DISABLE is set in wp-config.php, so nothing is blocked and the .htaccess rules have been removed. Remove that line to turn protection back on.', 'pixelated-origin-lock' ) . '</p></div>';
+				echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__( 'Emergency switch is on.', 'pixelated-origin-lock' ) . '</strong> ' . esc_html__( 'PXOL_EMERGENCY_DISABLE is set in wp-config.php, so nothing is blocked and the .htaccess rules have been removed. Remove that line to turn protection back on.', 'pixelated-origin-lock' ) . '</p></div>';
 				continue;
 			}
 			self::problem( $entry );
@@ -209,7 +214,7 @@ final class View {
 	public static function update_notice( array $entry ): void {
 		$context  = Notices::all()[ Changelog::NOTICE ]['context'] ?? array();
 		$releases = Changelog::since( (string) ( $context['from'] ?? '' ) );
-		echo '<div class="notice notice-info pxol-problem pxol-update-notice">';
+		echo '<div class="notice notice-info inline pxol-problem pxol-update-notice">';
 		echo '<p><strong>' . esc_html( $entry['title'] ) . '</strong></p>';
 		if ( $releases ) {
 			echo '<p>' . esc_html( $entry['explanation'] ) . '</p>';
@@ -223,7 +228,7 @@ final class View {
 				self::changelog_items( $items );
 			}
 		}
-		echo '<p><a href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) . '#pxol-changelog' ) . '">' . esc_html__( 'See every release in the changelog', 'pixelated-origin-lock' ) . '</a></p>';
+		echo '<p><a href="' . esc_url( Dashboard::url( Dashboard::HELP ) . '#pxol-changelog' ) . '">' . esc_html__( 'See every release in the changelog', 'pixelated-origin-lock' ) . '</a></p>';
 		self::form_open( 'pxol_dismiss', array(), 'pxol-inline' );
 		echo '<input type="hidden" name="pxol_code" value="' . esc_attr( Changelog::NOTICE ) . '">';
 		submit_button( __( 'Dismiss', 'pixelated-origin-lock' ), 'link', 'submit', false );
@@ -375,7 +380,7 @@ final class View {
 				$links[] = '<a class="pxol-cf-link" href="' . esc_url( $check['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $check['url_label'] ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
 			}
 			if ( 'activity' === $check['page'] ) {
-				$links[] = '<a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Open Cloudflare® activity', 'pixelated-origin-lock' ) . '</a>';
+				$links[] = '<a href="' . esc_url( Dashboard::url( Dashboard::ACTIVITY ) ) . '">' . esc_html__( 'Open Activity', 'pixelated-origin-lock' ) . '</a>';
 			} elseif ( 'permissions' === $check['page'] ) {
 				$links[] = TokenPermissions::link();
 			}
@@ -458,9 +463,7 @@ final class View {
 	}
 
 	/**
-	 * A link that shows matching requests under "Latest" on Cloudflare
-	 * activity. admin.js sets the filters in place; without it, the page
-	 * reloads with them.
+	 * A link to matching requests under "Latest" on the Activity tab.
 	 *
 	 * @param array<string, string> $fields EventFilter fields.
 	 * @param string                $label  Text.
@@ -564,6 +567,9 @@ final class View {
 			echo '</tbody></table>';
 		}
 		echo '<p>' . esc_html( $verdict['advice'] ) . '</p>';
+		if ( $lookup['event'] ) {
+			self::original_values( $lookup['event'] );
+		}
 		if ( ! \Pixelated\OriginLock\Access::current_user_can() ) {
 			// Administrators who do not manage the plugin get no links into Cloudflare.
 			echo '</div>';
@@ -575,6 +581,23 @@ final class View {
 			echo '<p>' . DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Open Security Events in Cloudflare®', 'pixelated-origin-lock' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * What Cloudflare itself recorded about a request, folded away: its own
+	 * field names and values, for people who want to look them up.
+	 *
+	 * @param array<string, mixed> $event   Stored event.
+	 * @param string               $request The request, to tell several of these apart for screen readers.
+	 */
+	public static function original_values( array $event, string $request = '' ): void {
+		echo '<details class="pxol-original"><summary>' . esc_html__( 'Original Cloudflare® values', 'pixelated-origin-lock' );
+		echo '' !== $request ? '<span class="screen-reader-text">: ' . esc_html( $request ) . '</span>' : '';
+		echo '</summary><dl>';
+		foreach ( Activity::original( $event ) as $field => $value ) {
+			echo '<dt>' . esc_html( $field ) . '</dt><dd><code>' . esc_html( $value ) . '</code></dd>';
+		}
+		echo '</dl></details>';
 	}
 
 	/**

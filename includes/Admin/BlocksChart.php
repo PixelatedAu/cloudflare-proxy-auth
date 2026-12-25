@@ -28,15 +28,23 @@ final class BlocksChart {
 	/**
 	 * The series to draw, each a label and a date => count|null list.
 	 *
+	 * @param bool $challenged Whether to include what Cloudflare® challenged.
 	 * @return array<string, array{label: string, days: array<string, int|null>}>
 	 */
-	public static function series(): array {
+	public static function series( bool $challenged = false ): array {
 		$series     = array();
 		$cloudflare = Activity::daily_blocks( self::DAYS );
 		if ( null !== $cloudflare ) {
 			$series['cloudflare'] = array(
 				'label' => __( 'Blocked by Cloudflare®', 'pixelated-origin-lock' ),
 				'days'  => $cloudflare,
+			);
+		}
+		$asked = $challenged ? Activity::daily_challenges( self::DAYS ) : null;
+		if ( null !== $asked ) {
+			$series['challenged'] = array(
+				'label' => __( 'Challenged by Cloudflare®', 'pixelated-origin-lock' ),
+				'days'  => $asked,
 			);
 		}
 		$retention        = max( 1, (int) Settings::get( 'log_retention_days' ) );
@@ -113,6 +121,7 @@ final class BlocksChart {
 		$classes = array(
 			'cloudflare' => 'pxol-s1',
 			'origin'     => 'pxol-s2',
+			'challenged' => 'pxol-s3',
 		);
 		$draw    = array();
 		foreach ( $series as $key => $one ) {
@@ -128,7 +137,7 @@ final class BlocksChart {
 				'columns'       => $columns,
 				'title'         => __( 'Blocked requests, last 14 days', 'pixelated-origin-lock' ),
 				'labelled_by'   => $labelled_by,
-				'table_caption' => __( 'Blocked requests per day', 'pixelated-origin-lock' ),
+				'table_caption' => isset( $series['challenged'] ) ? __( 'Blocked and challenged requests per day', 'pixelated-origin-lock' ) : __( 'Blocked requests per day', 'pixelated-origin-lock' ),
 				'table_head'    => __( 'Date', 'pixelated-origin-lock' ),
 			)
 		);

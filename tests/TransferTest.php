@@ -317,13 +317,4 @@ class TransferTest extends TestCase {
 		$this->assertSame( array( 1, 2, 3, 4, 5, null, 15, 16 ), LatestTable::pages( 4, 16 ) );
 		$this->assertSame( array( 1, 2, null, 7, 8, 9, null, 15, 16 ), LatestTable::pages( 8, 16 ) );
 	}
-
-	/**
-	 * Ray ID™ values are shortened on small screens with CSS only.
-	 */
-	public function test_latest_ray_html() {
-		$html = LatestTable::ray_html( 'a6d137825fbd28a2' );
-		$this->assertStringContainsString( '<span class="pxol-ray-full">a6d137825fbd28a2</span>', $html );
-		$this->assertStringContainsString( '<span class="pxol-ray-short" aria-hidden="true">a6…a2</span>', $html );
-	}
 }

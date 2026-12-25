@@ -120,7 +120,7 @@ final class DashboardWidget {
 		BlocksChart::render();
 		/* translators: %s: who manages the plugin, e.g. "Jane Citizen and Editor (role)" */
 		echo '<p class="description pxol-managed-by">' . esc_html( sprintf( __( 'Origin Lock is managed by %s.', 'pixelated-origin-lock' ), Access::managers_label() ) ) . '</p>';
-		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a></p>';
+		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Dashboard::url( Dashboard::ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a></p>';
 	}
 
 	/**
@@ -193,7 +193,7 @@ final class DashboardWidget {
 		}
 		echo '</tbody></table>';
 		BlocksChart::render();
-		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Admin::url( Admin::PAGE_ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
+		echo '<p class="pxol-widget-links"><a class="button" href="' . esc_url( Admin::url( Admin::PAGE_DASHBOARD ) ) . '">' . esc_html__( 'Open Origin Lock', 'pixelated-origin-lock' ) . '</a> <a href="' . esc_url( Admin::url( Admin::PAGE_LOGS ) ) . '">' . esc_html__( 'View the log', 'pixelated-origin-lock' ) . '</a>' . ( $activity ? ' | <a href="' . esc_url( Dashboard::url( Dashboard::ACTIVITY ) ) . '">' . esc_html__( 'Cloudflare® activity', 'pixelated-origin-lock' ) . '</a>' : '' ) . '</p>';
 	}
 
 	/**

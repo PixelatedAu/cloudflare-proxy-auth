@@ -41,8 +41,7 @@ final class ColumnChart {
 	 * The chart's keys: series (key => label, class, values by column,
 	 * bottom first), columns (key => name for the tip and table, x for the
 	 * axis label, in order), title (caption, unless labelled_by names a
-	 * heading), labelled_by, table_caption, table_head and dense (many thin
-	 * columns without gaps).
+	 * heading), labelled_by, table_caption and table_head.
 	 *
 	 * @param array<string, mixed> $chart The chart.
 	 * @return bool Whether anything was drawn (nothing when no column is known).
@@ -63,11 +62,10 @@ final class ColumnChart {
 		$labelled_by = (string) ( $chart['labelled_by'] ?? '' );
 		$no_data     = __( 'no data yet', 'pixelated-origin-lock' );
 
-		$class = 'pxol-chart' . ( empty( $chart['dense'] ) ? '' : ' is-dense' );
 		if ( '' !== $labelled_by ) {
-			echo '<figure class="' . esc_attr( $class ) . '" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
+			echo '<figure class="pxol-chart" aria-labelledby="' . esc_attr( $labelled_by ) . '">';
 		} else {
-			echo '<figure class="' . esc_attr( $class ) . '">';
+			echo '<figure class="pxol-chart">';
 			echo '<figcaption class="pxol-chart-title">' . esc_html( (string) ( $chart['title'] ?? '' ) ) . '</figcaption>';
 		}
 
@@ -219,12 +217,6 @@ final class ColumnChart {
 			. '.pxol-chart-stack .pxol-chart-seg:last-child{border-radius:4px 4px 0 0}'
 			. '.pxol-chart-col.is-empty .pxol-chart-stack{border-bottom-style:dashed}'
 			. '.pxol-chart-x{height:18px;font-size:11px;color:#646970;text-align:center;line-height:18px;white-space:nowrap;overflow:visible}'
-			. '.pxol-chart.is-dense .pxol-chart-cols{gap:0}'
-			. '.pxol-chart.is-dense .pxol-chart-stack{gap:0}'
-			. '.pxol-chart.is-dense .pxol-chart-seg{margin:0;min-height:1px}'
-			. '@media (min-width:783px){.pxol-chart.is-dense .pxol-chart-seg{margin-right:1px}}'
-			. '.pxol-chart.is-dense .pxol-chart-stack .pxol-chart-seg:last-child{border-radius:1px 1px 0 0}'
-			. '.pxol-chart.is-dense .pxol-chart-x{text-align:left}'
 			. '.pxol-chart-col:hover{background:rgba(0,0,0,.06)}'
 			. '.pxol-chart-col:hover::after{content:attr(data-tip);white-space:pre;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#1d2327;color:#fff;font-size:12px;line-height:1.5;padding:6px 8px;border-radius:4px;z-index:2;pointer-events:none}'
 			. '.pxol-chart-col.is-first:hover::after{left:0;transform:none}'
