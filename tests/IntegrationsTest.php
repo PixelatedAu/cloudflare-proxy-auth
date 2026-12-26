@@ -1,6 +1,6 @@
 <?php
 /**
- * Integrations with other plugins, and the hardening report.
+ * Integrations with other plugins, and their report.
  *
  * @package Pixelated\OriginLock
  * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
@@ -10,7 +10,7 @@
 namespace Pixelated\OriginLock\Tests;
 
 use Pixelated\OriginLock\Abilities;
-use Pixelated\OriginLock\Admin\HardeningView;
+use Pixelated\OriginLock\Admin\OtherPluginsView;
 use Pixelated\OriginLock\Integrations\Finding;
 use Pixelated\OriginLock\Integrations\Fix;
 use Pixelated\OriginLock\Integrations\Integration;
@@ -403,7 +403,7 @@ final class IntegrationsTest extends TestCase {
 		);
 		$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 		ob_start();
-		HardeningView::render();
+		OtherPluginsView::render();
 		$html = (string) ob_get_clean();
 		foreach ( array( '<script', '<b>', '<i>', '<u>', '<s>', 'x"onclick' ) as $raw ) {
 			$this->assertStringNotContainsString( $raw, $html );
@@ -427,7 +427,7 @@ final class IntegrationsTest extends TestCase {
 				)
 			)
 		);
-		$ability = wp_get_ability( Abilities::GET_HARDENING );
+		$ability = wp_get_ability( Abilities::GET_PLUGINS );
 		$this->assertNotNull( $ability );
 		$this->assertTrue( $ability->get_meta()['annotations']['readonly'] );
 		$result = $ability->execute();

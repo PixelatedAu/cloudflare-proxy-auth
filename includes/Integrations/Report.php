@@ -14,7 +14,7 @@ use Pixelated\OriginLock\Support\IpUtils;
 
 /**
  * Puts together what integrations say and what Origin Lock checks itself,
- * for Settings > Hardening and the get-hardening ability. Read-only, and
+ * for Settings > Other plugins and the get-other-plugins ability. Read-only, and
  * worked out from the current request each time, so nothing is stored.
  */
 final class Report {

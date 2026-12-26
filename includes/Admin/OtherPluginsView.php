@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Hardening.
+ * Settings > Other plugins.
  *
  * @package Pixelated\OriginLock
  * @copyright 2026 Pixelated (https://pixelated.com.au, ABN 63 404 386 031)
@@ -16,7 +16,7 @@ use Pixelated\OriginLock\Integrations\Report;
  * Shows the security plugins and outside tools Origin Lock recognises, and
  * whether they work well behind Cloudflare. Read-only.
  */
-final class HardeningView {
+final class OtherPluginsView {
 
 	/**
 	 * The whole tab.

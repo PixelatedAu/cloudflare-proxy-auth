@@ -20,7 +20,7 @@ If someone finds your server's real IP address, they can bypass the Cloudflare®
 * Optional automatic key management through the Cloudflare® API: the key is changed every day by default, or at an interval you choose.
 * Activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
 * Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
-* Hardening checks: whether your other security plugins see visitors' own addresses behind Cloudflare®, and which outside tools connect to the site.
+* Checks with other plugins: whether your other security plugins see visitors' own addresses behind Cloudflare®, and which outside tools connect to the site.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, a detailed log that deletes old entries automatically, and per-user access control.
 * On WordPress 6.9+, AI assistants (through the WordPress Abilities API and MCP) can check the status, read the log, run the checks, pause or resume blocking, change the key, and turn automatic updates or .htaccess debug mode on or off, for people allowed to manage the plugin.
@@ -76,10 +76,10 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 == Changelog ==
 
 = 0.10.0 =
-* **New:** Settings > Hardening checks how Origin Lock works with Wordfence and Kadence Security. The main check is whether each one sees your visitors' own addresses. Behind Cloudflare® they can see a shared Cloudflare® address instead, so blocking one attacker can lock out real visitors. Each problem comes with directions and a link to the right setting. Origin Lock only reads; it changes nothing in other plugins.
+* **New:** Settings > Other plugins checks how Origin Lock works with Wordfence and Kadence Security. The main check is whether each one sees your visitors' own addresses. Behind Cloudflare® they can see a shared Cloudflare® address instead, so blocking one attacker can lock out real visitors. Each problem comes with directions and a link to the right setting. Origin Lock only reads; it changes nothing in other plugins.
 * **New:** the same page lists the outside tools connected to this site (ManageWP, MainWP and Jetpack), what each relies on, and how many people have application passwords. It also warns when requests reach WordPress from the server itself, as with Cloudflare Tunnel™ or a local proxy, because Origin Lock cannot tell visitors apart in that setup.
 * New for developers: other plugins can add their own checks with the pxol_integrations filter.
-* New ability: get-hardening (read-only), the same checks for AI assistants.
+* New ability: get-other-plugins (read-only), the same checks for AI assistants.
 
 = 0.9.6 =
 * **New:** Notable events, on Origin Lock > Activity: stopped requests that may have been a real person, or a service your site uses, instead of an attack. Open one to see why it was stopped, who it may have been and the signs behind that guess, what to check, and what to change if it was a mistake. Hide the ones that do not matter.

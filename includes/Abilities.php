@@ -48,7 +48,7 @@ final class Abilities {
 	public const GET_NOTABLE    = 'pixelated-origin-lock/get-notable-events';
 	public const LOOKUP_RAY     = 'pixelated-origin-lock/lookup-ray-id';
 	public const GET_CHECKS     = 'pixelated-origin-lock/get-security-checks';
-	public const GET_HARDENING  = 'pixelated-origin-lock/get-hardening';
+	public const GET_PLUGINS    = 'pixelated-origin-lock/get-other-plugins';
 	public const EXPORT         = 'pixelated-origin-lock/export-settings';
 
 	/**
@@ -384,12 +384,12 @@ final class Abilities {
 		);
 
 		self::add(
-			self::GET_HARDENING,
+			self::GET_PLUGINS,
 			array(
-				'label'            => __( 'Get Origin Lock hardening report', 'pixelated-origin-lock' ),
+				'label'            => __( 'Check how other plugins work with Origin Lock', 'pixelated-origin-lock' ),
 				'description'      => __( 'How the other security plugins on this site (Wordfence, Kadence Security) and outside tools (ManageWP, MainWP, Jetpack) work with Origin Lock and Cloudflare®: whether each records visitors\' own addresses rather than Cloudflare® ones, whether the login page was moved, conflicts with a fix, and what each tool relies on. Each item has a status: look (needs a look), info, ok or not_checked. The addresses are compared for the request that runs this ability and never returned; verified is false when that request did not verifiably come through Cloudflare®. Read-only.', 'pixelated-origin-lock' ),
-				'execute_callback' => array( self::class, 'hardening' ),
-				'output_schema'    => self::hardening_schema(),
+				'execute_callback' => array( self::class, 'other_plugins' ),
+				'output_schema'    => self::other_plugins_schema(),
 				'annotations'      => array(
 					'readonly'    => true,
 					'destructive' => false,
@@ -728,20 +728,20 @@ final class Abilities {
 	}
 
 	/**
-	 * Hardening report.
+	 * How other plugins work with Origin Lock.
 	 *
 	 * @return array<string, mixed>
 	 */
-	public static function hardening(): array {
+	public static function other_plugins(): array {
 		return Report::build( $_SERVER ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only; addresses are validated and compared, never returned.
 	}
 
 	/**
-	 * Schema of the hardening report.
+	 * Schema of other_plugins().
 	 *
 	 * @return array<string, mixed>
 	 */
-	private static function hardening_schema(): array {
+	private static function other_plugins_schema(): array {
 		$text  = array( 'type' => 'string' );
 		$items = array(
 			'type'  => 'array',

@@ -130,7 +130,7 @@ final class View {
 			'Token permissions (Settings > Key and Cloudflare®)' => TokenPermissions::url(),
 			'Settings > Server addresses'        => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'server' ) ),
 			'Settings > Method'                  => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'method' ) ),
-			'Settings > Hardening'               => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'hardening' ) ),
+			'Settings > Other plugins'           => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'plugins' ) ),
 			'Settings > Key and Cloudflare®'     => Admin::url( Admin::PAGE_SETTINGS, array( 'tab' => 'key' ) ),
 			'Origin Lock > Activity'             => Dashboard::url( Dashboard::ACTIVITY ),
 			'Origin Lock > Trends'               => Dashboard::url( Dashboard::TRENDS ),

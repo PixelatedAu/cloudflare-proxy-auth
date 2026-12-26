@@ -1,6 +1,6 @@
 # Adding an integration
 
-An integration tells Origin Lock how another plugin works, so Settings > Hardening can check that the two get along behind Cloudflare. It can live in the other plugin or in a small plugin of its own.
+An integration tells Origin Lock how another plugin works, so Settings > Other plugins can check that the two get along behind Cloudflare. It can live in the other plugin or in a small plugin of its own.
 
 **Integrations describe; Origin Lock decides.** An integration cannot approve an exception, change Cloudflare or see keys and tokens.
 
