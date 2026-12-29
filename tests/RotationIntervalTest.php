@@ -196,7 +196,6 @@ class RotationIntervalTest extends TestCase {
 	public function test_saving_validates_the_interval() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$save = new \ReflectionMethod( Actions::class, 'save_settings' );
-		$save->setAccessible( true );
 		$try = static function ( string $every, string $unit ) use ( $save ): string {
 			$_POST['pxol_fields'] = 'rotate_daily,rotate_every,rotate_unit';
 			$_POST['pxol']        = array(
