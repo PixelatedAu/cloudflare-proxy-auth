@@ -22,6 +22,7 @@ use Pixelated\OriginLock\Cloudflare\EventHistory;
 use Pixelated\OriginLock\Cloudflare\NotableEvents;
 use Pixelated\OriginLock\Cloudflare\UserAgent;
 use Pixelated\OriginLock\KeyManager;
+use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\LoginRecord;
 use Pixelated\OriginLock\Schema;
 use Pixelated\OriginLock\Settings;
@@ -303,6 +304,20 @@ class VisitorIpsTest extends TestCase {
 			LoginRecord::add( $id, false, 'CN', 1000 * MINUTE_IN_SECONDS + time(), '10.0.0.' . $i );
 		}
 		$this->assertCount( 61, LoginRecord::rows( 0, 500, false ) );
+	}
+
+	/**
+	 * Addresses go even when their logins cannot be kept, and the log says so.
+	 */
+	public function test_forgetting_survives_a_failure(): void {
+		Settings::update( array( 'visitor_ips' => true ) );
+		LoginRecord::add( self::factory()->user->create(), true, 'AU', null, self::IP );
+		$break = static fn( $sql ) => str_contains( $sql, 'INSERT INTO ' . LoginRecord::table() ) ? 'INSERT INTO nowhere VALUES (1)' : $sql;
+		add_filter( 'query', $break );
+		LoginRecord::forget_ips();
+		remove_filter( 'query', $break );
+		$this->assertSame( array(), LoginRecord::rows() );
+		$this->assertStringContainsString( 'could not be kept', (string) wp_json_encode( Logger::query( array() ) ) );
 	}
 
 	/**

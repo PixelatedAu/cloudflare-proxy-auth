@@ -203,8 +203,21 @@ final class LoginRecord {
 		global $wpdb;
 		$table    = self::table();
 		$suppress = $wpdb->suppress_errors( true );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
-		$wpdb->query( "INSERT INTO {$table} (minute, user_id, success, country, ip, times) SELECT * FROM (SELECT minute, user_id, success, country, '' AS ip, SUM(times) AS added FROM {$table} WHERE ip <> '' GROUP BY minute, user_id, success, country) AS sums ON DUPLICATE KEY UPDATE times = {$table}.times + VALUES(times)" );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- Custom table; values prepared below.
+		// Read first: MySQL cannot insert into a temporary table from itself.
+		$sums = (array) $wpdb->get_results( "SELECT minute, user_id, success, country, SUM(times) AS added FROM {$table} WHERE ip <> '' GROUP BY minute, user_id, success, country", ARRAY_A );
+		$ok   = true;
+		foreach ( array_chunk( $sums, 500 ) as $chunk ) {
+			$values = array();
+			foreach ( $chunk as $row ) {
+				$values[] = $wpdb->prepare( "(%d, %d, %d, %s, '', %d)", $row['minute'], $row['user_id'], $row['success'], $row['country'], $row['added'] );
+			}
+			$ok = false !== $wpdb->query( "INSERT INTO {$table} (minute, user_id, success, country, ip, times) VALUES " . implode( ', ', $values ) . ' ON DUPLICATE KEY UPDATE times = times + VALUES(times)' ) && $ok;
+		}
+		if ( ! $ok ) {
+			Logger::log( Logger::WARNING, Logger::CH_SYSTEM, 'Some logins could not be kept when their IP addresses were removed.' );
+		}
+		// The addresses go either way: that is what was asked for.
 		$wpdb->query( "DELETE FROM {$table} WHERE ip <> ''" );
 		// phpcs:enable
 		$wpdb->suppress_errors( $suppress );
