@@ -176,6 +176,17 @@ body.pxol-table-full{overflow:hidden}
 .pxol-latest-section{container:pxol-latest/inline-size;margin:16px 0;border:1px solid #c3c4c7;border-radius:4px;background:#fff}
 .pxol-latest-top{padding:12px 20px}
 .pxol-latest-top .description{margin:0 0 4px}
+.pxol-latest-tools{display:flex;flex-wrap:wrap;gap:8px}
+.pxol-latest-tools form{margin:0}
+.pxol-latest-tools [aria-disabled="true"]{opacity:.6;cursor:default}
+.pxol-latest-tools [aria-disabled="true"] .dashicons{animation:pxol-turn 1s linear infinite}
+@keyframes pxol-turn{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.pxol-latest-tools .dashicons{animation:none!important}}
+.pxol-latest-message{font-weight:600}
+.pxol-latest-ip{display:block;margin-top:2px;text-decoration:none}
+.pxol-latest-ip:hover{text-decoration:underline}
+.pxol-repeats{display:inline-block;padding:4px 0}
+.pxol-latest-summary .pxol-chart{margin-top:0}
 .pxol-latest-bar{padding:10px;border-top:1px solid #c3c4c7}
 .pxol-latest-bar[hidden]{display:none}
 .pxol-chips a{padding:4px 0}
@@ -205,7 +216,7 @@ body.pxol-table-full{overflow:hidden}
 .pxol-latest tbody :is(a,summary){scroll-margin-top:140px}
 .pxol-cell-label{display:none}
 .pxol-latest .pxol-col-when{width:8.5em}
-.pxol-latest .pxol-col-country{width:9em}
+.pxol-latest .pxol-col-visitor{width:12em}
 .pxol-latest .pxol-col-what{width:10em}
 .pxol-latest .pxol-col-ray{width:11.5em}
 .pxol-sort{display:inline-flex;align-items:center;gap:2px;min-height:24px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
@@ -290,7 +301,7 @@ th[aria-sort] .pxol-sort .dashicons{color:#1d2327}
 .pxol-top-lists{align-items:stretch}
 .pxol-top-lists .pxol-scroll-section:not(.is-expanded){display:flex;flex-direction:column}
 .pxol-top-lists .pxol-scroll-section .pxol-scroll{margin-top:auto}
-#pxol-list-rules{grid-column:1/-1}
+#pxol-list-rules,#pxol-list-agents:nth-child(3){grid-column:1/-1}
 .pxol-num{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pxol-features{width:min(720px,calc(100vw - 40px));max-height:calc(100vh - 80px);box-sizing:border-box;padding:12px 20px 20px;border:0;border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,.3)}
 .pxol-features::backdrop{background:rgba(0,0,0,.5)}

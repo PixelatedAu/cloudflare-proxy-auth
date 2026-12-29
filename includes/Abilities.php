@@ -25,6 +25,7 @@ use Pixelated\OriginLock\Cloudflare\RuleContext;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TokenPermissions;
+use Pixelated\OriginLock\Cloudflare\UserAgent;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Integrations\Report;
@@ -236,7 +237,7 @@ final class Abilities {
 			self::GET_ACTIVITY,
 			array(
 				'label'            => __( 'Get Cloudflare® activity', 'pixelated-origin-lock' ),
-				'description'      => __( 'What Cloudflare® blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from the sampled Cloudflare® Security Events, the kinds of blocks, top paths, rules and countries, and the latest blocks with their Ray ID™ values. Reads a copy at most 15 minutes old. Never includes visitors\' IP addresses. Read-only; needs the plugin connected to Cloudflare® with the Analytics & Logs > Analytics > Read token permission.', 'pixelated-origin-lock' ),
+				'description'      => __( 'What Cloudflare® blocked or challenged on this site before it reached the server: exact counts for the last 24 hours and 7 days, and, from the sampled Cloudflare® Security Events, the kinds of blocks, top paths, rules and countries, and the latest blocks with their Ray ID™ values. Reads a copy at most 15 minutes old. Includes visitors\' IP addresses only when the site keeps them (visitor_ips setting) and the user manages Origin Lock. Read-only; needs the plugin connected to Cloudflare® with the Analytics & Logs > Analytics > Read token permission.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'activity' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -260,6 +261,8 @@ final class Abilities {
 						'top_paths'     => $share_list( 'path' ),
 						'top_rules'     => $rule_list,
 						'top_countries' => $share_list( 'country' ),
+						'top_ips'       => $share_list( 'ip' ),
+						'top_browsers'  => $share_list( 'browser' ),
 						'top_features'  => $share_list( 'feature' ),
 						'latest'        => array(
 							'type'  => 'array',
@@ -275,6 +278,8 @@ final class Abilities {
 									'path'    => array( 'type' => 'string' ),
 									'rule'    => array( 'type' => 'string' ),
 									'country' => array( 'type' => 'string' ),
+									'ip'      => array( 'type' => 'string' ),
+									'browser' => array( 'type' => 'string' ),
 									'ray_id'  => array( 'type' => 'string' ),
 								),
 							),
@@ -319,6 +324,11 @@ final class Abilities {
 									'method'   => array( 'type' => 'string' ),
 									'path'     => array( 'type' => 'string' ),
 									'country'  => array( 'type' => 'string' ),
+									'ips'      => array(
+										'type'  => 'array',
+										'items' => array( 'type' => 'string' ),
+									),
+									'browser'  => array( 'type' => 'string' ),
 									'requests' => array( 'type' => 'integer' ),
 									'last'     => array(
 										'type'   => 'string',
@@ -372,6 +382,8 @@ final class Abilities {
 						'path'    => array( 'type' => 'string' ),
 						'part'    => array( 'type' => 'string' ),
 						'country' => array( 'type' => 'string' ),
+						'ip'      => array( 'type' => 'string' ),
+						'browser' => array( 'type' => 'string' ),
 						'rule'    => array( 'type' => 'string' ),
 					),
 				),
@@ -885,6 +897,8 @@ final class Abilities {
 				$summary['rules']
 			),
 			'top_countries' => $list( $summary['countries'], 'country' ),
+			'top_ips'       => Activity::shows_ips() ? $list( $summary['ips'], 'ip' ) : array(),
+			'top_browsers'  => $list( $summary['agents'], 'browser' ),
 			'top_features'  => $list( $summary['sources'], 'feature' ),
 			'latest'        => array_map(
 				static fn( $e ) => array(
@@ -894,6 +908,8 @@ final class Abilities {
 					'path'    => (string) $e['path'],
 					'rule'    => '' !== $e['rule'] ? (string) $e['rule'] : BlockExplainer::source_name( (string) $e['source'] ),
 					'country' => (string) $e['country'],
+					'ip'      => (string) ( Activity::for_reader( $e )['ip'] ?? '' ),
+					'browser' => UserAgent::label( (string) ( $e['agent'] ?? '' ) ),
 					'ray_id'  => (string) $e['ray'],
 				),
 				array_slice( $summary['latest'], 0, 10 )
@@ -930,6 +946,8 @@ final class Abilities {
 				'method'   => (string) $event['method'],
 				'path'     => (string) $event['path'],
 				'country'  => (string) $event['country'],
+				'ips'      => $item['ips'],
+				'browser'  => UserAgent::label( (string) ( $event['agent'] ?? '' ) ),
 				'requests' => $item['count'],
 				'last'     => gmdate( 'c', $item['last'] ),
 				'ray_id'   => (string) $event['ray'],
@@ -960,6 +978,8 @@ final class Abilities {
 					'path'    => $verdict['path'],
 					'part'    => $result['found'] ? BlockExplainer::part_label( BlockExplainer::part( $verdict['path'] ) ) : '',
 					'country' => $verdict['country'],
+					'ip'      => $verdict['ip'],
+					'browser' => UserAgent::label( $verdict['agent'] ),
 					'rule'    => $verdict['rule'],
 				);
 			}

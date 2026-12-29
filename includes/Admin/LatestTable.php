@@ -9,6 +9,7 @@
 
 namespace Pixelated\OriginLock\Admin;
 
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Cloudflare\Activity;
 use Pixelated\OriginLock\Cloudflare\BlockExplainer;
 use Pixelated\OriginLock\Cloudflare\EventFilter;
@@ -79,10 +80,33 @@ final class LatestTable {
 			'path'    => __( 'Path', 'pixelated-origin-lock' ),
 			'kind'    => __( 'Kind', 'pixelated-origin-lock' ),
 			'country' => __( 'Country', 'pixelated-origin-lock' ),
+			'ip'      => __( 'IP address', 'pixelated-origin-lock' ),
+			'agent'   => __( 'Browser', 'pixelated-origin-lock' ),
 			'action'  => __( 'What happened', 'pixelated-origin-lock' ),
 			'feature' => __( 'Feature', 'pixelated-origin-lock' ),
 			'rule'    => __( 'Rule', 'pixelated-origin-lock' ),
+			'repeats' => __( 'Repeats of', 'pixelated-origin-lock' ),
 		);
+	}
+
+	/**
+	 * Print the section for some events: a row for each group of repeats, or,
+	 * when the filter names one group, a row for each request in it.
+	 *
+	 * @param array<int, array<string, mixed>> $stopped Events that stopped a request.
+	 * @param int                              $current Requested page.
+	 * @param EventFilter                      $filter  Filters in use.
+	 */
+	public static function section( array $stopped, int $current, EventFilter $filter ): void {
+		if ( ! isset( $filter->fields['repeats'] ) ) {
+			self::render( Activity::repeats( $stopped ), $current, $filter );
+			return;
+		}
+		$rows = array();
+		foreach ( $filter->narrow( $stopped ) as $event ) {
+			$rows = array_merge( $rows, Activity::repeats( array( $event ) ) );
+		}
+		self::render( $rows, $current, $filter );
 	}
 
 	/**
@@ -90,7 +114,7 @@ final class LatestTable {
 	 * admin.js fills in, the table with a filter under each column header,
 	 * and the page links.
 	 *
-	 * @param array<int, array<string, mixed>> $rows    Activity::summary()['repeats'], newest first.
+	 * @param array<int, array<string, mixed>> $rows    Activity::repeats(), newest first.
 	 * @param int                              $current Requested page.
 	 * @param EventFilter                      $filter  Filters in use.
 	 */
@@ -99,6 +123,8 @@ final class LatestTable {
 		$options = array_fill_keys( EventFilter::EXACT, array() );
 		$days    = array();
 		$matches = 0;
+		$single  = isset( $filter->fields['repeats'] );
+		$about   = $rows ? trim( $rows[0]['method'] . ' ' . $rows[0]['path'] ) : ''; // What the repeats have in common.
 		foreach ( $rows as $i => $row ) {
 			$rows[ $i ]['values']  = EventFilter::values( $row );
 			$rows[ $i ]['what']    = BlockExplainer::action_text( (string) $row['action'] );
@@ -126,14 +152,19 @@ final class LatestTable {
 
 		echo '<div class="pxol-latest-section">';
 		echo '<div class="pxol-latest-top"><div class="pxol-scroll-head"><h2 id="pxol-latest" tabindex="-1">' . esc_html__( 'Latest', 'pixelated-origin-lock' ) . '</h2>';
+		echo '<div class="pxol-latest-tools">';
+		if ( Access::current_user_can() ) {
+			View::button( 'pxol_refresh_activity', __( 'Refresh', 'pixelated-origin-lock' ), 'secondary', array(), false, 'update' );
+		}
 		CsvExport::form( 'latest' );
-		echo '</div>';
-		echo '<p class="description">' . esc_html( self::about() ) . '</p>';
+		echo '</div></div>';
+		echo '<p class="description">' . esc_html( $single ? __( 'Every request in this row of repeats, one by one. Choose a Ray ID™ to see why it was stopped. Remove the filter "Repeats of" to see the other requests again.', 'pixelated-origin-lock' ) : self::about() ) . '</p>';
+		echo '<p class="description"><span class="pxol-updated">' . esc_html( Dashboard::updated_text( (array) Activity::last() ) ) . '</span> <span class="pxol-latest-message" role="status"></span></p>';
 		// The filters in use belong to the CSV form, so a download has the same ones.
 		foreach ( self::names() as $name => $label ) {
 			echo '<input type="hidden" form="pxol-csv-latest" autocomplete="off" name="' . esc_attr( EventFilter::PARAM . '[' . $name . ']' ) . '" data-pxol-filter="' . esc_attr( $name ) . '" data-pxol-name="' . esc_attr( $label ) . '" value="' . esc_attr( $filter->fields[ $name ] ?? '' ) . '">';
 		}
-		self::chips( $filter );
+		self::chips( $filter, $about );
 		echo '</div>';
 		echo '<div class="pxol-latest-summary" hidden></div>';
 		// Right above the row it opens. Shown by admin.js, which applies the filters.
@@ -144,7 +175,7 @@ final class LatestTable {
 		$heads = array(
 			'when'    => array( __( 'When', 'pixelated-origin-lock' ), 'time' ),
 			'request' => array( __( 'Request', 'pixelated-origin-lock' ), 'request' ),
-			'country' => array( __( 'Country', 'pixelated-origin-lock' ), 'place' ),
+			'visitor' => array( __( 'Visitor', 'pixelated-origin-lock' ), 'place' ),
 			'what'    => array( __( 'What happened', 'pixelated-origin-lock' ), 'what' ),
 			'why'     => array( __( 'Why', 'pixelated-origin-lock' ), 'rule' ),
 			'ray'     => array( __( 'Ray ID™', 'pixelated-origin-lock' ), '' ),
@@ -164,7 +195,7 @@ final class LatestTable {
 		}
 		self::filter( 'when', $heads['when'][0], __( 'Any time', 'pixelated-origin-lock' ), array( array( 'when', '', $periods ), array( 'when', __( 'Days', 'pixelated-origin-lock' ), $days ) ), $filter );
 		self::filter( 'request', $heads['request'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'kind', __( 'Kinds of request', 'pixelated-origin-lock' ), $options['kind'] ), array( 'path', __( 'Paths', 'pixelated-origin-lock' ), $options['path'] ) ), $filter, 'request' );
-		self::filter( 'country', $heads['country'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'country', '', $options['country'] ) ), $filter );
+		self::filter( 'visitor', $heads['visitor'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'country', __( 'Countries', 'pixelated-origin-lock' ), $options['country'] ), array( 'ip', __( 'IP addresses', 'pixelated-origin-lock' ), $options['ip'] ), array( 'agent', __( 'Browsers and tools', 'pixelated-origin-lock' ), $options['agent'] ) ), $filter );
 		self::filter( 'what', $heads['what'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'action', '', $options['action'] ) ), $filter );
 		self::filter( 'why', $heads['why'][0], __( 'All', 'pixelated-origin-lock' ), array( array( 'feature', __( 'Cloudflare® features', 'pixelated-origin-lock' ), $options['feature'] ), array( 'rule', __( 'Rules', 'pixelated-origin-lock' ), $options['rule'] ) ), $filter );
 		echo '<td role="cell"><button type="button" class="button" data-pxol-clear>' . esc_html__( 'Clear all', 'pixelated-origin-lock' ) . '</button></td>';
@@ -176,12 +207,17 @@ final class LatestTable {
 			$on    = null !== $row['at'] && intdiv( $row['at'], $per ) + 1 === $page;
 			$count = (int) $row['count'];
 			echo '<tr role="row" data-time="' . esc_attr( (string) (int) $row['time'] ) . '" data-hour="' . esc_attr( $row['hour'] ) . '" data-count="' . esc_attr( (string) $count ) . '" data-request="' . esc_attr( $row['request'] ) . '" data-what="' . esc_attr( $row['what'] ) . '" data-place="' . esc_attr( $row['place'] ) . '"';
+			if ( $count > 1 ) {
+				// Seconds before data-time, for the chart.
+				echo ' data-before="' . esc_attr( implode( ' ', array_map( static fn( $time ) => (int) $row['time'] - $time, $row['times'] ) ) ) . '"';
+			}
 			foreach ( $row['values'] as $name => $value ) {
 				echo ' data-' . esc_attr( $name ) . '="' . esc_attr( $value ) . '"';
 			}
 			echo ( $on ? ( 0 === $row['at'] % 2 ? ' class="alternate"' : '' ) : ' hidden' ) . '>';
 			$cell( 'when' );
-			echo '<span title="' . esc_attr( (string) wp_date( 'D j M, H:i:s', (int) $row['time'] ) ) . '">' . esc_html( Dashboard::ago( (int) $row['time'] ) ) . '</span>';
+			$exact = (string) wp_date( 'D j M, H:i:s', (int) $row['time'] );
+			echo $single ? esc_html( $exact ) : '<span title="' . esc_attr( $exact ) . '">' . esc_html( Dashboard::ago( (int) $row['time'] ) ) . '</span>';
 			if ( $count > 1 ) {
 				echo '<br><span class="pxol-badge pxol-badge-off pxol-repeat">' . esc_html(
 					(int) $row['time'] - (int) $row['first'] < MINUTE_IN_SECONDS
@@ -194,8 +230,15 @@ final class LatestTable {
 			echo '</div></td>';
 			$cell( 'request' );
 			echo '<span class="pxol-request" title="' . esc_attr( $row['request'] ) . '"><code>' . esc_html( $row['request'] ) . '</code></span></div></td>';
-			$cell( 'country' );
-			echo esc_html( $row['place'] ) . '</div></td>';
+			$cell( 'visitor' );
+			echo esc_html( $row['place'] );
+			if ( '' !== $row['values']['ip'] ) {
+				$only = new EventFilter( array( 'ip' => $row['values']['ip'] ) );
+				/* translators: %s: IP address */
+				echo '<a class="pxol-latest-ip" data-pxol-narrow="ip" data-pxol-value="' . esc_attr( $row['values']['ip'] ) . '" href="' . esc_url( self::url( $only ) ) . '" title="' . esc_attr( sprintf( __( 'Show only requests from %s', 'pixelated-origin-lock' ), $row['values']['ip'] ) ) . '">' . esc_html( $row['values']['ip'] ) . '</a>';
+			}
+			echo '' !== $row['values']['agent'] ? '<span class="pxol-rule-note">' . esc_html( $row['values']['agent'] ) . '</span>' : '';
+			echo '</div></td>';
 			$cell( 'what' );
 			echo esc_html( $row['what'] ) . '</div></td>';
 			$cell( 'why' );
@@ -208,12 +251,12 @@ final class LatestTable {
 			$cell( 'ray' );
 			echo '<a class="pxol-ray-link" data-pxol-ray="' . esc_attr( $row['ray'] ) . '" data-pxol-rays="' . esc_attr( implode( ' ', $row['rays'] ) ) . '" href="' . esc_url( Dashboard::url( Dashboard::ACTIVITY, array( 'ray' => $row['ray'] ) ) . '#pxol-ray' ) . '"><code>' . esc_html( (string) $row['ray'] ) . '</code></a>';
 			if ( $count > 1 ) {
-				/* translators: %d: number of other Ray IDs */
-				echo '<br><span class="pxol-small">' . esc_html( sprintf( _n( 'and %d more', 'and %d more', $count - 1, 'pixelated-origin-lock' ), $count - 1 ) ) . '</span>';
+				/* translators: %s: number of requests */
+				echo '<br><a class="pxol-repeats" href="' . esc_url( self::url( new EventFilter( array( 'repeats' => $row['group'] ) ) ) ) . '">' . esc_html( sprintf( _n( 'See all %s', 'See all %s', $count, 'pixelated-origin-lock' ), number_format_i18n( $count ) ) ) . '<span class="screen-reader-text"> ' . esc_html( $row['request'] ) . '</span></a>';
 			}
 			echo '</div></td></tr>';
 		}
-		echo '<tr role="row" class="pxol-latest-none"' . ( $matches ? ' hidden' : '' ) . '><td role="cell" colspan="6">' . esc_html__( 'Nothing matches these filters.', 'pixelated-origin-lock' ) . '</td></tr>';
+		echo '<tr role="row" class="pxol-latest-none"' . ( $matches ? ' hidden' : '' ) . '><td role="cell" colspan="6">' . esc_html( $single && ! $rows ? __( 'These requests are no longer kept.', 'pixelated-origin-lock' ) : __( 'Nothing matches these filters.', 'pixelated-origin-lock' ) ) . '</td></tr>';
 		echo '</tbody></table>';
 
 		echo '<div class="pxol-latest-foot">';
@@ -233,7 +276,7 @@ final class LatestTable {
 		return sprintf( _n( 'Requests Cloudflare® stopped and listed, kept for %d day.', 'Requests Cloudflare® stopped and listed, kept for %d days.', $days, 'pixelated-origin-lock' ), $days )
 			/* translators: %s: number of requests */
 			. ' ' . sprintf( __( 'After an attack the list can go back less far: it holds the newest %s.', 'pixelated-origin-lock' ), number_format_i18n( \Pixelated\OriginLock\Cloudflare\EventHistory::LIMIT ) )
-			. ' ' . __( 'Choose a Ray ID™ to see why, then use the arrows to step through the others. Repeats of a request within a few minutes share a row; the CSV has a line for each.', 'pixelated-origin-lock' );
+			. ' ' . __( 'Choose a Ray ID™ to see why, then use the arrows to step through the others. Repeats of a request within a few minutes share a row: choose "See all" to list them. The CSV has a line for each.', 'pixelated-origin-lock' );
 	}
 
 	/**
@@ -241,12 +284,13 @@ final class LatestTable {
 	 * rebuilds them as filters change.
 	 *
 	 * @param EventFilter $filter Filters in use.
+	 * @param string      $about  The request whose repeats are shown, if they are.
 	 */
-	private static function chips( EventFilter $filter ): void {
+	private static function chips( EventFilter $filter, string $about ): void {
 		$names = self::names();
 		echo '<div class="pxol-chips"' . ( $filter->fields ? '' : ' hidden' ) . '><ul>';
 		foreach ( $filter->fields as $name => $value ) {
-			$text = self::option_label( $name, $value );
+			$text = 'repeats' === $name ? self::option_label( 'path', $about ) : self::option_label( $name, $value );
 			echo '<li class="pxol-chip"><span>' . esc_html( $names[ $name ] ) . ': <strong>' . esc_html( $text ) . '</strong></span><a href="' . esc_url( self::url( new EventFilter( array_diff_key( $filter->fields, array( $name => '' ) ) ) ) ) . '" data-pxol-remove="' . esc_attr( $name ) . '" aria-label="'
 				/* translators: %s: filter, e.g. "Country: China" */
 				. esc_attr( sprintf( __( 'Remove the filter "%s"', 'pixelated-origin-lock' ), $names[ $name ] . ': ' . $text ) ) . '"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></a></li>';

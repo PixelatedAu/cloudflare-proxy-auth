@@ -41,7 +41,7 @@ final class Transfer {
 		'key'          => array( 'header_name', 'rotate_daily', 'rotate_every', 'rotate_unit', 'ip_auto_refresh' ),
 		'access'       => array( 'roles', 'users' ),
 		'alerts'       => array( 'email_alerts' ),
-		'logging'      => array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'log_logins', 'login_days' ),
+		'logging'      => array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'visitor_ips', 'log_logins', 'login_days' ),
 		'deactivation' => array( 'on_deactivate' ),
 	);
 
@@ -105,6 +105,7 @@ final class Transfer {
 					'log_retention_days' => (int) $s['log_retention_days'],
 					'log_blocked'        => (bool) $s['log_blocked'],
 					'activity_days'      => (int) $s['activity_days'],
+					'visitor_ips'        => (bool) $s['visitor_ips'],
 					'log_logins'         => (bool) $s['log_logins'],
 					'login_days'         => (int) $s['login_days'],
 				),
@@ -234,6 +235,7 @@ final class Transfer {
 			case 'email_alerts':
 			case 'log_blocked':
 			case 'log_logins':
+			case 'visitor_ips':
 				return is_bool( $value );
 			case 'log_level':
 				return in_array( $value, Logger::levels(), true );
@@ -462,6 +464,7 @@ final class Transfer {
 			'log_retention_days' => __( 'Keep logs for', 'pixelated-origin-lock' ),
 			'log_blocked'        => __( 'Log blocked requests', 'pixelated-origin-lock' ),
 			'activity_days'      => __( 'Keep Cloudflare® requests for', 'pixelated-origin-lock' ),
+			'visitor_ips'        => __( 'Keep visitors\' IP addresses', 'pixelated-origin-lock' ),
 			'log_logins'         => __( 'Record logins', 'pixelated-origin-lock' ),
 			'login_days'         => __( 'Keep login records for', 'pixelated-origin-lock' ),
 			'on_deactivate'      => __( 'When the plugin is deactivated', 'pixelated-origin-lock' ),

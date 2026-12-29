@@ -23,6 +23,7 @@ use Pixelated\OriginLock\Cloudflare\OriginCertificate;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TokenPermissions;
+use Pixelated\OriginLock\Cloudflare\UserAgent;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Changelog;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
@@ -558,6 +559,8 @@ final class View {
 				__( 'Request', 'pixelated-origin-lock' ) => trim( $verdict['method'] . ' ' . $verdict['path'] ),
 				__( 'Part of the site', 'pixelated-origin-lock' ) => BlockExplainer::part_label( BlockExplainer::part( $verdict['path'] ) ),
 				__( 'From', 'pixelated-origin-lock' )    => Activity::country_name( $verdict['country'] ),
+				__( 'IP address', 'pixelated-origin-lock' ) => $verdict['ip'],
+				__( 'Browser', 'pixelated-origin-lock' ) => UserAgent::label( $verdict['agent'] ),
 				__( 'Rule', 'pixelated-origin-lock' )    => $verdict['rule'],
 				__( 'Ray ID™', 'pixelated-origin-lock' ) => $lookup['ray'],
 			);

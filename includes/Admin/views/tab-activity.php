@@ -21,7 +21,7 @@ if ( ! Dashboard::available( $pxol_snapshot ) ) {
 	LoginsTable::render();
 	return;
 }
-$pxol_summary = Activity::summary( Activity::history() );
+$pxol_stopped = Activity::stopped_events( Activity::history() );
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only lookup.
 $pxol_ray_input = isset( $_GET['ray'] ) ? sanitize_text_field( wp_unslash( $_GET['ray'] ) ) : '';
@@ -62,7 +62,7 @@ if ( ! isset( $pxol_snapshot['events'] ) ) {
 	return;
 }
 ?>
-<?php if ( ! $pxol_summary['sampled'] ) : ?>
+<?php if ( ! $pxol_stopped ) : ?>
 	<div class="pxol-card pxol-wide">
 		<h2><?php esc_html_e( 'Latest', 'pixelated-origin-lock' ); ?></h2>
 		<p><?php esc_html_e( 'Cloudflare® Security Events has listed no blocked or challenged requests for this domain.', 'pixelated-origin-lock' ); ?></p>
@@ -70,8 +70,8 @@ if ( ! isset( $pxol_snapshot['events'] ) ) {
 <?php else : ?>
 	<?php
 	NotableCard::render( isset( $_GET[ NotableCard::RULE_PARAM ] ) ? sanitize_key( wp_unslash( $_GET[ NotableCard::RULE_PARAM ] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
-	LatestTable::render(
-		$pxol_summary['repeats'],
+	LatestTable::section(
+		$pxol_stopped,
 		absint( wp_unslash( $_GET['latest'] ?? 1 ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Page number for display; absint().
 		EventFilter::from_query()
 	);
@@ -79,4 +79,4 @@ if ( ! isset( $pxol_snapshot['events'] ) ) {
 <?php endif; ?>
 
 <?php LoginsTable::render(); ?>
-<?php Dashboard::updated( $pxol_snapshot, $pxol_summary ); ?>
+<?php Dashboard::updated( $pxol_snapshot, Activity::summary( $pxol_stopped ), ! $pxol_stopped ); ?>

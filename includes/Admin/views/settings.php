@@ -134,7 +134,7 @@ if ( 'plugins' === $pxol_tab ) {
 <?php if ( 'logging' === $pxol_tab ) : ?>
 <div class="pxol-card">
 	<h2><?php esc_html_e( 'Logging', 'pixelated-origin-lock' ); ?></h2>
-	<?php View::form_open( 'pxol_save_settings', array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'log_logins', 'login_days' ) ); ?>
+	<?php View::form_open( 'pxol_save_settings', array( 'log_level', 'log_retention_days', 'log_blocked', 'activity_days', 'visitor_ips', 'log_logins', 'login_days' ) ); ?>
 		<table class="form-table" role="presentation"><tbody>
 			<tr>
 				<th scope="row"><label for="pxol-log-level"><?php esc_html_e( 'Detail level', 'pixelated-origin-lock' ); ?></label></th>
@@ -170,9 +170,17 @@ if ( 'plugins' === $pxol_tab ) {
 					<p class="description" id="pxol-activity-days-help"><?php echo esc_html( sprintf( __( 'The requests under "Latest" on the Activity tab (7 to 90 days). At most the newest %s are kept, so an attack cannot fill the database.', 'pixelated-origin-lock' ), number_format_i18n( \Pixelated\OriginLock\Cloudflare\EventHistory::LIMIT ) ) ); ?></p></td>
 			</tr>
 			<tr>
+				<th scope="row"><?php esc_html_e( 'Visitors\' IP addresses', 'pixelated-origin-lock' ); ?></th>
+				<td><label><input type="checkbox" name="pxol[visitor_ips]" value="1" <?php checked( $pxol_settings['visitor_ips'] ); ?> aria-describedby="pxol-visitor-ips-help"> <?php esc_html_e( 'Keep and show the IP address of requests Cloudflare® stopped, and of logins', 'pixelated-origin-lock' ); ?></label>
+					<p class="description" id="pxol-visitor-ips-help"><?php esc_html_e( 'For looking into an attack without leaving WordPress. Shown on the Activity and Trends tabs, only to people who manage Origin Lock, and deleted with the requests and logins they belong to. An IP address is personal data in many countries, so your privacy policy may need to mention it. Turning this off deletes the addresses.', 'pixelated-origin-lock' ); ?></p>
+					<?php if ( $pxol_settings['visitor_ips'] && \Pixelated\OriginLock\Cloudflare\Activity::ips_refused() ) : ?>
+						<p class="description"><strong><?php esc_html_e( 'Cloudflare® does not supply IP addresses for this domain, so only logins have them. Origin Lock asks again within a week.', 'pixelated-origin-lock' ); ?></strong></p>
+					<?php endif; ?></td>
+			</tr>
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Logins', 'pixelated-origin-lock' ); ?></th>
 				<td><label><input type="checkbox" name="pxol[log_logins]" value="1" <?php checked( $pxol_settings['log_logins'] ); ?>> <?php esc_html_e( 'Record logins to accounts on this site: the time, account, country and whether it worked', 'pixelated-origin-lock' ); ?></label>
-					<p class="description"><?php esc_html_e( 'Helps "Notable events" on the Activity tab tell your own people from attackers. IP addresses are never recorded, nor names that are not an account here. Turning this off deletes the record.', 'pixelated-origin-lock' ); ?></p></td>
+					<p class="description"><?php esc_html_e( 'Helps "Notable events" on the Activity tab tell your own people from attackers. IP addresses are recorded only with the setting above, and names that are not an account here never. Turning this off deletes the record.', 'pixelated-origin-lock' ); ?></p></td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="pxol-login-days"><?php esc_html_e( 'Keep login records for', 'pixelated-origin-lock' ); ?></label></th>

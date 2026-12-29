@@ -16,7 +16,7 @@ use Pixelated\OriginLock\Support\Store;
  */
 final class Schema {
 
-	public const VERSION = 3;
+	public const VERSION = 4;
 
 	/**
 	 * Create or upgrade the table if the stored version is behind.
@@ -25,6 +25,9 @@ final class Schema {
 		$from = (int) Store::get( 'pxol_db_version', 0 );
 		if ( $from >= self::VERSION ) {
 			return;
+		}
+		if ( 3 === $from ) {
+			self::add_login_ips(); // dbDelta cannot change a primary key.
 		}
 		self::install();
 		if ( 1 === $from ) {
@@ -86,7 +89,7 @@ final class Schema {
 				KEY time (time)
 			) {$charset};"
 		);
-		// Logins by minute, account, result and country (LoginRecord).
+		// Logins by minute, account, result, country and IP address (LoginRecord).
 		$logins = LoginRecord::table();
 		dbDelta(
 			"CREATE TABLE {$logins} (
@@ -94,13 +97,26 @@ final class Schema {
 				user_id bigint(20) unsigned NOT NULL,
 				success tinyint(1) unsigned NOT NULL,
 				country char(2) NOT NULL DEFAULT '',
+				ip varchar(45) NOT NULL DEFAULT '',
 				times int(10) unsigned NOT NULL DEFAULT 1,
-				PRIMARY KEY  (minute, user_id, success, country),
+				PRIMARY KEY  (minute, user_id, success, country, ip),
 				KEY user_id (user_id)
 			) {$charset};"
 		);
 
 		Store::set( 'pxol_db_version', self::VERSION, true );
+	}
+
+	/**
+	 * Give the login record of 0.9.6 a column for the IP address, which is
+	 * part of what makes a row.
+	 */
+	private static function add_login_ips(): void {
+		global $wpdb;
+		$table    = LoginRecord::table();
+		$suppress = $wpdb->suppress_errors( true ); // Two requests can get here at once; the second changes nothing.
+		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN ip varchar(45) NOT NULL DEFAULT '' AFTER country, DROP PRIMARY KEY, ADD PRIMARY KEY (minute, user_id, success, country, ip)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; no user input.
+		$wpdb->suppress_errors( $suppress );
 	}
 
 	/**
