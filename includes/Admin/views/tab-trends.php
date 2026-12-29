@@ -121,6 +121,16 @@ Dashboard::tiles( $pxol_snapshot );
 				__( 'Country', 'pixelated-origin-lock' ),
 				__( 'Where the stopped requests came from, going by their IP address. Attackers often use servers in other countries. Choose one to see its requests.', 'pixelated-origin-lock' ),
 			),
+			'ips'       => array(
+				__( 'Top IP addresses', 'pixelated-origin-lock' ),
+				__( 'IP address', 'pixelated-origin-lock' ),
+				__( 'Which visitors were stopped the most. Many people can share one address, such as a whole office or mobile network. Choose one to see its requests.', 'pixelated-origin-lock' ),
+			),
+			'agents'    => array(
+				__( 'Top browsers and tools', 'pixelated-origin-lock' ),
+				__( 'Browser or tool', 'pixelated-origin-lock' ),
+				__( 'What the visitors\' programs call themselves (their user agent). Attackers often pretend to be a normal browser. Choose one to see its requests.', 'pixelated-origin-lock' ),
+			),
 			'rules'     => array(
 				__( 'Top rules', 'pixelated-origin-lock' ),
 				__( 'Rule or feature', 'pixelated-origin-lock' ),
@@ -128,6 +138,9 @@ Dashboard::tiles( $pxol_snapshot );
 			),
 		);
 		foreach ( $pxol_lists as $pxol_list => $pxol_heads ) :
+			if ( ! $pxol_summary[ $pxol_list ] || ( 'ips' === $pxol_list && ! Activity::shows_ips() ) ) {
+				continue;
+			}
 			?>
 			<?php ScrollTable::open( 'pxol-list-' . $pxol_list, $pxol_heads[0], 'h3', 'rules' !== $pxol_list, $pxol_heads[2], $pxol_list ); ?>
 				<table class="widefat striped">
@@ -142,6 +155,8 @@ Dashboard::tiles( $pxol_snapshot );
 								echo '<br><span class="pxol-small">' . esc_html( BlockExplainer::part_label( BlockExplainer::part( $pxol_row['key'] ) ) ) . '</span>';
 							} elseif ( 'countries' === $pxol_list ) {
 								View::latest_link( array( 'country' => $pxol_row['key'] ), Activity::country_name( $pxol_row['key'] ) );
+							} elseif ( 'rules' !== $pxol_list ) {
+								View::latest_link( array( substr( $pxol_list, 0, -1 ) => $pxol_row['key'] ), $pxol_row['key'] );
 							} else {
 								View::rule( $pxol_row['key'], RuleContext::of( $pxol_row['key'], $pxol_row['source'] ), $pxol_manager );
 							}

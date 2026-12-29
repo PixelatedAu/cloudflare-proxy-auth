@@ -179,6 +179,16 @@ final class Dashboard {
 	}
 
 	/**
+	 * When Cloudflare was last read, as a sentence, or ''.
+	 *
+	 * @param array<string, mixed> $snapshot Activity snapshot.
+	 */
+	public static function updated_text( array $snapshot ): string {
+		/* translators: %s: time since */
+		return empty( $snapshot['fetched'] ) ? '' : sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), self::ago( (int) $snapshot['fetched'] ) );
+	}
+
+	/**
 	 * Print the week's totals, each against the 7 days before.
 	 *
 	 * @param array<string, mixed>|null $snapshot Activity snapshot; what is not known says so.
@@ -260,8 +270,9 @@ final class Dashboard {
 	 *
 	 * @param array<string, mixed> $snapshot Activity snapshot.
 	 * @param array<string, mixed> $summary  Activity::summary().
+	 * @param bool                 $refresh  Whether to offer "Refresh now" here.
 	 */
-	public static function updated( array $snapshot, array $summary ): void {
+	public static function updated( array $snapshot, array $summary, bool $refresh = true ): void {
 		$text = '';
 		if ( $summary['sampled'] ) {
 			$text = $summary['weight'] > $summary['sampled']
@@ -271,14 +282,12 @@ final class Dashboard {
 				: sprintf( __( 'Shares and lists are based on %d Cloudflare® Security Events; counts by day and hour are exact.', 'pixelated-origin-lock' ), $summary['sampled'] );
 			$text .= ' ';
 		}
-		if ( ! empty( $snapshot['fetched'] ) ) {
-			/* translators: %s: time since */
-			$text .= sprintf( __( 'Updated %s.', 'pixelated-origin-lock' ), self::ago( (int) $snapshot['fetched'] ) );
-		}
-		echo '<p class="description">' . esc_html( $text ) . '</p>';
+		echo '<p class="description">' . esc_html( $text ) . '<span class="pxol-updated">' . esc_html( self::updated_text( $snapshot ) ) . '</span></p>';
 		if ( Access::current_user_can() ) {
 			echo '<div class="pxol-action-row">';
-			View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) );
+			if ( $refresh ) {
+				View::button( 'pxol_refresh_activity', __( 'Refresh now', 'pixelated-origin-lock' ) );
+			}
 			echo DashboardLinks::html( DashboardLinks::SECURITY_EVENTS, __( 'Security Events in Cloudflare®', 'pixelated-origin-lock' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
 			echo '</div>';
 		}

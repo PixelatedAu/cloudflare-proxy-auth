@@ -28,7 +28,7 @@ final class EventFilter {
 	/**
 	 * Fields that must equal the event's value (see values()).
 	 */
-	public const EXACT = array( 'action', 'kind', 'feature', 'rule', 'path', 'country' );
+	public const EXACT = array( 'action', 'kind', 'feature', 'rule', 'path', 'country', 'ip', 'agent' );
 
 	/**
 	 * How far back "when" may reach, in seconds. It can also name one of the
@@ -50,9 +50,9 @@ final class EventFilter {
 	 */
 	public function __construct( $fields = array() ) {
 		$clean = array();
-		foreach ( array_merge( self::EXACT, array( 'request', 'when' ) ) as $name ) {
+		foreach ( array_merge( self::EXACT, array( 'request', 'when', 'repeats' ) ) as $name ) {
 			$value = is_array( $fields ) && is_scalar( $fields[ $name ] ?? null ) ? self::plain( (string) $fields[ $name ] ) : '';
-			if ( '' === $value || ( 'when' === $name && ! self::valid_when( $value ) ) ) {
+			if ( '' === $value || ( 'when' === $name && ! self::valid_when( $value ) ) || ( 'repeats' === $name && ! preg_match( '/^[a-f0-9]{0,32}-[a-f0-9]{12}$/', $value ) ) ) {
 				continue;
 			}
 			$clean[ $name ] = $value;
@@ -144,12 +144,15 @@ final class EventFilter {
 				'rule'    => Activity::rule_name( $event ),
 				'path'    => (string) $event['path'],
 				'country' => (string) $event['country'],
+				'ip'      => (string) ( $event['ip'] ?? '' ), // Events stored before 0.10.0 have none.
+				'agent'   => UserAgent::label( (string) ( $event['agent'] ?? '' ) ),
 			)
 		);
 	}
 
 	/**
-	 * Whether an event passes every filter.
+	 * Whether an event passes every filter. "repeats" (one row of
+	 * Activity::repeats()) is not about a single event: see narrow().
 	 *
 	 * @param array<string, mixed> $event Stored event.
 	 * @param int|null             $now   Current time.
@@ -166,6 +169,16 @@ final class EventFilter {
 			return false;
 		}
 		return ! isset( $this->fields['request'] ) || false !== mb_stripos( trim( $event['method'] . ' ' . $event['path'] ), $this->fields['request'] );
+	}
+
+	/**
+	 * The events to choose from: all of them, or those of one row of repeats.
+	 *
+	 * @param array<int, array<string, mixed>> $stopped Events that stopped a request.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function narrow( array $stopped ): array {
+		return isset( $this->fields['repeats'] ) ? Activity::repeats_of( $stopped, $this->fields['repeats'] ) : $stopped;
 	}
 
 	/**

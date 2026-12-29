@@ -267,15 +267,59 @@ final class Admin {
 				'removeFilter'  => __( 'Remove the filter "%s"', 'pixelated-origin-lock' ),
 				/* translators: %s: number of requests, 2 or more */
 				'about'         => __( 'About these %s requests', 'pixelated-origin-lock' ),
+				'chart'         => __( 'When they were stopped', 'pixelated-origin-lock' ),
+				/* translators: 1: number of requests, 2: first time, 3: last time, 4: most in one column, 5: length of a column, e.g. "5 minutes" */
+				'chartAbout'    => __( '%1$s requests from %2$s to %3$s, at most %4$s in %5$s', 'pixelated-origin-lock' ),
+				/* translators: %s: length of time, e.g. "5 minutes" */
+				'chartStep'     => __( 'Each column is %s.', 'pixelated-origin-lock' ),
+				'chartSteps'    => self::chart_steps(),
+				'blocked'       => __( 'Blocked', 'pixelated-origin-lock' ),
+				'challenged'    => __( 'Challenged', 'pixelated-origin-lock' ),
+				'locale'        => str_replace( '_', '-', determine_locale() ),
+				'timeZone'      => wp_timezone_string(),
+				'utcOffset'     => (int) wp_timezone()->getOffset( new \DateTimeImmutable() ),
+				'refreshing'    => __( 'Asking Cloudflare®…', 'pixelated-origin-lock' ),
+				/* translators: %s: number of requests, 2 or more */
+				'fresh'         => __( '%s new requests.', 'pixelated-origin-lock' ),
+				'freshOne'      => __( '1 new request.', 'pixelated-origin-lock' ),
+				'freshNone'     => __( 'Nothing new.', 'pixelated-origin-lock' ),
 				'aboutOne'      => __( 'About this request', 'pixelated-origin-lock' ),
 				'summary'       => array(
 					'path'    => __( 'What they asked for', 'pixelated-origin-lock' ),
 					'rule'    => __( 'Which rules stopped them', 'pixelated-origin-lock' ),
 					'country' => __( 'Where they came from', 'pixelated-origin-lock' ),
+					'ip'      => __( 'Which IP addresses', 'pixelated-origin-lock' ),
+					'agent'   => __( 'Which browsers and tools', 'pixelated-origin-lock' ),
 					'feature' => __( 'Which features stopped them', 'pixelated-origin-lock' ),
 				),
 			)
 		);
+	}
+
+	/**
+	 * Lengths a column of the chart above "Latest" can have.
+	 *
+	 * @return array<int, array{0: int, 1: string}> Seconds and their name.
+	 */
+	private static function chart_steps(): array {
+		$out = array();
+		foreach ( array( 1, 5, 10, 30 ) as $n ) {
+			/* translators: %d: number of seconds */
+			$out[] = array( $n, sprintf( _n( '%d second', '%d seconds', $n, 'pixelated-origin-lock' ), $n ) );
+		}
+		foreach ( array( 1, 5, 10, 30 ) as $n ) {
+			/* translators: %d: number of minutes */
+			$out[] = array( $n * MINUTE_IN_SECONDS, sprintf( _n( '%d minute', '%d minutes', $n, 'pixelated-origin-lock' ), $n ) );
+		}
+		foreach ( array( 1, 3, 6, 12 ) as $n ) {
+			/* translators: %d: number of hours */
+			$out[] = array( $n * HOUR_IN_SECONDS, sprintf( _n( '%d hour', '%d hours', $n, 'pixelated-origin-lock' ), $n ) );
+		}
+		foreach ( array( 1, 2, 3 ) as $n ) {
+			/* translators: %d: number of days */
+			$out[] = array( $n * DAY_IN_SECONDS, sprintf( _n( '%d day', '%d days', $n, 'pixelated-origin-lock' ), $n ) );
+		}
+		return $out;
 	}
 
 	/**

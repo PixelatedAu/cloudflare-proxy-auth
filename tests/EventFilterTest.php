@@ -152,12 +152,17 @@ class EventFilterTest extends TestCase {
 		$events = array(
 			self::event( array( 'rule' => '=HYPERLINK("https://example.com")' ) ),
 			self::event( array( 'ray' => 'a6d1378200000002' ) ),
-			self::event( array( 'country' => 'AU' ) ),
+			self::event(
+				array(
+					'country' => 'AU',
+					'agent'   => 'curl/8',
+				)
+			),
 			self::event( array( 'action' => 'log' ) ),
 		);
 		$rows   = CsvExport::activity_rows( 'latest', $events, new EventFilter( array( 'country' => 'US' ) ) );
 		$this->assertCount( 3, $rows, 'A header, and repeats are not folded.' );
-		$this->assertCount( 9, $rows[0] );
+		$this->assertCount( 11, $rows[0] );
 		foreach ( CsvExport::ACTIVITY_TABLES as $table ) {
 			$rows = CsvExport::activity_rows( $table, $events, new EventFilter() );
 			$this->assertGreaterThan( 1, count( $rows ), $table );

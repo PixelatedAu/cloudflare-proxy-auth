@@ -17,6 +17,8 @@ use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Configurator;
+use Pixelated\OriginLock\Cloudflare\Activity;
+use Pixelated\OriginLock\Cloudflare\EventFilter;
 use Pixelated\OriginLock\Errors\ErrorCatalog;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Htaccess;
@@ -89,6 +91,7 @@ final class Actions {
 		add_action( 'wp_ajax_pxol_check_visibility', array( self::class, 'check_visibility_ajax' ) );
 		add_action( 'wp_ajax_pxol_event_visibility', array( self::class, 'event_visibility_ajax' ) );
 		add_action( 'wp_ajax_pxol_event_rule', array( self::class, 'event_rule_ajax' ) );
+		add_action( 'wp_ajax_pxol_refresh_latest', array( self::class, 'refresh_latest_ajax' ) );
 		add_action( 'wp_ajax_pxol_lookup_ray', array( self::class, 'lookup_ray_ajax' ) );
 		foreach ( self::ACTIONS as $action => $method ) {
 			add_action(
@@ -159,17 +162,66 @@ final class Actions {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in dispatch() or event_visibility_ajax().
 		$id   = isset( $_POST['pxol_event'] ) ? sanitize_key( wp_unslash( $_POST['pxol_event'] ) ) : '';
 		$hide = ! empty( $_POST['pxol_hide'] );
+		$upto = isset( $_POST['pxol_upto'] ) ? absint( wp_unslash( $_POST['pxol_upto'] ) ) : 0;
 		// phpcs:enable
-		\Pixelated\OriginLock\Cloudflare\NotableEvents::set_hidden( $id, $hide );
+		\Pixelated\OriginLock\Cloudflare\NotableEvents::set_hidden( $id, $hide, $upto );
+	}
+
+	/**
+	 * Why a refresh has to wait.
+	 *
+	 * @param int $wait Seconds.
+	 */
+	private static function wait_text( int $wait ): string {
+		/* translators: %d: number of seconds */
+		return sprintf( _n( 'This was updated less than a minute ago. You can refresh again in %d second.', 'This was updated less than a minute ago. You can refresh again in %d seconds.', $wait, 'pixelated-origin-lock' ), $wait );
+	}
+
+	/**
+	 * AJAX version of refresh_activity() for "Latest": answers with the
+	 * section as it now looks, with the filters in use, and Notable events.
+	 */
+	public static function refresh_latest_ajax(): void {
+		if ( ! Access::current_user_can() || ! check_ajax_referer( 'pxol_refresh_activity', '_pxol_nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$wait     = Activity::refresh_wait();
+		$snapshot = $wait ? Activity::last() : Activity::refresh();
+		$error    = (string) ( $snapshot['error'] ?? '' );
+		if ( ! is_array( $snapshot['events'] ?? null ) || 'no_permission' === $error ) {
+			wp_send_json_error( null, 502 ); // The page explains it when it reloads.
+		}
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned by EventFilter.
+		$filter = new EventFilter( wp_unslash( $_POST[ EventFilter::PARAM ] ?? array() ) );
+		ob_start();
+		LatestTable::section( Activity::stopped_events( Activity::history() ), 1, $filter );
+		$latest = (string) ob_get_clean();
+		ob_start();
+		NotableCard::render();
+		$message = $wait ? self::wait_text( $wait ) : '';
+		if ( ! $wait && '' !== $error ) {
+			$message = __( 'Cloudflare® could not be asked just now, so nothing was updated. Try again in a few minutes.', 'pixelated-origin-lock' );
+		}
+		wp_send_json_success(
+			array(
+				'latest'  => $latest,
+				'notable' => (string) ob_get_clean(),
+				'updated' => Dashboard::updated_text( (array) $snapshot ),
+				'message' => $message,
+			)
+		);
 	}
 
 	/**
 	 * Read Cloudflare activity again now.
 	 */
 	private static function refresh_activity(): void {
-		$snapshot = \Pixelated\OriginLock\Cloudflare\Activity::refresh();
+		$wait     = Activity::refresh_wait();
+		$snapshot = $wait ? Activity::last() : Activity::refresh();
 		$error    = (string) ( $snapshot['error'] ?? '' );
-		if ( '' === $error ) {
+		if ( $wait ) {
+			Notices::flash( 'info', self::wait_text( $wait ) );
+		} elseif ( '' === $error ) {
 			Notices::flash( 'success', __( 'Cloudflare® activity is up to date.', 'pixelated-origin-lock' ) );
 		} elseif ( 'no_permission' !== $error ) {
 			Notices::flash( 'warning', __( 'Cloudflare® could not be asked just now. The details are below.', 'pixelated-origin-lock' ) );
@@ -259,6 +311,12 @@ final class Actions {
 
 		if ( $before['log_logins'] && ! $after['log_logins'] ) {
 			LoginRecord::clear();
+		}
+		if ( $before['visitor_ips'] && ! $after['visitor_ips'] ) {
+			Activity::forget_ips();
+			LoginRecord::forget_ips();
+		} elseif ( ! $before['visitor_ips'] && $after['visitor_ips'] ) {
+			Activity::refresh(); // Fills in the addresses of the requests Cloudflare still lists.
 		}
 
 		$protection_changed = false;

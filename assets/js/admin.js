@@ -667,9 +667,13 @@
 
 	// "Latest" on the Activity tab (Admin\LatestTable): sort, filter, sum up
 	// and page the rows in place. Every row is in the page; without
-	// JavaScript the page links and chips reload it instead.
-	var latest = document.querySelector( '.pxol-latest' );
-	if ( latest ) {
+	// JavaScript the page links and chips reload it instead. Runs again for the
+	// section a refresh brings in; "state" keeps the order, page and open filters.
+	var startLatest = function ( state ) {
+		var latest = document.querySelector( '.pxol-latest' );
+		if ( ! latest ) {
+			return;
+		}
 		var latestBody = latest.tBodies[ 0 ];
 		var latestRows = Array.prototype.slice.call( latestBody.querySelectorAll( 'tr[data-time]' ) );
 		var latestNone = latestBody.querySelector( '.pxol-latest-none' );
@@ -681,8 +685,8 @@
 		var latestCount = document.querySelector( '.pxol-latest-count' );
 		var perPage = parseInt( latest.getAttribute( 'data-pxol-per-page' ), 10 ) || 25;
 		var collator = new Intl.Collator( undefined, { numeric: true, sensitivity: 'base' } );
-		var sortKey = 'time';
-		var sortDir = -1;
+		var sortKey = state ? state.sortKey : 'time';
+		var sortDir = state ? state.sortDir : -1;
 		var latestPage = 1;
 		// The values of the filters, one hidden field each (they belong to the CSV form), and the boxes that set them.
 		var latestFields = {};
@@ -697,6 +701,9 @@
 		};
 		// The words for a value, from the option that has it.
 		var words = function ( name, value ) {
+			if ( 'repeats' === name ) {
+				return latestRows.length ? latestRows[ 0 ].getAttribute( 'data-request' ) : '';
+			}
 			var wanted = name + ':' + value;
 			var option = Array.prototype.filter.call( selectFor( name ).options, function ( one ) {
 				return one.value === wanted;
@@ -732,6 +739,9 @@
 					return /^\d+$/.test( value )
 						? parseInt( row.getAttribute( 'data-time' ), 10 ) >= Date.now() / 1000 - parseInt( value, 10 )
 						: 0 === row.getAttribute( 'data-hour' ).indexOf( value );
+				}
+				if ( 'repeats' === name ) {
+					return true; // Only its rows are in the page.
 				}
 				if ( 'request' === name ) {
 					return -1 !== row.getAttribute( 'data-request' ).toLowerCase().indexOf( value.toLowerCase() );
@@ -792,11 +802,129 @@
 			} );
 			latestButton.lastChild.textContent = ' ' + ( strings.filters || 'Filters' ) + ( on.length ? ' (' + on.length + ')' : '' );
 		};
+		// The filtered requests over time, in columns of a round length.
+		var drawChart = function ( list ) {
+			var times = [];
+			list.forEach( function ( row ) {
+				var newest = parseInt( row.getAttribute( 'data-time' ), 10 );
+				var challenged = 'challenged' === row.getAttribute( 'data-action' );
+				( row.getAttribute( 'data-before' ) || '0' ).split( ' ' ).forEach( function ( before ) {
+					times.push( [ newest - parseInt( before, 10 ), challenged ? 1 : 0 ] );
+				} );
+			} );
+			if ( times.length < 2 ) {
+				return null;
+			}
+			var from = Infinity;
+			var to = 0;
+			times.forEach( function ( time ) {
+				from = Math.min( from, time[ 0 ] );
+				to = Math.max( to, time[ 0 ] );
+			} );
+			var steps = strings.chartSteps || [ [ 86400, '' ] ];
+			var step = steps.filter( function ( one ) {
+				return ( to - from ) / one[ 0 ] < 45;
+			} )[ 0 ] || steps[ steps.length - 1 ];
+			var offset = parseInt( strings.utcOffset, 10 ) || 0; // Days start at midnight here.
+			var start = Math.floor( ( from + offset ) / step[ 0 ] ) * step[ 0 ] - offset;
+			var columns = [];
+			for ( var at = start; at <= to || columns.length < 8; at += step[ 0 ] ) {
+				columns.push( [ 0, 0 ] );
+			}
+			var totals = [ 0, 0 ];
+			times.forEach( function ( time ) {
+				columns[ Math.floor( ( time[ 0 ] - start ) / step[ 0 ] ) ][ time[ 1 ] ]++;
+				totals[ time[ 1 ] ]++;
+			} );
+			var most = Math.max.apply( null, columns.map( function ( column ) {
+				return column[ 0 ] + column[ 1 ];
+			} ) );
+			// A round number at or above the most, as ColumnChart::scale().
+			var size = Math.pow( 10, Math.floor( Math.log10( most ) ) );
+			var top = most <= 4 ? 4 : [ 1, 2, 5, 10 ].filter( function ( n ) {
+				return most <= n * size;
+			} )[ 0 ] * size;
+			var clock = function ( seconds, options ) {
+				var date = new Date( seconds * 1000 );
+				try {
+					return new Intl.DateTimeFormat( strings.locale, Object.assign( { timeZone: strings.timeZone }, options ) ).format( date );
+				} catch ( error ) { // A locale or time zone this browser does not know.
+					return new Intl.DateTimeFormat( undefined, options ).format( date );
+				}
+			};
+			var day = { weekday: 'short', day: 'numeric', month: 'short' };
+			var hour = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+			var second = step[ 0 ] < 60 ? { second: '2-digit' } : {};
+			var full = step[ 0 ] < 86400 ? Object.assign( {}, day, hour, second ) : day;
+			var short = step[ 0 ] < 86400 && to - from < 86400 ? Object.assign( {}, hour, second ) : { day: 'numeric', month: 'short' };
+			var element = function ( tag, name, text ) {
+				var el = document.createElement( tag );
+				el.className = name;
+				if ( undefined !== text ) {
+					el.textContent = text;
+				}
+				return el;
+			};
+			var names = [ strings.blocked || '', strings.challenged || '' ];
+			var colors = [ 'pxol-s1', 'pxol-s3' ];
+			var number = new Intl.NumberFormat( strings.locale && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test( strings.locale ) ? strings.locale : undefined );
+			var figure = element( 'figure', 'pxol-chart' );
+			figure.appendChild( element( 'figcaption', 'pxol-chart-title', strings.chart ) );
+			var legend = element( 'ul', 'pxol-chart-legend' );
+			[ 0, 1 ].forEach( function ( i ) {
+				if ( ! totals[ i ] ) {
+					return;
+				}
+				var item = document.createElement( 'li' );
+				var swatch = element( 'span', 'pxol-chart-swatch ' + colors[ i ] );
+				swatch.setAttribute( 'aria-hidden', 'true' );
+				item.appendChild( swatch );
+				item.appendChild( document.createTextNode( names[ i ] + ' ' ) );
+				item.appendChild( element( 'strong', '', number.format( totals[ i ] ) ) );
+				legend.appendChild( item );
+			} );
+			figure.appendChild( legend );
+			// The table below has every request; this says what the chart shows.
+			figure.appendChild( element( 'p', 'screen-reader-text', format( strings.chartAbout || '', [ number.format( times.length ), clock( from, Object.assign( {}, day, hour ) ), clock( to, Object.assign( {}, day, hour ) ), number.format( most ), step[ 1 ] ] ) ) );
+			var plot = element( 'div', 'pxol-chart-plot' );
+			plot.setAttribute( 'aria-hidden', 'true' );
+			var axis = element( 'div', 'pxol-chart-axis' );
+			[ top, top / 2, 0 ].forEach( function ( n ) {
+				axis.appendChild( element( 'span', '', number.format( n ) ) );
+			} );
+			var cols = element( 'div', 'pxol-chart-cols' );
+			var zone = Math.max( 1, Math.ceil( columns.length / 8 ) );
+			var every = Math.ceil( columns.length / 4 );
+			columns.forEach( function ( column, i ) {
+				var col = element( 'div', 'pxol-chart-col' + ( i < zone ? ' is-first' : ( i >= columns.length - zone ? ' is-last' : '' ) ) );
+				var stack = element( 'div', 'pxol-chart-stack' );
+				var tip = [ clock( start + i * step[ 0 ], full ) ];
+				[ 0, 1 ].forEach( function ( k ) {
+					if ( totals[ k ] ) {
+						tip.push( names[ k ] + ': ' + number.format( column[ k ] ) );
+					}
+					if ( column[ k ] ) {
+						var bar = element( 'span', 'pxol-chart-seg ' + colors[ k ] );
+						bar.style.height = 100 * column[ k ] / top + '%';
+						stack.appendChild( bar );
+					}
+				} );
+				col.setAttribute( 'data-tip', tip.join( '\n' ) );
+				col.appendChild( stack );
+				col.appendChild( element( 'span', 'pxol-chart-x', 0 === i % every ? clock( start + i * step[ 0 ], short ) : '' ) );
+				cols.appendChild( col );
+			} );
+			plot.appendChild( axis );
+			plot.appendChild( cols );
+			figure.appendChild( plot );
+			figure.appendChild( element( 'p', 'description', format( strings.chartStep || '', [ step[ 1 ] ] ) ) );
+			return figure;
+		};
 		// What the filtered requests have in common: the biggest few of what is not filtered on yet.
 		var drawSummary = function ( list ) {
 			var on = filtersOn();
 			var total = 0;
-			var counts = { path: {}, rule: {}, country: {}, feature: {} };
+			var counts = { ip: {}, path: {}, rule: {}, country: {}, agent: {}, feature: {} };
 			list.forEach( function ( row ) {
 				var n = parseInt( row.getAttribute( 'data-count' ), 10 );
 				total += n;
@@ -817,8 +945,9 @@
 			var grid = document.createElement( 'div' );
 			grid.className = 'pxol-summary-lists';
 			Object.keys( counts ).filter( function ( name ) {
-				return -1 === on.indexOf( name );
-			} ).slice( 0, 3 ).forEach( function ( name ) {
+				// What the rows of one group have in common is already on its chip.
+				return -1 === on.indexOf( name ) && Object.keys( counts[ name ] ).length && ( -1 === on.indexOf( 'repeats' ) || Object.keys( counts[ name ] ).length > 1 );
+			} ).slice( 0, 4 ).forEach( function ( name ) {
 				var part = document.createElement( 'div' );
 				var title = document.createElement( 'h4' );
 				var ul = document.createElement( 'ul' );
@@ -845,6 +974,10 @@
 				grid.appendChild( part );
 			} );
 			latestSummary.appendChild( heading );
+			var chart = drawChart( list );
+			if ( chart ) {
+				latestSummary.appendChild( chart );
+			}
 			latestSummary.appendChild( grid );
 		};
 		var drawLatest = function ( focusPage ) {
@@ -930,7 +1063,7 @@
 
 		// Start on the page the server showed.
 		var latestStart = latestPager.querySelector( '[aria-current="page"]' );
-		latestPage = latestStart ? parseInt( latestStart.getAttribute( 'data-pxol-page' ), 10 ) || 1 : 1;
+		latestPage = state ? state.page : ( latestStart ? parseInt( latestStart.getAttribute( 'data-pxol-page' ), 10 ) || 1 : 1 );
 		latest.querySelectorAll( 'th[data-pxol-sort]' ).forEach( function ( th ) {
 			var button = document.createElement( 'button' );
 			button.type = 'button';
@@ -953,6 +1086,10 @@
 		latestSelects.forEach( comboBox );
 		syncSelects();
 		latestButton.parentNode.hidden = false;
+		if ( state && state.open ) {
+			latestRow.hidden = false;
+			latestButton.setAttribute( 'aria-expanded', 'true' );
+		}
 		latestButton.addEventListener( 'click', function () {
 			latestRow.hidden = ! latestRow.hidden;
 			latestButton.setAttribute( 'aria-expanded', latestRow.hidden ? 'false' : 'true' );
@@ -976,6 +1113,12 @@
 			if ( ! event.target.closest( '[data-pxol-clear]' ) ) {
 				return;
 			}
+			if ( latestFields.repeats.value ) { // The other requests are not in the page.
+				if ( ! event.target.closest( 'a' ) ) {
+					window.location.href = latestChips.querySelector( '.pxol-clear-all' ).href;
+				}
+				return;
+			}
 			event.preventDefault();
 			filtersOn().forEach( function ( name ) {
 				latestFields[ name ].value = '';
@@ -993,20 +1136,29 @@
 			}
 			event.preventDefault();
 			latestFields[ remove.getAttribute( 'data-pxol-remove' ) ].value = '';
+			if ( 'repeats' === remove.getAttribute( 'data-pxol-remove' ) ) {
+				latestPage = 1;
+				latestUrl();
+				window.location.reload();
+				return;
+			}
 			syncSelects();
 			filterLatest();
 			( latestChips.querySelector( '[data-pxol-remove]' ) || latestButton ).focus();
 		} );
-		latestSummary.addEventListener( 'click', function ( event ) {
+		var narrowLatest = function ( event ) {
 			var button = event.target.closest( '[data-pxol-narrow]' );
-			if ( ! button ) {
+			if ( ! button || event.ctrlKey || event.metaKey || event.shiftKey ) {
 				return;
 			}
+			event.preventDefault();
 			latestFields[ button.getAttribute( 'data-pxol-narrow' ) ].value = button.getAttribute( 'data-pxol-value' );
 			syncSelects();
 			filterLatest();
-			document.getElementById( 'pxol-latest' ).focus( { preventScroll: true } );
-		} );
+			document.getElementById( 'pxol-latest' ).focus( { preventScroll: 'A' !== button.tagName } );
+		};
+		latestSummary.addEventListener( 'click', narrowLatest );
+		latestBody.addEventListener( 'click', narrowLatest );
 		latestPager.addEventListener( 'click', function ( event ) {
 			var button = event.target.closest( '[data-pxol-page]' );
 			if ( ! button || button.disabled ) {
@@ -1018,7 +1170,76 @@
 			latestUrl();
 		} );
 		drawLatest( false );
-	}
+
+		// "Refresh": ask Cloudflare again and swap the section in place.
+		var refreshForm = document.querySelector( '.pxol-latest-tools form:not(.pxol-csv)' );
+		if ( ! refreshForm || ! window.fetch || ! strings.ajaxUrl ) {
+			return;
+		}
+		refreshForm.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			var button = refreshForm.querySelector( 'button' );
+			var section = latest.closest( '.pxol-latest-section' );
+			if ( 'true' === button.getAttribute( 'aria-disabled' ) ) {
+				return;
+			}
+			button.setAttribute( 'aria-disabled', 'true' ); // Not "disabled", which would lose the focus.
+			section.querySelector( '.pxol-latest-message' ).textContent = strings.refreshing || '';
+			var newest = latestRows.reduce( function ( most, row ) {
+				return Math.max( most, parseInt( row.getAttribute( 'data-time' ), 10 ) );
+			}, 0 );
+			var data = new FormData( refreshForm );
+			data.set( 'action', 'pxol_refresh_latest' );
+			Object.keys( latestFields ).forEach( function ( name ) {
+				data.set( latestFields[ name ].name, latestFields[ name ].value );
+			} );
+			window.fetch( strings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' } )
+				.then( function ( response ) {
+					return response.json();
+				} )
+				.then( function ( json ) {
+					if ( ! json || ! json.success || ! json.data.latest ) {
+						throw new Error( 'pxol' );
+					}
+					var holder = document.createElement( 'div' );
+					holder.innerHTML = json.data.latest;
+					var fresh = holder.firstElementChild;
+					// Filters may have changed while Cloudflare was asked.
+					fresh.querySelectorAll( '[data-pxol-filter]' ).forEach( function ( field ) {
+						field.value = latestFields[ field.getAttribute( 'data-pxol-filter' ) ].value;
+					} );
+					var focused = section.contains( document.activeElement ) ? document.activeElement : null;
+					var added = 0;
+					section.replaceWith( fresh );
+					startLatest( { sortKey: sortKey, sortDir: sortDir, page: latestPage, open: ! latestRow.hidden } );
+					fresh.querySelectorAll( 'tr[data-time]' ).forEach( function ( row ) {
+						var time = parseInt( row.getAttribute( 'data-time' ), 10 );
+						( row.getAttribute( 'data-before' ) || '0' ).split( ' ' ).forEach( function ( before ) {
+							added += time - parseInt( before, 10 ) > newest ? 1 : 0;
+						} );
+					} );
+					if ( focused ) {
+						( ( focused.id && document.getElementById( focused.id ) ) || fresh.querySelector( '.pxol-latest-tools button' ) ).focus( { preventScroll: true } );
+					}
+					document.querySelectorAll( '.pxol-updated' ).forEach( function ( el ) {
+						el.textContent = json.data.updated;
+					} );
+					// Leave Notable events alone while one is being read.
+					var notable = document.querySelector( '.pxol-notable' );
+					if ( notable && ! notable.querySelector( 'details[open]' ) ) {
+						holder.innerHTML = json.data.notable;
+						notable.replaceWith( holder.firstElementChild );
+					}
+					window.setTimeout( function () { // After the new live region exists, so it is announced.
+						fresh.querySelector( '.pxol-latest-message' ).textContent = json.data.message || ( added ? ( 1 === added ? strings.freshOne : format( strings.fresh || '%s', [ added ] ) ) : strings.freshNone ) || '';
+					}, 100 );
+				} )
+				.catch( function () {
+					HTMLFormElement.prototype.submit.call( refreshForm ); // The page explains what went wrong.
+				} );
+		} );
+	};
+	startLatest();
 
 	// The heat map on Trends: one tab stop, moved through with the arrow
 	// keys, and the numbers of the hour under the pointer or focus below it.

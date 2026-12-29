@@ -33,7 +33,7 @@ final class CsvExport {
 	 * Tables from the Cloudflare activity page, which administrators who do
 	 * not manage the plugin can see too.
 	 */
-	public const ACTIVITY_TABLES = array( 'kinds', 'sources', 'paths', 'countries', 'rules', 'latest' );
+	public const ACTIVITY_TABLES = array( 'kinds', 'sources', 'paths', 'countries', 'agents', 'rules', 'latest' );
 
 	/**
 	 * Register the download handler.
@@ -51,7 +51,7 @@ final class CsvExport {
 		if ( in_array( $table, self::ACTIVITY_TABLES, true ) ) {
 			return Access::current_user_can() || Access::viewer();
 		}
-		return in_array( $table, array( 'logs', 'logins' ), true ) && Access::current_user_can();
+		return in_array( $table, array( 'logs', 'logins', 'ips' ), true ) && Access::current_user_can();
 	}
 
 	/**
@@ -146,14 +146,14 @@ final class CsvExport {
 	 * @return array<int, array<int, int|float|string>> The header first.
 	 */
 	public static function activity_rows( string $table, array $events, EventFilter $filter ): array {
-		$summary = Activity::summary( $events, PHP_INT_MAX );
 		if ( 'latest' === $table ) {
-			return self::latest_rows( $summary['stopped'], $filter );
+			return self::latest_rows( $filter->narrow( Activity::stopped_events( $events ) ), $filter );
 		}
-		$total  = max( 1, $summary['weight'] );
-		$counts = static fn( array $row ): array => array( $row['weight'] - $row['challenged'], $row['challenged'], round( 100 * $row['weight'] / $total, 1 ) );
-		$heads  = array( __( 'Blocked', 'pixelated-origin-lock' ), __( 'Challenged', 'pixelated-origin-lock' ), __( 'Share (%)', 'pixelated-origin-lock' ) );
-		$out    = array();
+		$summary = Activity::summary( $events, PHP_INT_MAX );
+		$total   = max( 1, $summary['weight'] );
+		$counts  = static fn( array $row ): array => array( $row['weight'] - $row['challenged'], $row['challenged'], round( 100 * $row['weight'] / $total, 1 ) );
+		$heads   = array( __( 'Blocked', 'pixelated-origin-lock' ), __( 'Challenged', 'pixelated-origin-lock' ), __( 'Share (%)', 'pixelated-origin-lock' ) );
+		$out     = array();
 		switch ( $table ) {
 			case 'kinds':
 				$out[] = array_merge( array( __( 'Kind', 'pixelated-origin-lock' ) ), $heads, array( __( 'What it means', 'pixelated-origin-lock' ) ) );
@@ -178,6 +178,13 @@ final class CsvExport {
 				$out[] = array_merge( array( __( 'Country', 'pixelated-origin-lock' ), __( 'Country code', 'pixelated-origin-lock' ) ), $heads );
 				foreach ( $summary['countries'] as $row ) {
 					$out[] = array_merge( array( Activity::country_name( $row['key'] ), $row['key'] ), $counts( $row ) );
+				}
+				break;
+			case 'ips':
+			case 'agents':
+				$out[] = array_merge( array( 'ips' === $table ? __( 'IP address', 'pixelated-origin-lock' ) : __( 'Browser or tool', 'pixelated-origin-lock' ) ), $heads );
+				foreach ( $summary[ $table ] as $row ) {
+					$out[] = array_merge( array( $row['key'] ), $counts( $row ) );
 				}
 				break;
 			case 'rules':
@@ -212,13 +219,19 @@ final class CsvExport {
 				__( 'Feature', 'pixelated-origin-lock' ),
 				__( 'Rule', 'pixelated-origin-lock' ),
 				__( 'Ray ID™', 'pixelated-origin-lock' ),
+				__( 'Network', 'pixelated-origin-lock' ),
+				__( 'User agent', 'pixelated-origin-lock' ),
 			),
 		);
+		$ips   = Activity::shows_ips();
+		if ( $ips ) {
+			$out[0][] = __( 'IP address', 'pixelated-origin-lock' );
+		}
 		foreach ( $stopped as $event ) {
 			if ( ! $filter->matches( $event ) ) {
 				continue;
 			}
-			$out[] = array(
+			$line = array(
 				(string) wp_date( 'Y-m-d H:i:s', (int) $event['time'] ),
 				BlockExplainer::action_text( (string) $event['action'] ),
 				(string) $event['method'],
@@ -228,7 +241,13 @@ final class CsvExport {
 				BlockExplainer::source_name( (string) $event['source'] ),
 				(string) $event['rule'],
 				(string) $event['ray'],
+				(string) ( $event['network'] ?? '' ),
+				(string) ( $event['agent'] ?? '' ),
 			);
+			if ( $ips ) {
+				$line[] = (string) ( $event['ip'] ?? '' );
+			}
+			$out[] = $line;
 		}
 		return $out;
 	}

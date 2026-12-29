@@ -67,7 +67,7 @@ final class NotableEvents {
 	 *
 	 * @param array<int, array<string, mixed>>|null $events Stored events (defaults to Activity::history()).
 	 * @param int|null                              $now    Current time (tests).
-	 * @return array<int, array{id: string, event: array<string, mixed>, count: int, first: int, last: int, verdict: string, service: string, signs: array<string, bool|null>, accounts: array<int, array{user_id: int, minutes: int}>, hidden: bool}>
+	 * @return array<int, array{id: string, event: array<string, mixed>, count: int, first: int, last: int, verdict: string, service: string, signs: array<string, bool|null>, ips: string[], accounts: array<int, array{user_id: int, minutes: int|null}>, hidden: bool}>
 	 */
 	public static function all( ?array $events = null, ?int $now = null ): array {
 		$now    = $now ?? time();
@@ -78,7 +78,7 @@ final class NotableEvents {
 		foreach ( $events as $event ) {
 			$who = self::who( $event );
 			if ( preg_match( '/challenge.*(solved|passed)|(solved|passed).*challenge/i', (string) $event['action'] ) ) {
-				$passes[ $who ][] = (int) $event['time'];
+				$passes[] = array( $who, (string) ( $event['ip'] ?? '' ), (int) $event['time'] );
 				continue;
 			}
 			if ( ! Activity::stopped( (string) $event['action'] ) || BlockExplainer::is_probe( (string) $event['path'] ) || ( str_contains( strtolower( (string) $event['path'] ), 'xmlrpc.php' ) && '' === self::service( $event ) ) ) {
@@ -93,10 +93,14 @@ final class NotableEvents {
 					'part'   => $part,
 					'who'    => $who,
 					'times'  => array(),
+					'ips'    => array(),
 					'weight' => 0,
 				);
 			}
 			$groups[ $id ]['times'][] = (int) $event['time'];
+			if ( '' !== ( $event['ip'] ?? '' ) ) {
+				$groups[ $id ]['ips'][ $event['ip'] ] = true;
+			}
 			$groups[ $id ]['weight'] += max( 1, (int) ( $event['weight'] ?? 1 ) ); // Sampled events stand for several.
 			if ( (int) $event['time'] > (int) $groups[ $id ]['event']['time'] ) {
 				$groups[ $id ]['event'] = $event;
@@ -113,8 +117,10 @@ final class NotableEvents {
 		foreach ( $groups as $group ) {
 			$event   = $group['event'];
 			$service = self::service( $event );
+			$ips     = array_map( 'strval', array_keys( $group['ips'] ) );
 			$signs   = array(
-				'passed'  => self::soon_after( $group['times'], $passes[ $group['who'] ] ?? array() ),
+				'known'   => array() !== array_intersect( $ips, array_column( $logins, 'ip' ) ),
+				'passed'  => self::soon_after( $group['times'], self::passes_by( $passes, $group['who'], $ips ) ),
 				'browser' => self::browser( (string) ( $event['agent'] ?? '' ) ),
 				'network' => '' === (string) ( $event['network'] ?? '' ) ? null : ! preg_match( self::HOSTING, (string) $event['network'] ),
 				'country' => $countries ? in_array( strtoupper( (string) $event['country'] ), $countries, true ) : null,
@@ -133,8 +139,9 @@ final class NotableEvents {
 				'verdict'  => $verdict,
 				'service'  => $service,
 				'signs'    => $signs,
-				'accounts' => in_array( $group['part'], array( 'login', 'admin' ), true ) ? self::accounts( $group['times'], strtoupper( (string) $event['country'] ), $logins ) : array(),
-				'hidden'   => in_array( $group['id'], $hidden, true ),
+				'ips'      => $ips,
+				'accounts' => in_array( $group['part'], array( 'login', 'admin' ), true ) ? self::accounts( $group['times'], strtoupper( (string) $event['country'] ), $logins, $ips ) : array(),
+				'hidden'   => in_array( $group['id'], $hidden, true ) || max( $group['times'] ) <= self::hidden_upto( $group['id'], $hidden ),
 			);
 		}
 		$order = array( self::PROBABLY, self::SERVICE, self::MAYBE );
@@ -157,7 +164,7 @@ final class NotableEvents {
 			return '';
 		}
 		$yes = count( array_filter( $signs ) );
-		if ( $signs['passed'] || $yes >= 4 ) {
+		if ( $signs['passed'] || ! empty( $signs['known'] ) || $yes >= 4 ) {
 			return self::PROBABLY;
 		}
 		return 3 === $yes && ! $page && false !== $signs['country'] ? self::MAYBE : '';
@@ -198,12 +205,28 @@ final class NotableEvents {
 	}
 
 	/**
-	 * What two events by the same visitor share, as IP addresses are never read.
+	 * What two events by the same visitor share, whether or not IP addresses
+	 * are known: home and mobile connections change theirs.
 	 *
 	 * @param array<string, mixed> $event Stored event.
 	 */
 	private static function who( array $event ): string {
 		return implode( "\n", array( $event['country'], $event['network'] ?? '', $event['agent'] ?? '' ) );
+	}
+
+	/**
+	 * When a visitor passed a challenge: one with the same IP address where
+	 * both are known, else one from the same country and network with the same
+	 * browser.
+	 *
+	 * @param array<int, array{0: string, 1: string, 2: int}> $passes Visitor, IP address and time.
+	 * @param string                                          $who    Visitor.
+	 * @param string[]                                        $ips    The visitor's IP addresses.
+	 * @return int[]
+	 */
+	private static function passes_by( array $passes, string $who, array $ips ): array {
+		$same = array_filter( $passes, static fn( $pass ) => $ips && '' !== $pass[1] ? in_array( $pass[1], $ips, true ) : $pass[0] === $who );
+		return array_column( $same, 2 );
 	}
 
 	/**
@@ -224,16 +247,23 @@ final class NotableEvents {
 	}
 
 	/**
-	 * Accounts that signed in from the same country soon after a request was
-	 * stopped: a hint at who it was. With more than three, it says nothing.
+	 * Accounts that signed in from the same IP address (minutes is null), or
+	 * else from the same country soon after a request was stopped: a hint at
+	 * who it was. With more than three, it says nothing.
 	 *
 	 * @param int[]                            $times   Stopped requests.
 	 * @param string                           $country Country code.
 	 * @param array<int, array<string, mixed>> $logins  Successful logins.
-	 * @return array<int, array{user_id: int, minutes: int}>
+	 * @param string[]                         $ips     IP addresses of the stopped requests.
+	 * @return array<int, array{user_id: int, minutes: int|null}>
 	 */
-	private static function accounts( array $times, string $country, array $logins ): array {
-		$out = array();
+	private static function accounts( array $times, string $country, array $logins, array $ips ): array {
+		$out  = array();
+		$same = array_unique( array_column( array_filter( $logins, static fn( $login ) => in_array( $login['ip'], $ips, true ) ), 'user_id' ) );
+		if ( $same ) {
+			$out    = array_fill_keys( $same, null );
+			$logins = array();
+		}
 		foreach ( $logins as $login ) {
 			foreach ( $times as $time ) {
 				$after = $login['time'] + MINUTE_IN_SECONDS - 1 - $time; // The record has whole minutes.
@@ -257,7 +287,7 @@ final class NotableEvents {
 	}
 
 	/**
-	 * Hidden events.
+	 * Hidden events: an id, or id@time when only requests up to then are hidden.
 	 *
 	 * @return string[]
 	 */
@@ -266,18 +296,34 @@ final class NotableEvents {
 	}
 
 	/**
-	 * Hide an event and later ones like it, or show it again.
+	 * Until when an event is hidden on its own, without later ones like it.
+	 *
+	 * @param string   $id     Event id.
+	 * @param string[] $hidden Entries of hidden_ids().
+	 */
+	private static function hidden_upto( string $id, array $hidden ): int {
+		foreach ( $hidden as $entry ) {
+			if ( str_starts_with( $entry, $id . '@' ) ) {
+				return (int) substr( $entry, strlen( $id ) + 1 );
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Hide an event, or show it again.
 	 *
 	 * @param string $id   Event id.
 	 * @param bool   $hide Whether to hide it.
+	 * @param int    $upto Hide only requests up to this time; 0 hides later ones like it too.
 	 */
-	public static function set_hidden( string $id, bool $hide ): void {
+	public static function set_hidden( string $id, bool $hide, int $upto = 0 ): void {
 		if ( ! preg_match( '/^[a-f0-9]{32}$/', $id ) ) {
 			return;
 		}
-		$ids = array_values( array_diff( self::hidden_ids(), array( $id ) ) );
+		$ids = array_values( array_filter( self::hidden_ids(), static fn( $entry ) => ! str_starts_with( $entry, $id ) ) );
 		if ( $hide ) {
-			$ids[] = $id;
+			$ids[] = $upto > 0 ? $id . '@' . $upto : $id;
 		}
 		Store::set( self::HIDDEN_OPTION, array_slice( $ids, -200 ) );
 	}

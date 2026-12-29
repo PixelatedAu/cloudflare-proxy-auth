@@ -9,6 +9,7 @@
 
 namespace Pixelated\OriginLock\Cloudflare;
 
+use Pixelated\OriginLock\Access;
 use Pixelated\OriginLock\Errors\OriginLockException;
 use Pixelated\OriginLock\Logger;
 use Pixelated\OriginLock\Settings;
@@ -20,13 +21,20 @@ use Pixelated\OriginLock\Support\Store;
  * every 15 minutes, and looks up single requests by Ray ID.
  *
  * Read-only and needs the optional Zone > Analytics > Read permission.
- * Visitors' IP addresses are never requested or stored.
+ * Visitors' IP addresses are requested and stored only with the visitor_ips
+ * setting, and only people who manage the plugin see them.
  */
 final class Activity {
 
 	public const OPTION      = 'pxol_activity';
 	public const MAX_AGE     = 15 * MINUTE_IN_SECONDS;
 	public const EVENT_LIMIT = 500;
+
+	/**
+	 * Seconds between refreshes someone asks for. One is a single query, and
+	 * Cloudflare allows 300 in 5 minutes for all of a person's tokens together.
+	 */
+	public const REFRESH_WAIT = MINUTE_IN_SECONDS;
 
 	/**
 	 * Rows on each page of "Latest" on the activity page.
@@ -51,15 +59,15 @@ final class Activity {
 		challenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "challenge" }, limit: 200) { count dimensions { datetimeHour } }
 		jschallenge: httpRequestsAdaptiveGroups(filter: { datetime_geq: $week, datetime_leq: $now, securityAction: "jschallenge" }, limit: 200) { count dimensions { datetimeHour } }
 		events: firewallEventsAdaptive(filter: { datetime_geq: $week, datetime_leq: $now }, limit: 500, orderBy: [datetime_DESC]) {
-			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval /*more*/
+			rayName datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName sampleInterval /*more*/ /*ip*/
 		}
 	} }
 }';
 
 	/**
 	 * More of what Cloudflare recorded about an event, shown as it was sent:
-	 * GraphQL field => stored name. Never clientIP or clientRequestQuery
-	 * (addresses can hold personal details). Asked for together with the
+	 * GraphQL field => stored name. Never clientRequestQuery (it can hold
+	 * personal details); clientIP only with the visitor_ips setting (ask()). Asked for together with the
 	 * rest; an account that may not read one of them gets the event without.
 	 */
 	public const MORE_FIELDS = array(
@@ -81,10 +89,10 @@ final class Activity {
 	private const RAY_QUERY = 'query($zone: String!, $from: Time!, $to: Time!, $ray: String!) {
 	viewer { zones(filter: { zoneTag: $zone }) {
 		event: firewallEventsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 5, orderBy: [datetime_ASC]) {
-			datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName /*more*/
+			datetime action source description clientRequestHTTPMethodName clientRequestPath clientCountryName /*more*/ /*ip*/
 		}
 		request: httpRequestsAdaptive(filter: { datetime_geq: $from, datetime_leq: $to, rayName: $ray }, limit: 1) {
-			datetime securityAction securitySource edgeResponseStatus clientRequestHTTPMethodName clientRequestPath clientCountryName
+			datetime securityAction securitySource edgeResponseStatus clientRequestHTTPMethodName clientRequestPath clientCountryName /*ip*/
 		}
 	} }
 }';
@@ -122,7 +130,60 @@ final class Activity {
 			return array();
 		}
 		$kept = EventHistory::all();
-		return $kept ? $kept : (array) ( $last['events'] ?? array() );
+		return array_map( array( self::class, 'for_reader' ), $kept ? $kept : (array) ( $last['events'] ?? array() ) );
+	}
+
+	/**
+	 * An event as the current user may see it: only people who manage the
+	 * plugin see visitors' IP addresses.
+	 *
+	 * @param array<string, mixed> $event Stored event.
+	 * @return array<string, mixed>
+	 */
+	public static function for_reader( array $event ): array {
+		if ( '' !== ( $event['ip'] ?? '' ) && ! self::shows_ips() ) {
+			$event['ip'] = '';
+		}
+		return $event;
+	}
+
+	/**
+	 * Whether visitors' IP addresses are shown to the current user.
+	 */
+	public static function shows_ips(): bool {
+		return (bool) Settings::get( 'visitor_ips' ) && Access::current_user_can();
+	}
+
+	/**
+	 * Whether Cloudflare refused to give IP addresses for this domain lately.
+	 */
+	public static function ips_refused(): bool {
+		return (int) ( self::last()['no_ip_until'] ?? 0 ) > time();
+	}
+
+	/**
+	 * Remove the IP addresses from everything kept (when they are turned off).
+	 */
+	public static function forget_ips(): void {
+		EventHistory::forget_ips();
+		$last = Store::get( self::OPTION, null );
+		if ( is_array( $last ) && is_array( $last['events'] ?? null ) ) {
+			$last['events'] = array_map( static fn( $event ) => array( 'ip' => '' ) + $event, $last['events'] );
+			unset( $last['no_ip_until'] ); // Ask again when they are turned back on.
+			Store::set( self::OPTION, $last );
+		}
+	}
+
+	/**
+	 * Seconds until someone may ask for another refresh; 0 when now. A
+	 * refresh refused for the token may be repeated at once, after a fix.
+	 */
+	public static function refresh_wait(): int {
+		$last = self::last();
+		if ( ! $last || in_array( $last['error'] ?? '', array( 'no_permission', 'token_invalid' ), true ) ) {
+			return 0;
+		}
+		return min( self::REFRESH_WAIT, max( 0, (int) ( $last['time'] ?? 0 ) + self::REFRESH_WAIT - time() ) );
 	}
 
 	/**
@@ -194,10 +255,12 @@ final class Activity {
 			'challenge_since' => (int) ( $previous['challenge_since'] ?? 0 ),
 			// Until when to leave MORE_FIELDS out, after Cloudflare refused them.
 			'basic_until'     => (int) ( $previous['basic_until'] ?? 0 ),
+			'no_ip_until'     => (int) ( $previous['no_ip_until'] ?? 0 ), // The same for clientIP.
 		);
 
 		try {
 			$basic = $snapshot['basic_until'] > $now;
+			$no_ip = $snapshot['no_ip_until'] > $now;
 			$data  = self::ask(
 				ApiClient::from_storage(),
 				self::QUERY,
@@ -208,10 +271,14 @@ final class Activity {
 					'now'  => self::iso( $now ),
 				),
 				'read Cloudflare® activity',
-				$basic
+				$basic,
+				$no_ip
 			);
 			if ( $basic && $snapshot['basic_until'] <= $now ) {
 				$snapshot['basic_until'] = $now + WEEK_IN_SECONDS;
+			}
+			if ( $no_ip && $snapshot['no_ip_until'] <= $now ) {
+				$snapshot['no_ip_until'] = $now + WEEK_IN_SECONDS;
 			}
 			$zone     = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$snapshot = array_merge(
@@ -239,30 +306,43 @@ final class Activity {
 	}
 
 	/**
-	 * Run a query with MORE_FIELDS. When Cloudflare refuses it, run it once
-	 * more without them, so an account that may not read one of them loses
-	 * only that detail.
+	 * Run a query with MORE_FIELDS and, when the visitor_ips setting is on,
+	 * the IP address. When Cloudflare refuses it, run it again without the
+	 * address, then without MORE_FIELDS too, so an account that may not read
+	 * one of them loses only that detail.
 	 *
 	 * @param ApiClient             $api       Client.
 	 * @param string                $query     Query with the marker for the fields.
 	 * @param array<string, string> $variables Variables.
 	 * @param string                $action    What is being done, for messages.
-	 * @param bool                  $basic     Whether to leave the fields out; set when they were refused.
+	 * @param bool                  $basic     Whether to leave MORE_FIELDS out; set when they were refused.
+	 * @param bool                  $no_ip     Whether to leave the IP address out; set when it was refused.
 	 * @return array<string, mixed>
 	 * @throws OriginLockException When the query fails without them too.
 	 */
-	private static function ask( ApiClient $api, string $query, array $variables, string $action, bool &$basic ): array {
+	private static function ask( ApiClient $api, string $query, array $variables, string $action, bool &$basic, bool &$no_ip ): array {
+		$fields = implode( ' ', array_keys( self::MORE_FIELDS ) );
+		$tries  = array();
+		if ( Settings::get( 'visitor_ips' ) && ! $no_ip ) {
+			$tries[] = array( $basic ? '' : $fields, 'clientIP' );
+		}
 		if ( ! $basic ) {
+			$tries[] = array( $fields, '' );
+		}
+		$tries[] = array( '', '' );
+		foreach ( $tries as $i => list( $more, $ip ) ) {
 			try {
-				return $api->graphql( str_replace( '/*more*/', implode( ' ', array_keys( self::MORE_FIELDS ) ), $query ), $variables, $action );
+				$data = $api->graphql( str_replace( array( ' /*more*/', ' /*ip*/' ), array( '' !== $more ? ' ' . $more : '', '' !== $ip ? ' ' . $ip : '' ), $query ), $variables, $action );
+				break;
 			} catch ( OriginLockException $e ) {
-				if ( ! in_array( $e->error_code(), array( 'cf_api_error', 'cf_analytics_permission' ), true ) ) {
+				if ( count( $tries ) - 1 === $i || ! in_array( $e->error_code(), array( 'cf_api_error', 'cf_analytics_permission' ), true ) ) {
 					throw $e;
 				}
 			}
 		}
-		$data  = $api->graphql( str_replace( ' /*more*/', '', $query ), $variables, $action );
-		$basic = true; // Only the fields were the trouble.
+		// It worked, so only what was left out was the trouble.
+		$no_ip = $no_ip || ( '' === $ip && '' !== $tries[0][1] );
+		$basic = $basic || '' === $more;
 		return $data;
 	}
 
@@ -414,10 +494,11 @@ final class Activity {
 	}
 
 	/**
-	 * One stored event: never the visitor's IP address or the query string.
+	 * One stored event: never the query string, and the visitor's IP address
+	 * only while the visitor_ips setting is on.
 	 *
 	 * @param mixed $row firewallEventsAdaptive row.
-	 * @return array{ray: string, time: int, action: string, source: string, rule: string, method: string, path: string, country: string, weight: int, rule_id: string, status: string, network: string, agent: string}
+	 * @return array{ray: string, time: int, action: string, source: string, rule: string, method: string, path: string, country: string, weight: int, rule_id: string, status: string, network: string, agent: string, ip: string}
 	 */
 	public static function event( $row ): array {
 		$row = is_array( $row ) ? $row : array();
@@ -435,7 +516,17 @@ final class Activity {
 			'status'  => substr( (string) ( $row['edgeResponseStatus'] ?? '' ), 0, 3 ),
 			'network' => mb_substr( (string) ( $row['clientASNDescription'] ?? '' ), 0, 100 ),
 			'agent'   => mb_substr( (string) ( $row['userAgent'] ?? '' ), 0, 200 ),
+			'ip'      => Settings::get( 'visitor_ips' ) ? self::ip( $row ) : '',
 		);
+	}
+
+	/**
+	 * The visitor's IP address in a row from Cloudflare, or ''.
+	 *
+	 * @param array<string, mixed> $row Row.
+	 */
+	private static function ip( array $row ): string {
+		return (string) filter_var( (string) ( $row['clientIP'] ?? '' ), FILTER_VALIDATE_IP );
 	}
 
 	/**
@@ -451,7 +542,7 @@ final class Activity {
 			'source'      => (string) ( $event['source'] ?? '' ),
 			'description' => (string) ( $event['rule'] ?? '' ),
 		);
-		foreach ( self::MORE_FIELDS as $field => $name ) {
+		foreach ( self::MORE_FIELDS + array( 'clientIP' => 'ip' ) as $field => $name ) {
 			$fields[ $field ] = (string) ( $event[ $name ] ?? '' ); // Events stored before 0.9.5 have none.
 		}
 		return array_filter( $fields, static fn( $value ) => '' !== $value && '0' !== $value );
@@ -512,11 +603,11 @@ final class Activity {
 	 *
 	 * @param array<int, array<string, mixed>> $events Stored events.
 	 * @param int                              $n      Rows in each list.
-	 * @return array{weight: int, sampled: int, kinds: array<string, int>, kind_rows: array<int, array{key: string, weight: int, challenged: int}>, paths: array<int, array{key: string, weight: int, challenged: int}>, rules: array<int, array{key: string, weight: int, challenged: int, source: string}>, countries: array<int, array{key: string, weight: int, challenged: int}>, sources: array<int, array{key: string, weight: int, challenged: int, source: string}>, latest: array<int, array<string, mixed>>, stopped: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
+	 * @return array{weight: int, sampled: int, kinds: array<string, int>, kind_rows: array<int, array{key: string, weight: int, challenged: int}>, paths: array<int, array{key: string, weight: int, challenged: int}>, rules: array<int, array{key: string, weight: int, challenged: int, source: string}>, countries: array<int, array{key: string, weight: int, challenged: int}>, ips: array<int, array{key: string, weight: int, challenged: int}>, agents: array<int, array{key: string, weight: int, challenged: int}>, sources: array<int, array{key: string, weight: int, challenged: int, source: string}>, latest: array<int, array<string, mixed>>, stopped: array<int, array<string, mixed>>, repeats: array<int, array<string, mixed>>}
 	 */
 	public static function summary( array $events, int $n = 10 ): array {
-		$stopped    = array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
-		$lists      = array_fill_keys( array( 'kind', 'path', 'rule', 'country', 'feature' ), array() );
+		$stopped    = self::stopped_events( $events );
+		$lists      = array_fill_keys( array( 'kind', 'path', 'rule', 'country', 'feature', 'ip', 'agent' ), array() );
 		$challenged = $lists;
 		$from       = array(); // Rule => source => weight, as a name can come from several sources.
 		$weight     = 0;
@@ -548,6 +639,8 @@ final class Activity {
 				$top( 'rule' )
 			),
 			'countries' => $top( 'country' ),
+			'ips'       => $top( 'ip' ),
+			'agents'    => $top( 'agent' ),
 			'sources'   => array_map(
 				static fn( $row ) => array(
 					'key'    => BlockExplainer::source_name( $row['key'] ),
@@ -563,34 +656,75 @@ final class Activity {
 
 	/**
 	 * The latest blocks with repeats folded together: the same request
-	 * (method, path, country) stopped the same way by the same rule,
-	 * each within GROUP_GAP of the one before. Scanners usually send an
-	 * attack two or three times in a row. Newest first.
+	 * (method, path, country, and IP address when known) stopped the same way
+	 * by the same rule, each within GROUP_GAP of the one before. Scanners
+	 * usually send an attack two or three times in a row. Newest first.
 	 *
 	 * @param array<int, array<string, mixed>> $stopped Events that stopped a request.
-	 * @return array<int, array<string, mixed>> The newest event of each group, plus count, rays (newest first) and first (oldest time).
+	 * @return array<int, array<string, mixed>> The newest event of each group, plus count, rays and times (newest first), first (oldest time) and group (a name for it that stays the same as repeats are added).
 	 */
 	public static function repeats( array $stopped ): array {
 		usort( $stopped, static fn( $a, $b ) => (int) $b['time'] <=> (int) $a['time'] );
 		$groups = array();
 		$open   = array(); // Key => index of the newest group with that key.
 		foreach ( $stopped as $event ) {
-			$key = implode( "\n", array( $event['method'] ?? '', $event['path'] ?? '', $event['action'] ?? '', $event['rule'] ?? '', $event['source'] ?? '', $event['country'] ?? '' ) );
+			$key = self::repeat_key( $event );
 			$at  = $open[ $key ] ?? null;
 			if ( null !== $at && $groups[ $at ]['first'] - (int) $event['time'] <= self::GROUP_GAP ) {
 				++$groups[ $at ]['count'];
-				$groups[ $at ]['rays'][] = (string) $event['ray'];
-				$groups[ $at ]['first']  = (int) $event['time'];
+				$groups[ $at ]['rays'][]  = (string) $event['ray'];
+				$groups[ $at ]['times'][] = (int) $event['time'];
+				$groups[ $at ]['first']   = (int) $event['time'];
 				continue;
 			}
 			$groups[]     = $event + array(
 				'count' => 1,
 				'rays'  => array( (string) $event['ray'] ),
+				'times' => array( (int) $event['time'] ),
 				'first' => (int) $event['time'],
 			);
 			$open[ $key ] = count( $groups ) - 1;
 		}
-		return $groups;
+		return array_map( static fn( $group ) => $group + array( 'group' => end( $group['rays'] ) . '-' . self::repeat_key( $group ) ), $groups );
+	}
+
+	/**
+	 * What repeats of a request share, as a short code.
+	 *
+	 * @param array<string, mixed> $event Stored event.
+	 */
+	private static function repeat_key( array $event ): string {
+		return substr( md5( implode( "\n", array( $event['method'] ?? '', $event['path'] ?? '', $event['action'] ?? '', $event['rule'] ?? '', $event['source'] ?? '', $event['country'] ?? '', $event['ip'] ?? '' ) ) ), 0, 12 );
+	}
+
+	/**
+	 * The single events of one row of repeats(), newest first.
+	 *
+	 * @param array<int, array<string, mixed>> $stopped Events that stopped a request.
+	 * @param string                           $name    The row's "group".
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function repeats_of( array $stopped, string $name ): array {
+		foreach ( self::repeats( $stopped ) as $group ) {
+			if ( $group['group'] !== $name ) {
+				continue;
+			}
+			$key = self::repeat_key( $group );
+			$out = array_values( array_filter( $stopped, static fn( $event ) => (int) $event['time'] >= $group['first'] && (int) $event['time'] <= (int) $group['time'] && self::repeat_key( $event ) === $key ) );
+			usort( $out, static fn( $a, $b ) => (int) $b['time'] <=> (int) $a['time'] );
+			return $out;
+		}
+		return array();
+	}
+
+	/**
+	 * The events that stopped a request.
+	 *
+	 * @param array<int, array<string, mixed>> $events Stored events.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function stopped_events( array $events ): array {
+		return array_values( array_filter( $events, static fn( $e ) => self::stopped( (string) $e['action'] ) ) );
 	}
 
 	/**
@@ -633,7 +767,7 @@ final class Activity {
 	 *
 	 * Short windows first: Cloudflare samples more coarsely over longer
 	 * periods, so one 30-day search can miss a request a 7-day one finds.
-	 * At most 3 GraphQL requests, or 4 when MORE_FIELDS are refused.
+	 * At most 3 GraphQL requests, and one or two more when MORE_FIELDS or IP addresses are refused.
 	 *
 	 * @param string $input What was pasted.
 	 * @return array{ray: string, found: bool, event: array<string, mixed>|null, request: array<string, mixed>|null}
@@ -651,6 +785,7 @@ final class Activity {
 		$zone  = (string) Settings::get( 'cf_zone_id' );
 		$now   = time();
 		$basic = (int) ( self::last()['basic_until'] ?? 0 ) > $now;
+		$no_ip = self::ips_refused();
 		foreach ( array( array( 0, 7 ), array( 7, 21 ), array( 21, 30 ) ) as $window ) {
 			// Stay a few minutes inside Cloudflare's 30-day limit.
 			$from    = $now - $window[1] * DAY_IN_SECONDS + ( 30 === $window[1] ? 5 * MINUTE_IN_SECONDS : 0 );
@@ -664,7 +799,8 @@ final class Activity {
 					'ray'  => $ray,
 				),
 				'look up a Ray ID™',
-				$basic
+				$basic,
+				$no_ip
 			);
 			$found   = (array) ( $data['viewer']['zones'][0] ?? array() );
 			$event   = $found['event'][0] ?? null;
@@ -673,9 +809,10 @@ final class Activity {
 				return array(
 					'ray'     => $ray,
 					'found'   => true,
-					'event'   => is_array( $event ) ? self::event( $event + array( 'rayName' => $ray ) ) : null,
+					'event'   => is_array( $event ) ? self::for_reader( self::event( $event + array( 'rayName' => $ray ) ) ) : null,
 					'request' => is_array( $request ) ? array(
 						'time'    => (int) strtotime( (string) ( $request['datetime'] ?? '' ) ),
+						'ip'      => self::shows_ips() ? self::ip( $request ) : '',
 						'action'  => (string) ( $request['securityAction'] ?? '' ),
 						'source'  => (string) ( $request['securitySource'] ?? '' ),
 						'status'  => (int) ( $request['edgeResponseStatus'] ?? 0 ),
@@ -711,6 +848,8 @@ final class Activity {
 			'method'   => (string) ( $facts['method'] ?? '' ),
 			'path'     => (string) ( $facts['path'] ?? '' ),
 			'country'  => (string) ( $facts['country'] ?? '' ),
+			'ip'       => (string) ( $facts['ip'] ?? '' ),
+			'agent'    => (string) ( $event['agent'] ?? '' ),
 			'rule'     => (string) ( $event['rule'] ?? '' ),
 		);
 

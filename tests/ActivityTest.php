@@ -687,7 +687,7 @@ class ActivityTest extends TestCase {
 		$this->assertStringContainsString( 'class="pxol-ray-link" data-pxol-ray="', $html );
 		$this->assertStringContainsString( 'data-pxol-nonce="', $html );
 		$this->assertStringContainsString( '3 times in a row', $html );
-		$this->assertStringContainsString( 'and 2 more', $html );
+		$this->assertStringContainsString( 'See all 3', $html );
 		$this->assertMatchesRegularExpression( '/data-pxol-rays="8f2a1b3c4d5e6f70 aaaa000000000002 aaaa000000000003"/', $html );
 		$this->assertSame( array(), $this->requests, 'A fresh snapshot is not read again' );
 	}

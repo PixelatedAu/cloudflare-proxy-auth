@@ -127,7 +127,6 @@ class MethodBothTest extends TestCase {
 	public function test_saving_without_a_method_is_refused() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$save = new \ReflectionMethod( Actions::class, 'save_settings' );
-		$save->setAccessible( true );
 
 		$_POST['pxol_fields'] = 'method';
 		$_POST['pxol']        = array( 'method' => array( '' ) );

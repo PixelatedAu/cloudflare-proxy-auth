@@ -81,6 +81,7 @@ final class Settings {
 			'activity_days'        => 30, // How long Cloudflare events are kept (EventHistory).
 			'log_logins'           => true,
 			'login_days'           => 30,
+			'visitor_ips'          => false, // Read, keep and show visitors' IP addresses (Activity, LoginRecord).
 			'email_alerts'         => true,
 			'htaccess_debug_until' => 0,
 			'on_deactivate'        => self::ON_DEACTIVATE_REMOVE,
@@ -168,6 +169,7 @@ final class Settings {
 		$out['activity_days'] = max( 7, min( 90, (int) ( $input['activity_days'] ?? $defaults['activity_days'] ) ) );
 		$out['login_days']    = max( 1, min( 365, (int) ( $input['login_days'] ?? $defaults['login_days'] ) ) );
 		$out['log_logins']    = ! empty( $input['log_logins'] );
+		$out['visitor_ips']   = ! empty( $input['visitor_ips'] );
 
 		$out['server_ips'] = self::sanitize_ips( (array) ( $input['server_ips'] ?? array() ) );
 

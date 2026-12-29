@@ -136,6 +136,11 @@ final class NotableCard {
 	 */
 	public static function signs(): array {
 		return array(
+			'known'   => array(
+				__( 'Someone with an account here signed in from the same IP address', 'pixelated-origin-lock' ),
+				'',
+				'',
+			),
 			'passed'  => array(
 				__( 'A visitor like this one passed a challenge soon after', 'pixelated-origin-lock' ),
 				__( 'No challenge was passed soon after', 'pixelated-origin-lock' ),
@@ -175,8 +180,11 @@ final class NotableCard {
 		if ( NotableEvents::SERVICE === $item['verdict'] ) {
 			/* translators: %s: name of a service, e.g. Jetpack */
 			$out[] = sprintf( __( 'If you use %s, check whether it reports a problem reaching this site. If you do not, this was not for you: hide it.', 'pixelated-origin-lock' ), $item['service'] );
-			/* translators: %s: name of a service, e.g. Jetpack */
-			$out[] = sprintf( __( 'Any script can use this name. Before you allow it, open the event in Cloudflare® and check that its IP address is one %s publishes.', 'pixelated-origin-lock' ), $item['service'] );
+			$out[] = $item['ips']
+				/* translators: %s: name of a service, e.g. Jetpack */
+				? sprintf( __( 'Any script can use this name. Before you allow it, check that the IP address is one %s publishes.', 'pixelated-origin-lock' ), $item['service'] )
+				/* translators: %s: name of a service, e.g. Jetpack */
+				: sprintf( __( 'Any script can use this name. Before you allow it, open the event in Cloudflare® and check that its IP address is one %s publishes.', 'pixelated-origin-lock' ), $item['service'] );
 			return $out;
 		}
 		if ( $item['signs']['passed'] ) {
@@ -186,7 +194,9 @@ final class NotableCard {
 			? __( 'Has anyone told you they could not open this page? If not, there may be nothing to fix.', 'pixelated-origin-lock' )
 			/* translators: %s: date and time */
 			: sprintf( __( 'Ask the people who work on this site whether one of them was stopped around %s.', 'pixelated-origin-lock' ), (string) wp_date( 'D j M, H:i', $item['last'] ) );
-		$out[] = __( 'Open the event in Cloudflare® to see its IP address, and compare it with the address of the person you have in mind.', 'pixelated-origin-lock' );
+		$out[] = $item['ips']
+			? __( 'Compare the IP address with that of the person you have in mind.', 'pixelated-origin-lock' )
+			: __( 'Open the event in Cloudflare® to see its IP address, and compare it with the address of the person you have in mind.', 'pixelated-origin-lock' );
 		return $out;
 	}
 
@@ -242,22 +252,36 @@ final class NotableCard {
 		echo '<p>' . esc_html( self::verdict_label( $item ) . '.' );
 		/* translators: %s: name of an internet provider */
 		echo '' !== $network ? '<br>' . esc_html( sprintf( __( 'Network: %s', 'pixelated-origin-lock' ), $network ) ) : '';
+		if ( $item['ips'] ) {
+			$links = array();
+			foreach ( array_slice( $item['ips'], 0, 5 ) as $ip ) {
+				$links[] = '<a href="' . esc_url( LatestTable::url( new EventFilter( array( 'ip' => $ip ) ) ) ) . '">' . esc_html( $ip ) . '</a>';
+			}
+			$more = count( $item['ips'] ) - count( $links );
+			/* translators: %s: one or more IP addresses */
+			echo '<br>' . sprintf( esc_html( _n( 'IP address: %s', 'IP addresses: %s', count( $item['ips'] ), 'pixelated-origin-lock' ) ), implode( ', ', $links ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Links escaped above.
+			/* translators: %d: number of IP addresses */
+			echo $more > 0 ? ' ' . esc_html( sprintf( _n( 'and %d more', 'and %d more', $more, 'pixelated-origin-lock' ), $more ) ) : '';
+		}
 		echo '</p><ul class="pxol-signs">';
 		foreach ( self::signs() as $name => $texts ) {
 			$sign = $item['signs'][ $name ];
-			if ( 'passed' === $name && ! $sign ) {
-				continue; // Most people never see a challenge: not passing one says nothing.
+			if ( in_array( $name, array( 'known', 'passed' ), true ) && ! $sign ) {
+				continue; // Most people never see a challenge or have an account: this says nothing.
 			}
 			$icon = null === $sign ? 'minus' : ( $sign ? 'yes' : 'no-alt' );
 			echo '<li class="is-' . esc_attr( $icon ) . '"><span class="dashicons dashicons-' . esc_attr( $icon ) . '" aria-hidden="true"></span> ' . esc_html( $texts[ null === $sign ? 2 : ( $sign ? 0 : 1 ) ] ) . '</li>';
 		}
 		echo '</ul></section>';
 
-		echo '<section><h3>' . esc_html__( 'Username', 'pixelated-origin-lock' ) . ' ' . View::help_popover( 'pxol-username-' . $id, __( 'A username is typed into a form, and Cloudflare® never lists what a form contained. (Enterprise accounts can record it, but only encrypted.) A stopped request does not reach WordPress either, so nothing here can have seen it. What Origin Lock can do is look in its login record for an account that signed in from the same country within 30 minutes afterwards.', 'pixelated-origin-lock' ) ) . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_popover().
+		echo '<section><h3>' . esc_html__( 'Username', 'pixelated-origin-lock' ) . ' ' . View::help_popover( 'pxol-username-' . $id, __( 'A username is typed into a form, and Cloudflare® never lists what a form contained. (Enterprise accounts can record it, but only encrypted.) A stopped request does not reach WordPress either, so nothing here can have seen it. What Origin Lock can do is look in its login record for an account that signed in from the same IP address, when those are kept, or else from the same country within 30 minutes afterwards.', 'pixelated-origin-lock' ) ) . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_popover().
 		$names = $manager ? $item['accounts'] : array();
 		foreach ( $names as $account ) {
 			$user = get_userdata( $account['user_id'] );
-			if ( $user ) {
+			if ( $user && null === $account['minutes'] ) {
+				/* translators: %s: username */
+				echo '<p>' . esc_html( sprintf( __( '%s signed in from the same IP address, so it may have been them.', 'pixelated-origin-lock' ), $user->user_login ) ) . '</p>';
+			} elseif ( $user ) {
 				/* translators: 1: username, 2: number of minutes */
 				echo '<p>' . esc_html( sprintf( _n( '%1$s signed in from the same country within %2$d minute afterwards, so it may have been them.', '%1$s signed in from the same country within %2$d minutes afterwards, so it may have been them.', $account['minutes'] + 1, 'pixelated-origin-lock' ), $user->user_login, $account['minutes'] + 1 ) ) . '</p>';
 			}
@@ -286,6 +310,18 @@ final class NotableCard {
 		if ( $manager ) {
 			echo '<a class="pxol-cf-link" href="' . esc_url( DashboardLinks::event_url( (string) $event['ray'] ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open this event in Cloudflare®', 'pixelated-origin-lock' ) . ' <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'pixelated-origin-lock' ) . '</span></a>';
 			echo DashboardLinks::html( DashboardLinks::SECURITY_RULES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in html().
+			if ( ! $item['hidden'] ) {
+				View::button(
+					'pxol_event_visibility',
+					__( 'Hide this one', 'pixelated-origin-lock' ),
+					'small',
+					array(
+						'pxol_event' => $id,
+						'pxol_hide'  => '1',
+						'pxol_upto'  => (string) $item['last'],
+					)
+				);
+			}
 			View::button(
 				'pxol_event_visibility',
 				$item['hidden'] ? __( 'Show again', 'pixelated-origin-lock' ) : __( 'Hide this and ones like it', 'pixelated-origin-lock' ),

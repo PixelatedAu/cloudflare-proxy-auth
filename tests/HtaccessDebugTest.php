@@ -266,7 +266,6 @@ class HtaccessDebugTest extends TestCase {
 		$submenu = array( Admin::PAGE_DASHBOARD => array( array( 'Dashboard', 'manage_options', Admin::PAGE_DASHBOARD ), array( 'Settings', 'manage_options', 'pxol-settings' ) ) );
 		// phpcs:enable
 		$bubble = new \ReflectionMethod( Admin::class, 'add_count_bubble' );
-		$bubble->setAccessible( true );
 		$bubble->invoke( null );
 		$this->assertStringContainsString( '<span class="awaiting-mod count-2"><span class="pending-count" aria-hidden="true">2</span></span>', $menu[0][0] );
 		$this->assertStringContainsString( '2 messages need attention', $menu[0][0] );

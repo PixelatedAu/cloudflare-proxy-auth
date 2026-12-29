@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * The events each refresh reads, added up in a table for as long as the
  * activity_days setting says. Cloudflare answers with the newest 500 of the
  * last 7 days, so this is the only place older ones are kept. Rows are
- * Activity::event() values: no IP addresses, no query strings. They belong
+ * Activity::event() values: no query strings, and IP addresses only while
+ * the visitor_ips setting is on. They belong
  * to one zone, like the snapshot, and go with it.
  */
 final class EventHistory {
@@ -53,8 +54,10 @@ final class EventHistory {
 				$values = array_merge( $values, array( $key, (int) $event['time'], (string) wp_json_encode( $event ) ) );
 			}
 			$rows = implode( ', ', array_fill( 0, count( $chunk ), '(%s, %d, %s)' ) );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- Custom table; $rows holds only placeholders.
-			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (event_key, time, data) VALUES {$rows}", $values ) );
+			// An event kept before IP addresses were turned on gains its address.
+			$known = array_filter( array_column( $chunk, 'ip' ) ) ? 'ON DUPLICATE KEY UPDATE data = VALUES(data)' : '';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- Custom table; $rows holds only placeholders and $known is one of the strings above.
+			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (event_key, time, data) VALUES {$rows} {$known}", $values ) );
 		}
 		self::prune();
 		$wpdb->suppress_errors( $suppress );
@@ -87,6 +90,17 @@ final class EventHistory {
 		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT data FROM {$table} WHERE time >= %d ORDER BY time DESC, event_key LIMIT %d", self::cutoff(), self::LIMIT ) );
 		$wpdb->suppress_errors( $suppress );
 		return array_values( array_filter( array_map( static fn( $row ) => json_decode( (string) $row, true ), (array) $rows ), 'is_array' ) );
+	}
+
+	/**
+	 * Remove the IP addresses from the kept events.
+	 */
+	public static function forget_ips(): void {
+		$events = self::all();
+		if ( array_filter( array_column( $events, 'ip' ) ) ) {
+			self::clear();
+			self::add( array_map( static fn( $event ) => array( 'ip' => '' ) + $event, $events ) );
+		}
 	}
 
 	/**

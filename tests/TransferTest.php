@@ -31,7 +31,6 @@ class TransferTest extends TestCase {
 	 */
 	private function action( string $method ) {
 		$call = new \ReflectionMethod( Actions::class, $method );
-		$call->setAccessible( true );
 		return $call->invoke( null );
 	}
 
