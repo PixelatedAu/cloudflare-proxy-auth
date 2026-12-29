@@ -5,7 +5,7 @@
  * Description:       Only allow requests that come through Cloudflare®. Everything else gets a 403, using a secret header or the Cloudflare® IP ranges, enforced by WordPress or by .htaccess.
  * Version:           0.10.0
  * Requires at least: 6.5
- * Requires PHP:      8.1
+ * Requires PHP:      8.3
  * Author:            Pixelated
  * Author URI:        https://pixelated.com.au
  * License:           GPL-3.0-or-later

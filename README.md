@@ -2,7 +2,7 @@
 
 A WordPress plugin that only allows requests that come through Cloudflare. Everything else (bots scanning your server's IP address directly, attackers bypassing your Cloudflare firewall) gets a **403 Forbidden**.
 
-Plugin slug: `pixelated-origin-lock` · Requires WordPress 6.5+ and PHP 8.1+.
+Plugin slug: `pixelated-origin-lock` · Requires WordPress 6.5+ and PHP 8.3+.
 
 ## How it works
 
@@ -91,7 +91,7 @@ Errors come back as `WP_Error` with a `pxol_<code>` code, a plain-language messa
 
 ## Development
 
-Requires PHP 8.1+, Composer and MySQL/MariaDB.
+Requires PHP 8.3+, Composer and MySQL/MariaDB.
 
 ```bash
 composer install

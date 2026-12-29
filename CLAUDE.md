@@ -1,6 +1,6 @@
 # Pixelated Origin Lock for Cloudflare
 
-WordPress plugin that blocks requests not coming through Cloudflare. Main file: `pixelated-origin-lock.php`; classes in `includes/` (PSR-4, namespace `Pixelated\OriginLock`); text domain and slug `pixelated-origin-lock`; option/hook prefix `pxol_`. PHP 8.1+, WordPress 6.5+. Built to WordPress.org guidelines.
+WordPress plugin that blocks requests not coming through Cloudflare. Main file: `pixelated-origin-lock.php`; classes in `includes/` (PSR-4, namespace `Pixelated\OriginLock`); text domain and slug `pixelated-origin-lock`; option/hook prefix `pxol_`. PHP 8.3+, WordPress 6.5+. Built to WordPress.org guidelines.
 
 ## Commands
 

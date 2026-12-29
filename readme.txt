@@ -3,7 +3,7 @@ Contributors: pixelated
 Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
-Requires PHP: 8.1
+Requires PHP: 8.3
 Stable tag: 0.10.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -85,6 +85,7 @@ Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, 
 * **New:** Refresh, next to Latest, asks Cloudflare® for new requests without reloading the page, at most once a minute. Your filters stay.
 * **New:** "Hide this one" hides a notable event until it happens again. "Hide this and ones like it" still hides it for good.
 * **Changed:** the CSV of Latest has columns for the network and user agent at the end.
+* **Changed:** Origin Lock now needs PHP 8.3 or newer. Sites on an older version keep the version they have.
 * New for developers: other plugins can add their own checks with the pxol_integrations filter.
 * New ability: get-other-plugins (read-only), the same checks for AI assistants.
 
