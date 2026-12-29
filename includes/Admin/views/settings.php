@@ -36,6 +36,7 @@ $pxol_tabs = array(
 	'method'       => __( 'Method', 'pixelated-origin-lock' ),
 	'key'          => Settings::uses_key( (string) $pxol_settings['method'] ) ? __( 'Key and Cloudflare®', 'pixelated-origin-lock' ) : __( 'Cloudflare® IP addresses', 'pixelated-origin-lock' ),
 	'server'       => __( 'Server addresses', 'pixelated-origin-lock' ),
+	'plugins'      => __( 'Other plugins', 'pixelated-origin-lock' ),
 	'access'       => __( 'Access', 'pixelated-origin-lock' ),
 	'alerts'       => __( 'Email alerts', 'pixelated-origin-lock' ),
 	'logging'      => __( 'Logging', 'pixelated-origin-lock' ),
@@ -93,6 +94,12 @@ $pxol_tab  = array_key_exists( $pxol_tab, $pxol_tabs ) ? $pxol_tab : 'method';
 	<?php View::button( 'pxol_detect', __( 'Check now', 'pixelated-origin-lock' ) ); ?>
 </div>
 <?php endif; ?>
+
+<?php
+if ( 'plugins' === $pxol_tab ) {
+	OtherPluginsView::render();
+}
+?>
 
 <?php if ( 'access' === $pxol_tab ) : ?>
 <div class="pxol-card">
