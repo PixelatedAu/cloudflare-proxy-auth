@@ -22,6 +22,12 @@ $pxol_detection = Detector::last();
 $pxol_browser   = Probe::observe( $_SERVER ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only observation.
 $pxol_options   = Guide::options();
 
+$pxol_fix = FixPanel::open();
+if ( '' !== $pxol_fix ) {
+	FixPanel::render( $pxol_fix );
+	return;
+}
+
 View::security_checks_card();
 ?>
 

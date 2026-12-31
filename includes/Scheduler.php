@@ -43,7 +43,7 @@ final class Scheduler {
 	 * Run due tasks. Each task is isolated so one failure does not stop the rest.
 	 */
 	public static function tick(): void {
-		foreach ( array( 'expire_keys', 'rotate_key', 'refresh_ips', 'purge_logs', 'expire_htaccess_debug', 'repair_htaccess', 'check_certificate', 'check_security', 'refresh_activity' ) as $task ) {
+		foreach ( array( 'expire_keys', 'expire_fix_tokens', 'rotate_key', 'refresh_ips', 'purge_logs', 'expire_htaccess_debug', 'repair_htaccess', 'check_certificate', 'check_security', 'refresh_activity' ) as $task ) {
 			try {
 				self::$task();
 			} catch ( OriginLockException $e ) {
@@ -80,6 +80,13 @@ final class Scheduler {
 		if ( ! $mode || time() - (int) $mode['time'] > DAY_IN_SECONDS - HOUR_IN_SECONDS ) {
 			\Pixelated\OriginLock\Cloudflare\SslMode::check();
 		}
+	}
+
+	/**
+	 * Delete temporary Cloudflare tokens past their time.
+	 */
+	public static function expire_fix_tokens(): void {
+		\Pixelated\OriginLock\Cloudflare\Fixes::purge_tokens();
 	}
 
 	/**

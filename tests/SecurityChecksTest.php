@@ -228,6 +228,28 @@ class SecurityChecksTest extends TestCase {
 	}
 
 	/**
+	 * Suggestions about speed that cost extra are not security findings, even
+	 * when an earlier version stored them.
+	 */
+	public function test_paid_speed_features_are_left_out() {
+		$finding = static fn( $issue_class ) => array(
+			'class'    => $issue_class,
+			'severity' => 'moderate',
+		);
+		$ids     = array_column(
+			SecurityChecks::checks(
+				array(
+					'time'     => time(),
+					'insights' => array_map( $finding, array( 'argo_smart_routing_not_enabled', 'smart_routing_disabled', 'argo_not_enabled', 'cargo_check', 'security_txt_not_enabled' ) ),
+				),
+				array()
+			),
+			'id'
+		);
+		$this->assertSame( array( 'cf-cargo_check', 'cf-security_txt_not_enabled' ), array_values( array_filter( $ids, static fn( $id ) => str_starts_with( $id, 'cf-' ) ) ) );
+	}
+
+	/**
 	 * Read once a day, forgotten with the token, and only when connected.
 	 */
 	public function test_schedule_and_forget() {
@@ -237,10 +259,10 @@ class SecurityChecksTest extends TestCase {
 		$this->connect();
 		$this->mock_cloudflare( array(), self::settings( 'on', '1.2', false ), array( 'absent' => true ) );
 		Scheduler::tick();
-		$asked = count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/' ) ) );
+		$asked = count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/insights' ) ) );
 		$this->assertSame( 1, $asked );
 		Scheduler::tick();
-		$this->assertSame( 1, count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/' ) ) ), 'Once a day' );
+		$this->assertSame( 1, count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/insights' ) ) ), 'Once a day' );
 
 		ApiClient::forget_token();
 		$this->assertNull( SecurityChecks::last() );
@@ -342,7 +364,7 @@ class SecurityChecksTest extends TestCase {
 		$this->assertSame( '', SecurityChecks::resolve_link( 'http://dash.cloudflare.com/x' ) );
 		$this->assertSame( '', SecurityChecks::resolve_link( 'javascript:alert(1)' ) );
 		$this->assertSame( '', SecurityChecks::resolve_link( 'https://dash.cloudflare.com.evil.example/' ) );
-		$this->assertSame( 'TLS ECDSA P-256', SecurityChecks::class_title( 'tls_ecdsa_p256' ) );
+		$this->assertSame( 'TLS ECDSA P-256', \Pixelated\OriginLock\Cloudflare\Findings::class_title( 'tls_ecdsa_p256' ) );
 	}
 
 	/**

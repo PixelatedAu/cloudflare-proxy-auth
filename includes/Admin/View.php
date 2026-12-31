@@ -20,6 +20,8 @@ use Pixelated\OriginLock\Cloudflare\EventFilter;
 use Pixelated\OriginLock\Cloudflare\Detector;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\OriginCertificate;
+use Pixelated\OriginLock\Cloudflare\FindingGuide;
+use Pixelated\OriginLock\Cloudflare\Fixes;
 use Pixelated\OriginLock\Cloudflare\SecurityChecks;
 use Pixelated\OriginLock\Cloudflare\SslMode;
 use Pixelated\OriginLock\Cloudflare\TokenPermissions;
@@ -315,7 +317,7 @@ final class View {
 		Actions::fields( $action );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Navigation values only.
 		$args = array();
-		foreach ( array( 'step', 'tab', 'level', 'channel', 's', 'paged' ) as $arg ) {
+		foreach ( array( 'step', 'tab', 'level', 'channel', 's', 'paged', FixPanel::PARAM ) as $arg ) {
 			if ( isset( $_GET[ $arg ] ) ) {
 				$args[ $arg ] = sanitize_text_field( wp_unslash( $_GET[ $arg ] ) );
 			}
@@ -366,14 +368,18 @@ final class View {
 		$hidden = array_filter( $checks, static fn( $c ) => $c['hidden'] );
 		$badges = array(
 			SecurityChecks::LOOK        => 'pxol-badge-warn',
+			SecurityChecks::SUGGESTED   => 'pxol-badge-info',
 			SecurityChecks::OPTIONAL    => 'pxol-badge-info',
 			SecurityChecks::OK          => 'pxol-badge-good',
 			SecurityChecks::NOT_CHECKED => 'pxol-badge-off',
 		);
 		$row    = static function ( array $check, bool $is_hidden ) use ( $badges ): void {
 			echo '<tr><td class="pxol-nowrap"><span class="pxol-badge ' . esc_attr( $badges[ $check['status'] ] ?? 'pxol-badge-off' ) . '">' . esc_html( SecurityChecks::status_label( $check['status'] ) ) . '</span></td>';
-			echo '<td><strong>' . esc_html( $check['title'] ) . '</strong><br>' . esc_html( $check['meaning'] );
+			echo '<td><strong>' . esc_html( $check['title'] ) . '</strong>' . ( $check['may_cost'] ? ' <span class="pxol-badge pxol-badge-off">' . esc_html__( 'May need a paid plan', 'pixelated-origin-lock' ) . '</span>' : '' ) . '<br>' . esc_html( $check['meaning'] );
 			$links = array();
+			if ( '' !== $check['fix'] && ( SecurityChecks::OK !== $check['status'] || Fixes::SECURITY_TXT === $check['fix'] || Fixes::fixed( $check['fix'] ) ) ) {
+				$links[] = '<a href="' . esc_url( FixPanel::url( $check['fix'] ) ) . '"><strong>' . esc_html( SecurityChecks::OK === $check['status'] ? __( 'Change or undo it', 'pixelated-origin-lock' ) : __( 'Fix it from here', 'pixelated-origin-lock' ) ) . '</strong></a>';
+			}
 			if ( '' !== $check['link'] ) {
 				$links[] = DashboardLinks::html( $check['link'] );
 			}
@@ -387,6 +393,13 @@ final class View {
 			}
 			if ( $links ) {
 				echo '<br><span class="pxol-links">' . implode( ' ', $links ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			}
+			$guide = SecurityChecks::OK !== $check['status'] ? FindingGuide::get( $check['guide'] ) : null;
+			if ( $guide ) {
+				echo '<details class="pxol-details"><summary>' . esc_html__( 'What to do', 'pixelated-origin-lock' ) . '<span class="screen-reader-text">: ' . esc_html( $check['title'] ) . '</span></summary>';
+				FixPanel::notes( $guide );
+				FixPanel::steps( $guide );
+				echo '</details>';
 			}
 			echo '</td><td class="pxol-nowrap">';
 			if ( SecurityChecks::OK !== $check['status'] ) {
@@ -404,7 +417,7 @@ final class View {
 		};
 
 		echo '<div class="pxol-card pxol-wide pxol-security-checks" id="pxol-security-checks"><h2>' . esc_html__( 'Cloudflare® security checks', 'pixelated-origin-lock' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'How your Cloudflare® settings protect this site, with the findings from Cloudflare® Security Insights. Read-only: changes are made in Cloudflare®. Hide a check that does not apply to this site.', 'pixelated-origin-lock' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'How your Cloudflare® settings protect this site, with the findings from Cloudflare® Security Insights. Nothing changes unless you apply a fix yourself. Hide a check that does not apply to this site.', 'pixelated-origin-lock' ) . '</p>';
 		echo '<div class="pxol-checks-body" aria-live="polite">';
 		if ( ! $last ) {
 			echo '<p>' . esc_html__( 'Not checked yet. Choose "Check now" to read your Cloudflare® settings.', 'pixelated-origin-lock' ) . '</p>';

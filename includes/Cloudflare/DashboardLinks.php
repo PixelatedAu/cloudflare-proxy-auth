@@ -140,14 +140,42 @@ final class DashboardLinks {
 		 * @param array<int, array{key: string, type: string}> $permissions Permission keys.
 		 */
 		$permissions = (array) apply_filters( 'pxol_cloudflare_token_permissions', $permissions );
-		$url         = add_query_arg(
+		$url         = self::token_url( $permissions, 'Origin Lock' . ( '' !== $site ? ' - ' . $site : '' ) );
+		return (string) apply_filters( 'pxol_cloudflare_token_template_url', $url, $site );
+	}
+
+	/**
+	 * "Create token" link for the temporary token that applies a fix. Zone
+	 * and end date cannot be filled in from a link.
+	 *
+	 * @param string $site Site hostname, used in the token name.
+	 */
+	public static function fix_token( string $site ): string {
+		return self::token_url(
+			array(
+				array(
+					'key'  => 'zone_settings',
+					'type' => 'edit',
+				),
+			),
+			'Origin Lock, temporary - ' . $site
+		);
+	}
+
+	/**
+	 * Cloudflare's token form with permissions and a name filled in.
+	 *
+	 * @param array<int, array{key: string, type: string}> $permissions Permission keys.
+	 * @param string                                       $name        Token name.
+	 */
+	private static function token_url( array $permissions, string $name ): string {
+		return add_query_arg(
 			array(
 				'permissionGroupKeys' => rawurlencode( (string) wp_json_encode( $permissions ) ),
-				'name'                => rawurlencode( 'Origin Lock' . ( '' !== $site ? ' - ' . $site : '' ) ),
+				'name'                => rawurlencode( $name ),
 			),
 			self::url( self::API_TOKENS )
 		);
-		return (string) apply_filters( 'pxol_cloudflare_token_template_url', $url, $site );
 	}
 
 	/**

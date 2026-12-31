@@ -475,6 +475,56 @@ final class ApiClient {
 	}
 
 	/**
+	 * One of the zone's settings: its value, and whether the plan allows
+	 * changing it (editable).
+	 *
+	 * @param string $zone_id Zone ID.
+	 * @param string $setting Setting.
+	 * @return array<string, mixed>
+	 */
+	public function zone_setting( string $zone_id, string $setting ): array {
+		return (array) $this->call( 'GET', "/zones/{$zone_id}/settings/{$setting}", null, 'read a zone setting' );
+	}
+
+	/**
+	 * Change one of the zone's settings. Needs Zone Settings > Edit, which
+	 * only a temporary token has (see Fixes).
+	 *
+	 * @param string $zone_id Zone ID.
+	 * @param string $setting Setting.
+	 * @param string $value   Value.
+	 */
+	public function save_zone_setting( string $zone_id, string $setting, string $value ): void {
+		$this->call( 'PATCH', "/zones/{$zone_id}/settings/{$setting}", array( 'value' => $value ), 'change a zone setting' );
+	}
+
+	/**
+	 * The zone's security.txt values, or null when there are none.
+	 *
+	 * @param string $zone_id Zone ID.
+	 * @return mixed
+	 */
+	public function security_txt( string $zone_id ) {
+		return $this->call( 'GET', "/zones/{$zone_id}/security-center/securitytxt", null, 'read security.txt', true );
+	}
+
+	/**
+	 * Replace the zone's security.txt values, or delete them. Cloudflare
+	 * clears every field that is left out. Needs Zone Settings > Edit.
+	 *
+	 * @param string                    $zone_id Zone ID.
+	 * @param array<string, mixed>|null $values  Every field, or null to delete.
+	 */
+	public function save_security_txt( string $zone_id, ?array $values ): void {
+		$path = "/zones/{$zone_id}/security-center/securitytxt";
+		if ( null === $values ) {
+			$this->call( 'DELETE', $path, null, 'delete security.txt', true );
+		} else {
+			$this->call( 'PUT', $path, $values, 'save security.txt' );
+		}
+	}
+
+	/**
 	 * Send a request and return what Cloudflare said, without judging it.
 	 *
 	 * @param string     $method HTTP method.

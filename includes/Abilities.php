@@ -414,7 +414,7 @@ final class Abilities {
 			self::GET_CHECKS,
 			array(
 				'label'            => __( 'Get Cloudflare® security checks', 'pixelated-origin-lock' ),
-				'description'      => __( 'How the domain\'s Cloudflare® settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom rule protects the login page, blocks on the WordPress admin or uploads, and the findings from Cloudflare® Security Insights. Each check has a status: look (needs a look), optional, ok or not_checked (the API token lacks a permission). Hidden checks are marked. link is the Cloudflare® page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
+				'description'      => __( 'How the domain\'s Cloudflare® settings protect this WordPress site, from the last daily check: HTTPS settings (Always Use HTTPS, minimum TLS version, HSTS), whether a custom rule protects the login page, blocks on the WordPress admin or uploads, and the findings from Cloudflare® Security Insights. Each check has a status: look (needs a look), suggested (Cloudflare® suggests it, not known to be urgent), optional, ok or not_checked (the API token lacks a permission). Some have steps to follow, when to leave it, what to be careful with and how to undo it. may_cost means the fix may need a paid plan. fix_page is a page in WordPress where a person can apply the fix; assistants cannot. Hidden checks are marked. link is the Cloudflare® page where a check is fixed, when there is one. token_permissions lists the API token\'s permissions, what each is for and whether it works (ok, missing or unknown). Run run-checks first for fresh results. Read-only.', 'pixelated-origin-lock' ),
 				'execute_callback' => array( self::class, 'security_checks' ),
 				'output_schema'    => array(
 					'type'       => 'object',
@@ -428,15 +428,24 @@ final class Abilities {
 							'items' => array(
 								'type'       => 'object',
 								'properties' => array(
-									'id'      => array( 'type' => 'string' ),
-									'status'  => array(
+									'id'       => array( 'type' => 'string' ),
+									'status'   => array(
 										'type' => 'string',
-										'enum' => array( SecurityChecks::LOOK, SecurityChecks::OPTIONAL, SecurityChecks::OK, SecurityChecks::NOT_CHECKED ),
+										'enum' => array( SecurityChecks::LOOK, SecurityChecks::SUGGESTED, SecurityChecks::OPTIONAL, SecurityChecks::OK, SecurityChecks::NOT_CHECKED ),
 									),
-									'title'   => array( 'type' => 'string' ),
-									'meaning' => array( 'type' => 'string' ),
-									'link'    => array( 'type' => 'string' ),
-									'hidden'  => array( 'type' => 'boolean' ),
+									'title'    => array( 'type' => 'string' ),
+									'meaning'  => array( 'type' => 'string' ),
+									'link'     => array( 'type' => 'string' ),
+									'leave'    => array( 'type' => 'string' ),
+									'careful'  => array( 'type' => 'string' ),
+									'steps'    => array(
+										'type'  => 'array',
+										'items' => array( 'type' => 'string' ),
+									),
+									'undo'     => array( 'type' => 'string' ),
+									'fix_page' => array( 'type' => 'string' ),
+									'may_cost' => array( 'type' => 'boolean' ),
+									'hidden'   => array( 'type' => 'boolean' ),
 								),
 							),
 						),
@@ -827,12 +836,17 @@ final class Abilities {
 			'checked'           => $last ? gmdate( 'c', (int) $last['time'] ) : null,
 			'checks'            => array_map(
 				static fn( $c ) => array(
-					'id'      => $c['id'],
-					'status'  => $c['status'],
-					'title'   => $c['title'],
-					'meaning' => $c['meaning'],
-					'link'    => '' !== $c['url'] && '' === $c['link'] ? $c['url'] : DashboardLinks::url( $c['link'] ),
-					'hidden'  => $c['hidden'],
+					'id'       => $c['id'],
+					'status'   => $c['status'],
+					'title'    => $c['title'],
+					'meaning'  => $c['meaning'],
+					'link'     => '' !== $c['url'] && '' === $c['link'] ? $c['url'] : DashboardLinks::url( $c['link'] ),
+					'fix_page' => '' !== $c['fix'] ? \Pixelated\OriginLock\Admin\FixPanel::url( $c['fix'] ) : '',
+					'may_cost' => $c['may_cost'],
+					'hidden'   => $c['hidden'],
+				) + array_intersect_key(
+					(array) \Pixelated\OriginLock\Cloudflare\FindingGuide::get( $c['guide'] ),
+					array_flip( array( 'leave', 'careful', 'steps', 'undo' ) )
 				),
 				SecurityChecks::checks( $last )
 			),

@@ -4,7 +4,7 @@ Tags: cloudflare, security, firewall, origin, htaccess
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 0.10.0
+Stable tag: 0.11.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -19,7 +19,7 @@ If someone finds your server's real IP address, they can bypass the Cloudflare®
 * Setup wizard with server detection and recommendations.
 * Optional automatic key management through the Cloudflare® API: the key is changed every day by default, or at an interval you choose.
 * Activity: see what Cloudflare® blocked on your site and why, and look up the Ray ID™ from a Cloudflare® block page.
-* Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words.
+* Cloudflare® security checks: HTTPS settings, login protection and the findings from Cloudflare® Security Insights, in plain words, with steps to fix them.
 * Checks with other plugins: whether your other security plugins see visitors' own addresses behind Cloudflare®, and which outside tools connect to the site.
 * Monitor mode, live self-tests and automatic rollback so you cannot lock yourself out.
 * Plain-language explanations for every error, a detailed log that deletes old entries automatically, and per-user access control.
@@ -74,6 +74,14 @@ Yes, on WordPress 6.9 or later. The plugin registers abilities through the WordP
 Yes. LiteSpeed puts the visitor's address in place of the Cloudflare® address, but keeps the original in PROXY_REMOTE_ADDR. The plugin confirms this during its checks, so you can still use both checks (secret header and Cloudflare® IP address). The IP check then happens in WordPress, and when the blocking location is .htaccess, .htaccess checks the secret header. Set "Use Client IP in Header" to "Trusted IP Only" with the Cloudflare® addresses trusted, not "Yes".
 
 == Changelog ==
+
+= 0.11.0 =
+* **New:** the security checks help you fix what they find. "What to do" explains the common findings: whether you need it, what to be careful with, the steps in Cloudflare® and how to undo them.
+* **New:** three findings can be fixed from Origin Lock > Checks: publishing a security.txt file, turning on Always Use HTTPS and refusing TLS versions older than 1.2. You see what will change before you apply it, and you can undo it. The token the plugin keeps stays read-only for these settings; a change uses a temporary token that the plugin deletes after an hour.
+* **New:** a reminder a month before your security.txt file expires.
+* **Changed:** findings the plugin knows nothing about are marked "Cloudflare® suggests" instead of "Needs a look", unless Cloudflare® rates them critical. Findings that may need a paid plan say so.
+* New: the get-security-checks ability includes the steps for each check. AI assistants can read them but cannot apply a fix.
+* **Changed:** the security checks no longer list Argo Smart Routing. It makes a site faster, not safer, and costs extra.
 
 = 0.10.0 =
 * **New:** Settings > Other plugins checks how Origin Lock works with Wordfence and Kadence Security. The main check is whether each one sees your visitors' own addresses. Behind Cloudflare® they can see a shared Cloudflare® address instead, so blocking one attacker can lock out real visitors. Each problem comes with directions and a link to the right setting. Origin Lock only reads; it changes nothing in other plugins.

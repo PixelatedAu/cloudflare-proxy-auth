@@ -14,6 +14,7 @@ use Pixelated\OriginLock\AutoUpdates;
 use Pixelated\OriginLock\Cloudflare\ApiClient;
 use Pixelated\OriginLock\Cloudflare\Connector;
 use Pixelated\OriginLock\Cloudflare\Detector;
+use Pixelated\OriginLock\Cloudflare\Fixes;
 use Pixelated\OriginLock\Cloudflare\IpRanges;
 use Pixelated\OriginLock\Cloudflare\TransformRule;
 use Pixelated\OriginLock\Configurator;
@@ -69,6 +70,12 @@ final class Actions {
 		'pxol_refresh_activity'  => 'refresh_activity',
 		'pxol_check_visibility'  => 'check_visibility',
 		'pxol_event_visibility'  => 'event_visibility',
+		'pxol_fix_review'        => 'fix_review',
+		'pxol_fix_token'         => 'fix_token',
+		'pxol_fix_forget'        => 'fix_forget',
+		'pxol_fix_apply'         => 'fix_apply',
+		'pxol_fix_undo'          => 'fix_undo',
+		'pxol_fix_cancel'        => 'fix_cancel',
 		'pxol_check_permissions' => 'check_permissions',
 		'pxol_export'            => 'export',
 		'pxol_import_review'     => 'import_review',
@@ -165,6 +172,88 @@ final class Actions {
 		$upto = isset( $_POST['pxol_upto'] ) ? absint( wp_unslash( $_POST['pxol_upto'] ) ) : 0;
 		// phpcs:enable
 		\Pixelated\OriginLock\Cloudflare\NotableEvents::set_hidden( $id, $hide, $upto );
+	}
+
+	/**
+	 * The fix a form is about.
+	 *
+	 * @throws OriginLockException When there is no such fix or no connection.
+	 */
+	private static function fix_id(): string {
+		$id = isset( $_POST[ FixPanel::PARAM ] ) ? sanitize_key( wp_unslash( $_POST[ FixPanel::PARAM ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in dispatch().
+		if ( ! Fixes::supports( $id ) || ! Connector::connected() ) {
+			throw new OriginLockException( 'invalid_request' );
+		}
+		return $id;
+	}
+
+	/**
+	 * Prepare a fix and show what it will change. Changes nothing yet.
+	 */
+	private static function fix_review(): void {
+		$id    = self::fix_id();
+		$input = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked in dispatch(). SecurityTxt::from_input() accepts only addresses, dates and codes; WordPress's sanitizers would remove %20 from addresses.
+		$posted = isset( $_POST['pxol_txt'] ) && is_array( $_POST['pxol_txt'] ) ? wp_unslash( $_POST['pxol_txt'] ) : array();
+		foreach ( $posted as $field => $text ) {
+			if ( is_string( $text ) ) {
+				$input[ sanitize_key( $field ) ] = substr( wp_check_invalid_utf8( $text ), 0, 2048 );
+			}
+		}
+		// Kept first, so nothing has to be typed again when something is wrong.
+		set_transient( FixPanel::draft_key(), $input, 30 * MINUTE_IN_SECONDS );
+		Fixes::propose( $id, $input );
+	}
+
+	/**
+	 * Keep a temporary token for the fixes.
+	 */
+	private static function fix_token(): void {
+		$token = isset( $_POST['pxol_fix_token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['pxol_fix_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in dispatch().
+		Fixes::hold_token( self::fix_id(), $token );
+		Notices::flash( 'success', __( 'The temporary token can read this domain. Nothing has been changed yet; whether it may make the change shows when you apply it.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Delete the temporary token.
+	 */
+	private static function fix_forget(): void {
+		Fixes::forget_token();
+		Notices::flash( 'success', __( 'The temporary token was deleted from this site. If you did not give it an end date, delete it in Cloudflare® too.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Go back from the preview to the answers.
+	 */
+	private static function fix_cancel(): void {
+		Fixes::cancel();
+	}
+
+	/**
+	 * Apply the prepared fix.
+	 */
+	private static function fix_apply(): void {
+		$result = Fixes::apply( self::fix_id() );
+		delete_transient( FixPanel::draft_key() );
+		if ( ! $result['saved'] ) {
+			Notices::flash( 'warning', __( 'Cloudflare® accepted the change, but reading it back gave something else. Check the setting in Cloudflare®, or undo it below.', 'pixelated-origin-lock' ) );
+			return;
+		}
+		$text = __( 'Changed in Cloudflare®.', 'pixelated-origin-lock' ) . ' ';
+		if ( true === $result['live'] ) {
+			$text .= __( 'Your site already shows it.', 'pixelated-origin-lock' ) . ' ';
+		} elseif ( false === $result['live'] ) {
+			$text .= __( 'Your site does not show it yet, which can take a few minutes. Look at the site yourself then.', 'pixelated-origin-lock' ) . ' ';
+		}
+		Notices::flash( 'success', $text . __( 'Cloudflare® lists its own finding until it checks the domain again.', 'pixelated-origin-lock' ) );
+	}
+
+	/**
+	 * Undo a fix.
+	 */
+	private static function fix_undo(): void {
+		Fixes::undo( self::fix_id() );
+		Notices::flash( 'success', __( 'The setting is as it was before.', 'pixelated-origin-lock' ) );
 	}
 
 	/**
@@ -509,6 +598,7 @@ final class Actions {
 	 */
 	private static function forget_token(): void {
 		ApiClient::forget_token();
+		Fixes::forget_token();
 		Settings::update( array( 'key_source' => Settings::KEY_SOURCE_MANUAL ) );
 		Logger::log( Logger::INFO, Logger::CH_CLOUDFLARE, 'Cloudflare® API token deleted; switched to manual keys.' );
 		Notices::flash( 'success', __( 'The token was deleted. Keys are now managed by hand, and the header rule in Cloudflare® was left as it is.', 'pixelated-origin-lock' ) );
