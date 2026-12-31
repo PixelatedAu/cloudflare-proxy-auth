@@ -45,6 +45,12 @@ final class SecurityChecks {
 	);
 
 	/**
+	 * Insight classes left out: about speed, not security, and billed as an
+	 * extra. The API cannot filter these: it has no such type and no prices.
+	 */
+	private const NOT_SECURITY = '/(^|_)argo(_|$)|smart_routing/';
+
+	/**
 	 * Cloudflare's Security Insights page (account level: the zone's own
 	 * Security pages do not list the findings).
 	 */
@@ -302,6 +308,9 @@ final class SecurityChecks {
 		$ids  = array_column( $checks, 'id' );
 		$seen = array();
 		foreach ( is_array( $data['insights'] ?? null ) ? $data['insights'] : array() as $insight ) {
+			if ( preg_match( self::NOT_SECURITY, $insight['class'] ) ) {
+				continue;
+			}
 			foreach ( self::COVERED as $pattern => $check_id ) {
 				if ( preg_match( $pattern, $insight['class'] ) && in_array( $check_id, $ids, true ) ) {
 					continue 2;

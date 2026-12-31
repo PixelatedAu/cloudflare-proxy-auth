@@ -228,6 +228,28 @@ class SecurityChecksTest extends TestCase {
 	}
 
 	/**
+	 * Suggestions about speed that cost extra are not security findings, even
+	 * when an earlier version stored them.
+	 */
+	public function test_paid_speed_features_are_left_out() {
+		$finding = static fn( $issue_class ) => array(
+			'class'    => $issue_class,
+			'severity' => 'moderate',
+		);
+		$ids     = array_column(
+			SecurityChecks::checks(
+				array(
+					'time'     => time(),
+					'insights' => array_map( $finding, array( 'argo_smart_routing_not_enabled', 'smart_routing_disabled', 'argo_not_enabled', 'cargo_check', 'security_txt_not_enabled' ) ),
+				),
+				array()
+			),
+			'id'
+		);
+		$this->assertSame( array( 'cf-cargo_check', 'cf-security_txt_not_enabled' ), array_values( array_filter( $ids, static fn( $id ) => str_starts_with( $id, 'cf-' ) ) ) );
+	}
+
+	/**
 	 * Read once a day, forgotten with the token, and only when connected.
 	 */
 	public function test_schedule_and_forget() {
