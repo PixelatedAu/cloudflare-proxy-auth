@@ -165,6 +165,82 @@ final class ErrorCatalog {
 			),
 
 			// Cloudflare API.
+			'fix_token_needed'             => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Changing this needs a temporary token', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The saved token can only read this setting. The temporary token is missing, or its hour is over. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Paste a temporary token under "Give access for an hour" and try again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_token_refused'            => array(
+				'link'        => \Pixelated\OriginLock\Cloudflare\DashboardLinks::API_TOKENS,
+				'severity'    => 'warning',
+				'title'       => __( 'Cloudflare® did not accept the temporary token', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The token may have been copied incompletely, have expired, or lack the permission or the domain. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Check that the token has the permission DNS & Zones > Zone Settings > Edit.', 'pixelated-origin-lock' ),
+					__( 'Under Policies, make sure it includes the domain {zone} ("Include", "Specific zone").', 'pixelated-origin-lock' ),
+					__( 'Create a new token with the link on this page and paste it again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_expired'                  => array(
+				'severity'    => 'warning',
+				'title'       => __( 'There is nothing prepared to change any more', 'pixelated-origin-lock' ),
+				'explanation' => __( 'What you prepared is kept for half an hour. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Open the check again and choose "Review the change".', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_changed'                  => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The setting was changed in Cloudflare® in the meantime', 'pixelated-origin-lock' ),
+				'explanation' => __( 'It is no longer what the preview showed, so nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Look at the setting as it is now and review the change again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_changed_since'            => array(
+				'severity'    => 'warning',
+				'title'       => __( 'This cannot be undone from here any more', 'pixelated-origin-lock' ),
+				'explanation' => __( 'The setting was changed in Cloudflare® after Origin Lock changed it. To avoid losing that change, nothing was put back.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Change the setting in Cloudflare® yourself if you still want to.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_not_needed'               => array(
+				'severity'    => 'info',
+				'title'       => __( 'There is nothing to change', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare® already has this setting. Its finding goes away once Cloudflare® checks the domain again, which can take a week.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Choose "Check now" under Origin Lock > Checks to read the settings again.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_not_editable'             => array(
+				'severity'    => 'warning',
+				'title'       => __( 'Your Cloudflare® plan does not allow this change', 'pixelated-origin-lock' ),
+				'explanation' => __( 'Cloudflare® says this setting cannot be changed on the plan the domain has. Nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Leave the setting as it is and hide the check.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_https_not_ready'          => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The site is not ready for Always Use HTTPS', 'pixelated-origin-lock' ),
+				'explanation' => __( '{problem} Turning it on now could make the site unreachable, so nothing was changed.', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Make sure the site works on its https:// address, then try again.', 'pixelated-origin-lock' ),
+					__( 'If you are sure it works, turn the setting on in Cloudflare® yourself.', 'pixelated-origin-lock' ),
+				),
+			),
+			'fix_security_txt_invalid'     => array(
+				'severity'    => 'warning',
+				'title'       => __( 'The security.txt file needs a correction', 'pixelated-origin-lock' ),
+				'explanation' => __( '{problem}', 'pixelated-origin-lock' ),
+				'fix'         => array(
+					__( 'Correct it below. What you filled in is still there.', 'pixelated-origin-lock' ),
+				),
+			),
 			'cf_token_missing'             => array(
 				'severity'    => 'warning',
 				'title'       => __( 'No Cloudflare® API token has been saved', 'pixelated-origin-lock' ),

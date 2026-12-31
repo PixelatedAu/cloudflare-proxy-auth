@@ -69,6 +69,8 @@ final class Store {
 			'pxol_rule_tags', // Only 0.9.1 wrote it.
 			'pxol_hidden_checks',
 			'pxol_hidden_events',
+			'pxol_fixes',
+			'pxol_fix_tokens',
 		);
 	}
 }

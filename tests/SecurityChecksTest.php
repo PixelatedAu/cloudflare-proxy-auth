@@ -259,10 +259,10 @@ class SecurityChecksTest extends TestCase {
 		$this->connect();
 		$this->mock_cloudflare( array(), self::settings( 'on', '1.2', false ), array( 'absent' => true ) );
 		Scheduler::tick();
-		$asked = count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/' ) ) );
+		$asked = count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/insights' ) ) );
 		$this->assertSame( 1, $asked );
 		Scheduler::tick();
-		$this->assertSame( 1, count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/' ) ) ), 'Once a day' );
+		$this->assertSame( 1, count( array_filter( $this->requests, static fn( $r ) => str_contains( $r['url'], '/security-center/insights' ) ) ), 'Once a day' );
 
 		ApiClient::forget_token();
 		$this->assertNull( SecurityChecks::last() );
@@ -364,7 +364,7 @@ class SecurityChecksTest extends TestCase {
 		$this->assertSame( '', SecurityChecks::resolve_link( 'http://dash.cloudflare.com/x' ) );
 		$this->assertSame( '', SecurityChecks::resolve_link( 'javascript:alert(1)' ) );
 		$this->assertSame( '', SecurityChecks::resolve_link( 'https://dash.cloudflare.com.evil.example/' ) );
-		$this->assertSame( 'TLS ECDSA P-256', SecurityChecks::class_title( 'tls_ecdsa_p256' ) );
+		$this->assertSame( 'TLS ECDSA P-256', \Pixelated\OriginLock\Cloudflare\Findings::class_title( 'tls_ecdsa_p256' ) );
 	}
 
 	/**

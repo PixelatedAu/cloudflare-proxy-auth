@@ -62,8 +62,8 @@ class EventFilterTest extends TestCase {
 			array( 'kind' => 'attacks' ),
 			array( 'request' => 'get /INDEX' ),
 			array( 'when' => '3600' ),
-			array( 'when' => EventFilter::hour( time() ) ),
-			array( 'when' => substr( EventFilter::hour( time() ), 0, 10 ) ),
+			array( 'when' => EventFilter::hour( $event['time'] ) ),
+			array( 'when' => substr( EventFilter::hour( $event['time'] ), 0, 10 ) ),
 			array( 'when' => '5', 'other' => 'x', 'country' => array( 'US' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
 		) as $fields ) {
 			$this->assertTrue( ( new EventFilter( $fields ) )->matches( $event ), (string) wp_json_encode( $fields ) );
